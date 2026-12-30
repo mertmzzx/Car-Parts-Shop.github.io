@@ -1,22 +1,22 @@
 import { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { Container, Row, Col, Button } from "react-bootstrap";
 import {
-  Row,
-  Col,
-  Button,
-  Table,
-  Image,
-  Form,
-  Alert,
-  Card,
-} from "react-bootstrap";
+  BsCartX,
+  BsTrash,
+  BsArrowLeft,
+  BsArrowRight,
+  BsShieldCheck,
+  BsTruck,
+} from "react-icons/bs";
 import { useCart } from "../../context/CartContext";
+import { formatMoney } from "../../utilities/format";
+import { resolveImageUrl, handleImageError } from "../../utilities/image";
 
 export default function Cart() {
   const navigate = useNavigate();
-  const { items, remove, clear, setQty } = useCart();
+  const { items, remove, clear, setQty, count } = useCart();
 
-  // Compute subtotal from qty
   const subtotal = useMemo(
     () =>
       (items || []).reduce(
@@ -26,200 +26,217 @@ export default function Cart() {
     [items]
   );
 
-  // placeholders (wire real values later)
-  const taxRate = 0.0; // e.g., 0.2 for 20%
-  const shipping = subtotal > 0 ? 0 : 0;
+  const taxRate = 0.0;
+  const shipping = 0;
   const tax = subtotal * taxRate;
   const total = subtotal + tax + shipping;
 
-  // Helpers to clamp & set quantity
   function clampQty(v) {
     const n = Number(v);
     if (!Number.isFinite(n)) return 1;
-    return Math.max(1, Math.min(99, n));
-  }
-
-  function handleSetQty(id, v) {
-    setQty(id, clampQty(v));
-  }
-
-  function inc(id) {
-    const line = items.find((x) => x.id === id);
-    if (!line) return;
-    handleSetQty(id, (Number(line.qty) || 0) + 1);
-  }
-
-  function dec(id) {
-    const line = items.find((x) => x.id === id);
-    if (!line) return;
-    handleSetQty(id, Math.max(1, (Number(line.qty) || 0) - 1));
+    return Math.max(1, Math.min(99, Math.round(n)));
   }
 
   if (!items || items.length === 0) {
     return (
-      <div className="container-fluid px-3 px-md-4 py-4">
-        <Card className="shadow-sm border-0">
-          <Card.Body className="text-center py-5">
-            <h3 className="h5 mb-2">Your cart is empty</h3>
-            <p className="text-muted mb-4">
-              Browse our catalog and add some parts to your cart.
-            </p>
-            <Button as={Link} to="/products">Go to Products</Button>
-          </Card.Body>
-        </Card>
-      </div>
+      <Container fluid="xl" className="px-3 px-md-4 py-5">
+        <div className="empty-state mx-auto" style={{ maxWidth: 520 }}>
+          <div className="empty-state-icon">
+            <BsCartX size={28} />
+          </div>
+          <h1 className="h4 fw-bold mb-2">Your cart is empty</h1>
+          <p className="text-muted small mb-4">
+            Browse our catalog and add precision auto parts to get started.
+          </p>
+          <Button as={Link} to="/products" className="btn-brand px-4">
+            Browse Catalog <BsArrowRight className="ms-2" />
+          </Button>
+        </div>
+      </Container>
     );
   }
 
   return (
-    <div className="container-fluid px-3 px-md-4 py-3">
-      <Row className="g-4">
-        {/* Items */}
-        <Col lg={8}>
-          <Card className="shadow-sm border-0">
-            <Card.Body>
-              <div className="d-flex align-items-center justify-content-between mb-3">
-                <h1 className="h5 mb-0">Shopping Cart</h1>
-                <Button variant="outline-danger" size="sm" onClick={clear}>
-                  Clear cart
-                </Button>
-              </div>
+    <Container fluid="xl" className="px-3 px-md-4 py-4">
+      {/* Header + Steps */}
+      <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+          <div className="section-eyebrow">Review order</div>
+          <h1 className="h2 fw-bold mb-0">
+            Shopping Cart{" "}
+            <span className="text-muted fw-normal fs-5">({count})</span>
+          </h1>
+        </div>
 
-              <Table responsive hover className="align-middle mb-0">
-                <thead className="text-muted small">
-                  <tr>
-                    <th style={{ width: 72 }}></th>
-                    <th>Product</th>
-                    <th style={{ width: 110 }} className="text-end">Price</th>
-                    <th style={{ width: 180 }} className="text-center">Quantity</th>
-                    <th style={{ width: 120 }} className="text-end">Subtotal</th>
-                    <th style={{ width: 80 }}></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((it) => {
-                    const lineTotal =
-                      (Number(it.price) || 0) * (Number(it.qty) || 0);
-                    return (
-                      <tr key={it.id}>
-                        <td>
-                          <Image
-                            src={
-                              it.imageUrl ||
-                              "https://placehold.co/80x60?text=Part"
-                            }
-                            alt={it.name}
-                            thumbnail
-                            style={{ width: 72, height: 54, objectFit: "cover" }}
-                          />
-                        </td>
-                        <td>
-                          <div className="fw-semibold">{it.name}</div>
-                          <div className="text-muted small">
-                            SKU: {it.sku || "-"}
-                          </div>
-                        </td>
-                        <td className="text-end">
-                          ${Number(it.price).toFixed(2)}
-                        </td>
-                        <td>
-                          <div className="d-flex justify-content-center align-items-center gap-2">
-                            <Button
-                              variant="outline-secondary"
-                              size="sm"
-                              onClick={() => dec(it.id)}
-                              aria-label="Decrease quantity"
-                            >
-                              −
-                            </Button>
-                            <Form.Control
-                              size="sm"
-                              type="number"
-                              value={it.qty}
-                              min={1}
-                              max={99}
-                              onChange={(e) => handleSetQty(it.id, e.target.value)}
-                              style={{ width: 64, textAlign: "center" }}
-                            />
-                            <Button
-                              variant="outline-secondary"
-                              size="sm"
-                              onClick={() => inc(it.id)}
-                              aria-label="Increase quantity"
-                            >
-                              +
-                            </Button>
-                          </div>
-                        </td>
-                        <td className="text-end">
-                          ${Number(lineTotal).toFixed(2)}
-                        </td>
-                        <td className="text-end">
-                          <Button
-                            variant="outline-danger"
-                            size="sm"
-                            onClick={() => remove(it.id)}
-                            aria-label="Remove item"
-                          >
-                            Remove
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </Table>
-            </Card.Body>
-          </Card>
+        <div className="checkout-steps" aria-label="Checkout progress">
+          <span className="checkout-step active">
+            <span className="checkout-step-num">1</span> Cart
+          </span>
+          <span className="checkout-step-sep" />
+          <span className="checkout-step">
+            <span className="checkout-step-num">2</span> Checkout
+          </span>
+          <span className="checkout-step-sep" />
+          <span className="checkout-step">
+            <span className="checkout-step-num">3</span> Done
+          </span>
+        </div>
+      </div>
+
+      <Row className="g-4 align-items-start">
+        {/* Cart Items */}
+        <Col lg={8}>
+          <div className="surface-card p-3 p-md-4">
+            <div className="d-flex align-items-center justify-content-between pb-3 border-bottom">
+              <span className="fw-bold">{items.length} {items.length === 1 ? "item" : "items"}</span>
+              <Button
+                variant="link"
+                size="sm"
+                className="text-danger text-decoration-none p-0 d-inline-flex align-items-center gap-1"
+                onClick={clear}
+              >
+                <BsTrash size={14} /> Clear cart
+              </Button>
+            </div>
+
+            <div>
+              {items.map((it) => {
+                const lineTotal = (Number(it.price) || 0) * (Number(it.qty) || 0);
+                const src = resolveImageUrl(it.imageUrl, it.name);
+
+                return (
+                  <div key={it.id} className="cart-item-row">
+                    <Link to={`/products/${it.id}`}>
+                      <img
+                        src={src}
+                        alt={it.name}
+                        loading="lazy"
+                        decoding="async"
+                        onError={handleImageError(it.name)}
+                        className="cart-item-thumb"
+                      />
+                    </Link>
+
+                    <div className="min-w-0">
+                      <Link
+                        to={`/products/${it.id}`}
+                        className="fw-bold text-dark d-block text-truncate"
+                      >
+                        {it.name}
+                      </Link>
+                      <div className="text-muted small">
+                        {it.sku ? `SKU: ${it.sku} · ` : ""}
+                        <span className="tabular-nums">{formatMoney(it.price)} each</span>
+                      </div>
+                    </div>
+
+                    <div className="cart-item-actions d-flex align-items-center gap-3">
+                      <div className="qty-stepper sm">
+                        <button
+                          type="button"
+                          onClick={() => setQty(it.id, Math.max(1, (Number(it.qty) || 1) - 1))}
+                          aria-label={`Decrease quantity of ${it.name}`}
+                        >
+                          −
+                        </button>
+                        <input
+                          type="number"
+                          min={1}
+                          max={99}
+                          value={it.qty}
+                          onChange={(e) => setQty(it.id, clampQty(e.target.value))}
+                          aria-label={`Quantity of ${it.name}`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setQty(it.id, Math.min(99, (Number(it.qty) || 1) + 1))}
+                          aria-label={`Increase quantity of ${it.name}`}
+                        >
+                          +
+                        </button>
+                      </div>
+
+                      <div className="text-end" style={{ minWidth: 82 }}>
+                        <div className="fw-bold tabular-nums">{formatMoney(lineTotal)}</div>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-danger border-0 rounded-circle d-inline-flex align-items-center justify-content-center"
+                        style={{ width: 32, height: 32 }}
+                        onClick={() => remove(it.id)}
+                        aria-label={`Remove ${it.name}`}
+                        title="Remove item"
+                      >
+                        <BsTrash size={14} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
 
           <div className="mt-3">
-            <Button as={Link} to="/products" variant="outline-secondary">
-              Continue shopping
+            <Button
+              as={Link}
+              to="/products"
+              variant="outline-secondary"
+              className="rounded-pill px-3 btn-sm d-inline-flex align-items-center gap-1"
+            >
+              <BsArrowLeft size={14} /> Continue shopping
             </Button>
           </div>
         </Col>
 
         {/* Summary */}
         <Col lg={4}>
-          <Card className="shadow-sm border-0">
-            <Card.Body>
-              <h2 className="h6 mb-3">Order Summary</h2>
-              <div className="d-flex justify-content-between mb-2">
-                <span className="text-muted">Subtotal</span>
-                <strong>${subtotal.toFixed(2)}</strong>
+          <div className="summary-sticky">
+            <div className="surface-card p-4">
+              <h2 className="h5 fw-bold mb-3">Order Summary</h2>
+
+              <div className="vstack gap-2 small">
+                <div className="d-flex justify-content-between">
+                  <span className="text-muted">Subtotal ({count} items)</span>
+                  <span className="fw-semibold tabular-nums">{formatMoney(subtotal)}</span>
+                </div>
+                <div className="d-flex justify-content-between">
+                  <span className="text-muted">Estimated tax</span>
+                  <span className="tabular-nums">{formatMoney(tax)}</span>
+                </div>
+                <div className="d-flex justify-content-between">
+                  <span className="text-muted">Shipping</span>
+                  <span className="text-success fw-semibold">Calculated at checkout</span>
+                </div>
               </div>
-              <div className="d-flex justify-content-between mb-2">
-                <span className="text-muted">Tax</span>
-                <span>${tax.toFixed(2)}</span>
+
+              <hr className="my-3" />
+
+              <div className="d-flex justify-content-between align-items-baseline mb-4">
+                <span className="fw-bold">Total</span>
+                <span className="h4 fw-bold mb-0 tabular-nums">{formatMoney(total)}</span>
               </div>
-              <div className="d-flex justify-content-between mb-3">
-                <span className="text-muted">Shipping</span>
-                <span>${shipping.toFixed(2)}</span>
-              </div>
-              <hr />
-              <div className="d-flex justify-content-between mb-3">
-                <span className="fw-semibold">Total</span>
-                <span className="fw-bold">${total.toFixed(2)}</span>
-              </div>
+
               <div className="d-grid gap-2">
-                <Button size="lg" onClick={() => navigate("/checkout")}>
-                  Proceed to Checkout
+                <Button size="lg" className="btn-brand" onClick={() => navigate("/checkout")}>
+                  Proceed to Checkout <BsArrowRight className="ms-2" />
                 </Button>
               </div>
 
-              <Alert variant="light" className="mt-3 border">
-                <div className="small text-muted mb-1">
-                  You can check out as a guest or sign in during checkout.
+              <div className="vstack gap-2 mt-4 pt-3 border-top small text-muted">
+                <div className="d-flex align-items-center gap-2">
+                  <BsTruck className="text-primary flex-shrink-0" />
+                  <span>Standard (3–5 days) & Express (1–2 days)</span>
                 </div>
-                <div className="small">
-                  Prices include VAT where applicable. Shipping calculated at
-                  next step.
+                <div className="d-flex align-items-center gap-2">
+                  <BsShieldCheck className="text-success flex-shrink-0" />
+                  <span>Cash on Delivery & 14-day easy returns</span>
                 </div>
-              </Alert>
-            </Card.Body>
-          </Card>
+              </div>
+            </div>
+          </div>
         </Col>
       </Row>
-    </div>
+    </Container>
   );
 }

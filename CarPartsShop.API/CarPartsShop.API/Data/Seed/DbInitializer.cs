@@ -1,5 +1,4 @@
 ﻿using CarPartsShop.API.Models;
-using CarPartsShop.API.Models.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace CarPartsShop.API.Data.Seed

@@ -1,4 +1,5 @@
-﻿using CarPartsShop.API.Auth;
+﻿using System.Security.Claims;
+using CarPartsShop.API.Auth;
 using CarPartsShop.API.Data;
 using CarPartsShop.API.DTOs.Admin;
 using CarPartsShop.API.DTOs.Users;
@@ -19,127 +20,189 @@ namespace CarPartsShop.API.Controllers
         private readonly UserManager<AppUser> _userManager;
         private readonly RoleManager<AppRole> _roleManager;
         private readonly AppDbContext _db;
+        private readonly ILogger<AdminUsersController> _logger;
 
         public AdminUsersController(
             UserManager<AppUser> userManager,
             RoleManager<AppRole> roleManager,
-            AppDbContext db)
+            AppDbContext db,
+            ILogger<AdminUsersController> logger)
         {
             _userManager = userManager;
             _roleManager = roleManager;
             _db = db;
+            _logger = logger;
         }
 
         // Users
 
         [HttpGet("users")]
-        public async Task<ActionResult<object>> GetUsers([FromQuery] string? search, [FromQuery] int page = 1, [FromQuery] int pageSize = 10)
+        public async Task<ActionResult<object>> GetUsers(
+            [FromQuery] string? search,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 10,
+            CancellationToken ct = default)
         {
             if (page < 1) page = 1;
             if (pageSize < 1 || pageSize > 100) pageSize = 10;
 
-            var q = _userManager.Users.AsQueryable();
+            var q = _userManager.Users.AsNoTracking();
 
             if (!string.IsNullOrWhiteSpace(search))
             {
-                var s = search.Trim();
+                var trimmed = search.Trim();
+                var upper = trimmed.ToUpperInvariant();
+                var lower = trimmed.ToLowerInvariant();
                 q = q.Where(u =>
-                    (u.Email ?? "").Contains(s) ||
-                    (u.UserName ?? "").Contains(s) ||
-                    (u.FirstName ?? "").Contains(s) ||
-                    (u.LastName ?? "").Contains(s));
+                    (u.NormalizedEmail != null && u.NormalizedEmail.Contains(upper)) ||
+                    (u.NormalizedUserName != null && u.NormalizedUserName.Contains(upper)) ||
+                    (u.FirstName != null && u.FirstName.ToLower().Contains(lower)) ||
+                    (u.LastName != null && u.LastName.ToLower().Contains(lower)));
             }
 
-            var total = await q.CountAsync();
+            var total = await q.CountAsync(ct);
             var users = await q
                 .OrderBy(u => u.Email)
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
-                .ToListAsync();
-
-            var list = new List<UserListItemDto>();
-            foreach (var u in users)
-            {
-                var roles = (await _userManager.GetRolesAsync(u)).ToList();
-                var locked = (u.LockoutEnd.HasValue && u.LockoutEnd.Value > DateTimeOffset.UtcNow);
-                list.Add(new UserListItemDto
+                .Select(u => new
                 {
-                    Id = u.Id,
-                    Email = u.Email!,
-                    FirstName = u.FirstName,
-                    LastName = u.LastName,
-                    Roles = roles,
-                    LockedOut = locked
-                });
-            }
+                    u.Id,
+                    u.Email,
+                    u.FirstName,
+                    u.LastName,
+                    u.LockoutEnd
+                })
+                .ToListAsync(ct);
+
+            var userIds = users.Select(u => u.Id).ToList();
+
+            // Batch-load roles in a single query to avoid N+1 round-trips
+            var roleRows = await _db.UserRoles
+                .AsNoTracking()
+                .Where(ur => userIds.Contains(ur.UserId))
+                .Join(
+                    _db.Roles.AsNoTracking(),
+                    ur => ur.RoleId,
+                    r => r.Id,
+                    (ur, r) => new { ur.UserId, RoleName = r.Name })
+                .ToListAsync(ct);
+
+            var rolesByUser = roleRows
+                .Where(x => !string.IsNullOrEmpty(x.RoleName))
+                .GroupBy(x => x.UserId)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.RoleName!).ToList());
+
+            var now = DateTimeOffset.UtcNow;
+            var list = users.Select(u => new UserListItemDto
+            {
+                Id = u.Id,
+                Email = u.Email ?? string.Empty,
+                FirstName = u.FirstName,
+                LastName = u.LastName,
+                Roles = rolesByUser.TryGetValue(u.Id, out var r) ? r : new List<string>(),
+                LockedOut = u.LockoutEnd.HasValue && u.LockoutEnd.Value > now
+            }).ToList();
 
             Response.Headers["X-Total-Count"] = total.ToString();
             return Ok(new { page, pageSize, total, items = list });
         }
 
-        [Authorize(Roles = $"{Roles.Administrator}")]
         [HttpPatch("users/{id}/role")]
-        public async Task<IActionResult> ChangeRole(string id, [FromBody] ChangeRoleDto dto)
+        public async Task<IActionResult> ChangeRole(string id, [FromBody] ChangeRoleDto dto, CancellationToken ct)
         {
-            if (string.IsNullOrWhiteSpace(dto.Role)) return BadRequest("Role required.");
+            if (string.IsNullOrWhiteSpace(dto.Role))
+                return BadRequest("Role required.");
+
+            var requestedRole = dto.Role.Trim();
+
+            // Validate target role BEFORE removing existing roles
+            if (!await _roleManager.RoleExistsAsync(requestedRole))
+                return BadRequest("Role does not exist.");
 
             var user = await _userManager.FindByIdAsync(id);
             if (user == null) return NotFound();
 
-            var currentUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (currentUserId == user.Id) return Forbid();
 
             var currentRoles = await _userManager.GetRolesAsync(user);
-            var remove = await _userManager.RemoveFromRolesAsync(user, currentRoles);
-            if (!remove.Succeeded) return BadRequest(remove.Errors);
+            if (currentRoles.Count == 1 && string.Equals(currentRoles[0], requestedRole, StringComparison.OrdinalIgnoreCase))
+                return NoContent();
 
-            if (!await _roleManager.RoleExistsAsync(dto.Role))
-                return BadRequest("Role does not exist.");
+            await using var tx = await _db.Database.BeginTransactionAsync(ct);
+            try
+            {
+                if (currentRoles.Count > 0)
+                {
+                    var remove = await _userManager.RemoveFromRolesAsync(user, currentRoles);
+                    if (!remove.Succeeded)
+                    {
+                        await tx.RollbackAsync(ct);
+                        return BadRequest(remove.Errors);
+                    }
+                }
 
-            var add = await _userManager.AddToRoleAsync(user, dto.Role);
-            if (!add.Succeeded) return BadRequest(add.Errors);
+                var add = await _userManager.AddToRoleAsync(user, requestedRole);
+                if (!add.Succeeded)
+                {
+                    await tx.RollbackAsync(ct);
+                    return BadRequest(add.Errors);
+                }
 
-            await LogAdminAction($"Changed role of {user.Email} to {dto.Role}");
-
-            return NoContent();
+                await LogAdminAction($"Changed role of {user.Email} to {requestedRole}", ct);
+                await tx.CommitAsync(ct);
+                return NoContent();
+            }
+            catch (Exception ex)
+            {
+                await tx.RollbackAsync(ct);
+                _logger.LogError(ex, "Failed to change role for user {UserId}", id);
+                throw;
+            }
         }
 
         [HttpPatch("users/{id}/lock")]
-        public async Task<IActionResult> LockUser(string id, [FromBody] LockDto dto)
+        public async Task<IActionResult> LockUser(string id, [FromBody] LockDto dto, CancellationToken ct)
         {
-            var currentUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (currentUserId == id) return Forbid();
 
             var user = await _userManager.FindByIdAsync(id);
             if (user == null) return NotFound();
 
-            user.LockoutEnd = dto.Locked ? DateTimeOffset.UtcNow.AddYears(100) : null;
+            if (dto.Locked)
+            {
+                user.LockoutEnabled = true;
+                user.LockoutEnd = DateTimeOffset.UtcNow.AddYears(100);
+            }
+            else
+            {
+                user.LockoutEnd = null;
+            }
 
             var res = await _userManager.UpdateAsync(user);
             if (!res.Succeeded) return BadRequest(res.Errors);
 
-            await LogAdminAction($"{(dto.Locked ? "Locked" : "Unlocked")} user {user.Email}");
+            await LogAdminAction($"{(dto.Locked ? "Locked" : "Unlocked")} user {user.Email}", ct);
             return NoContent();
         }
 
-
-        [Authorize(Roles = $"{Roles.Administrator}")]
         [HttpDelete("users/{id}")]
-        public async Task<IActionResult> DeleteUser(string id)
+        public async Task<IActionResult> DeleteUser(string id, CancellationToken ct)
         {
-            var currentUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (currentUserId == id) return Forbid();
 
             var user = await _userManager.FindByIdAsync(id);
             if (user == null) return NotFound();
 
             var customer = await _db.Customers
-                .AsNoTracking()
-                .FirstOrDefaultAsync(c => c.UserId == id);
+                .FirstOrDefaultAsync(c => c.UserId == id, ct);
 
             if (customer != null)
             {
-                bool hasOrders = await _db.Orders.AnyAsync(o => o.CustomerId == customer.Id);
+                bool hasOrders = await _db.Orders.AnyAsync(o => o.CustomerId == customer.Id, ct);
                 if (hasOrders)
                 {
                     return Problem(
@@ -149,68 +212,63 @@ namespace CarPartsShop.API.Controllers
                 }
             }
 
-            using var tx = await _db.Database.BeginTransactionAsync();
+            await using var tx = await _db.Database.BeginTransactionAsync(ct);
             try
             {
                 if (customer != null)
                 {
                     _db.Customers.Remove(customer);
-                    await _db.SaveChangesAsync();
+                    await _db.SaveChangesAsync(ct);
                 }
 
                 var res = await _userManager.DeleteAsync(user);
                 if (!res.Succeeded)
                 {
-                    await tx.RollbackAsync();
+                    await tx.RollbackAsync(ct);
                     return BadRequest(res.Errors);
                 }
 
-                await tx.CommitAsync();
-                await LogAdminAction($"Deleted user {user.Email}");
+                await LogAdminAction($"Deleted user {user.Email}", ct);
+                await tx.CommitAsync(ct);
                 return NoContent();
             }
             catch (Exception ex)
             {
-                await tx.RollbackAsync();
-                // log ex
-                return StatusCode(500, "Failed to delete user due to a server error.");
+                await tx.RollbackAsync(ct);
+                _logger.LogError(ex, "Failed to delete user {UserId}", id);
+                return StatusCode(StatusCodes.Status500InternalServerError, "Failed to delete user due to a server error.");
             }
         }
-
 
         // Dashboard Stats
 
         [HttpGet("stats")]
-        public async Task<ActionResult<AdminStatsDto>> GetStats([FromQuery] int lowStockThreshold = 5)
+        public async Task<ActionResult<AdminStatsDto>> GetStats(
+            [FromQuery] int lowStockThreshold = 5,
+            CancellationToken ct = default)
         {
-            try
+            if (lowStockThreshold < 0) lowStockThreshold = 5;
+
+            var totalOrders = await _db.Orders.AsNoTracking().CountAsync(ct);
+            var totalUsers = await _userManager.Users.AsNoTracking().CountAsync(ct);
+            var totalRevenue = await _db.Orders.AsNoTracking().SumAsync(o => (decimal?)o.Total, ct) ?? 0m;
+            var lowStockCount = await _db.Parts.AsNoTracking().CountAsync(p => p.QuantityInStock <= lowStockThreshold, ct);
+
+            return Ok(new AdminStatsDto
             {
-                var totalOrders = await _db.Orders.CountAsync();
-
-                var totalUsers = await _userManager.Users.CountAsync();
-
-                var totalRevenue = await _db.Orders.SumAsync(o => (decimal?)o.Total) ?? 0m;
-
-                var lowStockCount = await _db.Parts.CountAsync(p => p.QuantityInStock <= lowStockThreshold);
-
-                return Ok(new AdminStatsDto
-                {
-                    TotalOrders = totalOrders,
-                    TotalUsers = totalUsers,
-                    TotalRevenue = Math.Round(totalRevenue, 2),
-                    LowStockCount = lowStockCount
-                });
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, "Failed to load stats.");
-            }
+                TotalOrders = totalOrders,
+                TotalUsers = totalUsers,
+                TotalRevenue = Math.Round(totalRevenue, 2),
+                LowStockCount = lowStockCount
+            });
         }
 
         // Admin Logs
 
         [HttpGet("logs")]
-        public async Task<ActionResult<IEnumerable<AdminLogDto>>> GetLogs([FromQuery] int take = 10)
+        public async Task<ActionResult<IEnumerable<AdminLogDto>>> GetLogs(
+            [FromQuery] int take = 10,
+            CancellationToken ct = default)
         {
             take = (take <= 0 || take > 50) ? 10 : take;
 
@@ -225,14 +283,14 @@ namespace CarPartsShop.API.Controllers
                     UserEmail = l.PerformedByEmail,
                     Action = l.Action
                 })
-                .ToListAsync();
+                .ToListAsync(ct);
 
             return Ok(logs);
         }
 
-        private async Task LogAdminAction(string action)
+        private async Task LogAdminAction(string action, CancellationToken ct = default)
         {
-            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "unknown";
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown";
             var userEmail = User.Identity?.Name ?? "unknown";
 
             _db.AdminLogs.Add(new AdminLog
@@ -243,7 +301,7 @@ namespace CarPartsShop.API.Controllers
                 Action = action
             });
 
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(ct);
         }
     }
 }

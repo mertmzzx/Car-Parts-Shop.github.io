@@ -1,14 +1,15 @@
 import axios from "axios";
 
+const APP_BASE = "/Car-Parts-Shop.github.io";
 const base = (process.env.REACT_APP_API_BASE_URL || "").replace(/\/$/, ""); // strip trailing /
-const baseURL = base || "https://car-parts-shop.onrender.com/api";
+const baseURL = base || "https://car-parts-shop-api.onrender.com/api";
 
 const api = axios.create({
   baseURL,
   withCredentials: true,
 });
 
-// Always attach token 
+// Always attach token
 api.interceptors.request.use((config) => {
   try {
     const raw = localStorage.getItem("cps_auth_client_v1");
@@ -22,7 +23,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// auto-logout on expired/invalid token
+// Auto-logout on expired/invalid token (preserving GitHub Pages basename)
 api.interceptors.response.use(
   (res) => res,
   (err) => {
@@ -32,11 +33,11 @@ api.interceptors.response.use(
       status === 401 &&
       /invalid_token|expired/i.test(www || String(err?.response?.data || ""))
     ) {
-      // clear saved auth and go to login
       localStorage.removeItem("cps_auth_client_v1");
-      // avoid loops if already on /login
-      if (!window.location.pathname.startsWith("/login")) {
-        window.location.assign("/login?reason=expired");
+      const loginPath = `${APP_BASE}/login`;
+      const current = window.location.pathname || "";
+      if (!current.startsWith(loginPath) && !current.startsWith("/login")) {
+        window.location.assign(`${loginPath}?reason=expired`);
       }
     }
     return Promise.reject(err);

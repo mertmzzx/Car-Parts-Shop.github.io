@@ -1,89 +1,205 @@
 import { useEffect, useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Container, Row, Col, Button, Card} from "react-bootstrap";
-import api from "../../services/http";
+import { Container, Row, Col, Button, Form, InputGroup } from "react-bootstrap";
+import {
+  BsSearch,
+  BsTruck,
+  BsShieldCheck,
+  BsHeadset,
+  BsPatchCheck,
+  BsArrowRight,
+  BsDisc,
+  BsFunnel,
+  BsWrenchAdjustable,
+  BsLightbulb,
+  BsGearWideConnected,
+  BsCarFront,
+  BsArrowRepeat,
+} from "react-icons/bs";
+import { getProducts } from "../../services/productService";
+import { useCart } from "../../context/CartContext";
+import ProductCard from "../../components/ProductCard";
+
+const CATEGORIES = [
+  { key: "brakes", label: "Brakes & Rotors", Icon: BsDisc, color: "#dc2626", bg: "rgba(220,38,38,0.1)" },
+  { key: "filters", label: "Filters", Icon: BsFunnel, color: "#d97706", bg: "rgba(217,119,6,0.1)" },
+  { key: "suspension", label: "Suspension", Icon: BsWrenchAdjustable, color: "#059669", bg: "rgba(5,150,105,0.1)" },
+  { key: "lighting", label: "Lighting", Icon: BsLightbulb, color: "#0284c7", bg: "rgba(2,132,199,0.1)" },
+  { key: "engine", label: "Engine Parts", Icon: BsGearWideConnected, color: "#1d4ed8", bg: "rgba(29,78,216,0.1)" },
+  { key: "interior", label: "Interior", Icon: BsCarFront, color: "#475569", bg: "rgba(71,85,105,0.12)" },
+];
 
 export default function Home() {
-  const nav = useNavigate();
+  const navigate = useNavigate();
+  const { add } = useCart();
+
   const [loading, setLoading] = useState(true);
   const [featured, setFeatured] = useState([]);
   const [err, setErr] = useState("");
+  const [heroSearch, setHeroSearch] = useState("");
 
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
-        const { data } = await api.get("/api/Parts", {
-          params: { page: 1, pageSize: 8 }, 
-        });
-        const list = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
-        if (alive) setFeatured(list);
-      } catch (e) {
-        if (alive) setErr("Could not load featured products.");
+        const data = await getProducts({ page: 1, size: 8, sort: "newest" });
+        if (alive) setFeatured(data.items || []);
+      } catch {
+        if (alive) setErr("Could not load featured products right now.");
       } finally {
         if (alive) setLoading(false);
       }
     })();
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, []);
 
-  const features = useMemo(() => ([
-    { title: "Quality OEM & Aftermarket", text: "Carefully curated parts with clear fitment details." },
-    { title: "Fast Shipping", text: "Same-day dispatch on most orders placed before 15:00." },
-    { title: "Secure Checkout", text: "Your data is protected with best-practice security." },
-    { title: "Helpful Support", text: "Real people, real answers—before and after your purchase." },
-  ]), []);
+  const features = useMemo(
+    () => [
+      {
+        Icon: BsPatchCheck,
+        title: "OEM & Aftermarket",
+        text: "Carefully curated replacement parts with clear SKU and fitment details.",
+      },
+      {
+        Icon: BsTruck,
+        title: "Fast Dispatch",
+        text: "Same-day warehouse dispatch on orders placed before 15:00.",
+      },
+      {
+        Icon: BsShieldCheck,
+        title: "Secure Ordering",
+        text: "Protected accounts, transparent pricing, and 14-day returns.",
+      },
+      {
+        Icon: BsHeadset,
+        title: "Expert Support",
+        text: "Direct help from people who actually know car parts.",
+      },
+    ],
+    []
+  );
+
+  function handleHeroSearch(e) {
+    e.preventDefault();
+    const q = heroSearch.trim();
+    navigate(q ? `/products?q=${encodeURIComponent(q)}` : "/products");
+  }
 
   return (
     <div className="home-page">
-      {/* Hero */}
-      <section className="py-5 bg-dark text-white position-relative overflow-hidden">
-        <Container>
-          <Row className="align-items-center g-4">
-            <Col lg={7}>
-              <h1 className="display-5 fw-bold mb-3">
-                Find the right part.<br />First time, every time.
+      {/* Hero Section */}
+      <section className="hero-obsidian py-5">
+        <Container fluid="xl" className="px-3 px-md-4 py-lg-4">
+          <Row className="align-items-center g-4 g-lg-5">
+            <Col lg={7} className="animate-fade-up">
+              <div className="hero-eyebrow mb-3">
+                <span className="hero-eyebrow-dot" aria-hidden="true" />
+                Live stock · Fast EU delivery
+              </div>
+
+              <h1 className="hero-title mb-3">
+                Find the right part.{" "}
+                <span className="hero-title-accent">First time, every time.</span>
               </h1>
-              <p className="lead text-white-50 mb-4">
-                Search thousands of car parts with live stock and fair prices. No guesswork—just perfect fit.
+
+              <p className="hero-subtitle mb-4">
+                Browse thousands of precision OEM and aftermarket car parts with transparent EUR
+                pricing and real-time availability. No guesswork—just reliable fitment.
               </p>
-              <div className="d-flex gap-2">
-                <Button size="lg" variant="primary" onClick={() => nav("/products")}>
-                  Browse Products
+
+              {/* Inline quick search */}
+              <Form onSubmit={handleHeroSearch} className="hero-search-form mb-4" role="search">
+                <InputGroup>
+                  <Form.Control
+                    type="search"
+                    value={heroSearch}
+                    onChange={(e) => setHeroSearch(e.target.value)}
+                    placeholder="Search brake pads, oil filter, SKU…"
+                    aria-label="Search parts catalog"
+                  />
+                  <Button type="submit" className="btn-accent d-inline-flex align-items-center gap-2 px-3 px-sm-4">
+                    <BsSearch size={15} />
+                    <span>Search</span>
+                  </Button>
+                </InputGroup>
+              </Form>
+
+              <div className="d-flex flex-wrap gap-2 mb-4">
+                <Button as={Link} to="/products" size="lg" className="btn-brand px-4">
+                  Browse Catalog <BsArrowRight className="ms-2" />
                 </Button>
-                <Button size="lg" variant="outline-light" onClick={() => nav("/cart")}>
-                  View Cart
+                <Button
+                  as={Link}
+                  to="/contact"
+                  size="lg"
+                  variant="outline-light"
+                  className="btn-press px-4"
+                >
+                  Ask Fitment Help
                 </Button>
               </div>
+
+              <div className="hero-stat-bar">
+                <div>
+                  <div className="hero-stat-value tabular-nums">12k+</div>
+                  <div className="hero-stat-label">Parts indexed</div>
+                </div>
+                <div>
+                  <div className="hero-stat-value tabular-nums">28+</div>
+                  <div className="hero-stat-label">Trusted brands</div>
+                </div>
+                <div>
+                  <div className="hero-stat-value tabular-nums">4.9★</div>
+                  <div className="hero-stat-label">Customer rating</div>
+                </div>
+              </div>
             </Col>
-            <Col lg={5}>
-              <div className="rounded-4 shadow-lg overflow-hidden" style={{ background: "linear-gradient(135deg,#0d6efd22,#ffffff11)" }}>
-                <div className="p-4">
-                  <div className="d-flex align-items-center gap-3 mb-3">
-                    <div className="bg-primary bg-opacity-25 rounded-circle p-3">
-                      <span role="img" aria-label="engine" className="fs-3">🔧</span>
-                    </div>
-                    <div>
-                      <div className="fw-semibold">Quick search</div>
-                      <div className="text-white-50 small">Filter by category, price, brand, vehicle</div>
+
+            <Col lg={5} className="animate-fade-up animate-delay-2 d-none d-md-block">
+              <div className="hero-glass-panel vstack gap-3">
+                <div className="d-flex align-items-center justify-content-between mb-1">
+                  <span className="small fw-bold text-uppercase" style={{ letterSpacing: "0.08em", color: "#93c5fd" }}>
+                    Why drivers choose us
+                  </span>
+                  <span className="badge rounded-pill" style={{ background: "rgba(16,185,129,0.2)", color: "#6ee7b7" }}>
+                    Online
+                  </span>
+                </div>
+
+                <div className="hero-feature-row">
+                  <span className="hero-feature-icon">
+                    <BsSearch size={19} />
+                  </span>
+                  <div>
+                    <div className="fw-semibold text-white">Precision SKU Search</div>
+                    <div className="small" style={{ color: "rgba(203,213,225,0.72)" }}>
+                      Filter by category, price range, and part code
                     </div>
                   </div>
-                  <div className="d-flex align-items-center gap-3 mb-3">
-                    <div className="bg-primary bg-opacity-25 rounded-circle p-3">
-                      <span role="img" aria-label="shipping" className="fs-3">🚚</span>
-                    </div>
-                    <div>
-                      <div className="fw-semibold">Fast delivery</div>
-                      <div className="text-white-50 small">Reliable couriers across the country</div>
+                </div>
+
+                <div className="hero-feature-row">
+                  <span className="hero-feature-icon amber">
+                    <BsTruck size={19} />
+                  </span>
+                  <div>
+                    <div className="fw-semibold text-white">Express Courier Options</div>
+                    <div className="small" style={{ color: "rgba(203,213,225,0.72)" }}>
+                      Standard (3–5 days) or Express (1–2 days)
                     </div>
                   </div>
-                  <div className="d-flex align-items-center gap-3">
-                    <div className="bg-primary bg-opacity-25 rounded-circle p-3">
-                      <span role="img" aria-label="shield" className="fs-3">📦</span>
-                    </div>
-                    <div>
-                      <div className="fw-semibold">Easy returns</div>
-                      <div className="text-white-50 small">Hassle-free within 14 days</div>
+                </div>
+
+                <div className="hero-feature-row">
+                  <span className="hero-feature-icon emerald">
+                    <BsArrowRepeat size={19} />
+                  </span>
+                  <div>
+                    <div className="fw-semibold text-white">14-Day Easy Returns</div>
+                    <div className="small" style={{ color: "rgba(203,213,225,0.72)" }}>
+                      Hassle-free returns on unused parts
                     </div>
                   </div>
                 </div>
@@ -93,151 +209,140 @@ export default function Home() {
         </Container>
       </section>
 
-      {/* Highlights */}
-      <section className="py-5">
-        <Container>
-          <Row className="g-4">
-            {features.map((f, i) => (
-              <Col key={i} md={6} lg={3}>
-                <Card className="h-100 border-0 shadow-sm">
-                  <Card.Body>
-                    <div className="mb-2">
-                      <span className="badge bg-primary-subtle text-primary border border-primary-subtle">
-                        {i + 1}
-                      </span>
+      {/* Trust Highlights */}
+      <section className="py-4 py-md-5">
+        <Container fluid="xl" className="px-3 px-md-4">
+          <Row className="g-3 g-md-4">
+            {features.map(({ Icon, title, text }, i) => (
+              <Col key={title} xs={12} sm={6} lg={3} className="stagger-card" style={{ "--stagger-idx": i }}>
+                <div className="surface-card tile-hover p-3 p-md-4 h-100">
+                  <div className="d-flex align-items-start gap-3">
+                    <span className="trust-icon-box">
+                      <Icon size={20} />
+                    </span>
+                    <div>
+                      <h3 className="h6 fw-bold mb-1">{title}</h3>
+                      <p className="text-muted small mb-0">{text}</p>
                     </div>
-                    <div className="fw-semibold mb-1">{f.title}</div>
-                    <div className="text-muted small">{f.text}</div>
-                  </Card.Body>
-                </Card>
+                  </div>
+                </div>
               </Col>
             ))}
           </Row>
         </Container>
       </section>
 
-      {/* Featured Categories */}
-      <section className="py-5 bg-light">
-        <div className="container">
-          <div className="d-flex justify-content-between align-items-center mb-3">
-            <h2 className="h4 mb-0">Popular categories</h2>
-            <Link to="/products" className="btn btn-sm btn-outline-primary">Explore all</Link>
+      {/* Popular Categories */}
+      <section className="py-4 py-md-5 bg-white border-top border-bottom">
+        <Container fluid="xl" className="px-3 px-md-4">
+          <div className="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+            <div>
+              <div className="section-eyebrow">Shop by system</div>
+              <h2 className="h3 fw-bold mb-0">Popular categories</h2>
+            </div>
+            <Link to="/products" className="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+              Explore all <BsArrowRight className="ms-1" />
+            </Link>
           </div>
 
-          <div className="row g-3 flex-nowrap overflow-auto scroll-x pe-1">
-            {[
-              { key: "brakes", label: "Brakes & Rotors", emoji: "🛑", accent: "var(--bs-danger)" },
-              { key: "filters", label: "Filters", emoji: "🧰", accent: "var(--bs-warning)" },
-              { key: "suspension", label: "Suspension", emoji: "🔩", accent: "var(--bs-success)" },
-              { key: "lighting", label: "Lighting", emoji: "💡", accent: "var(--bs-info)" },
-              { key: "engine", label: "Engine Parts", emoji: "⚙️", accent: "var(--bs-primary)" },
-              { key: "interior", label: "Interior", emoji: "🪑", accent: "var(--bs-secondary)" },
-            ].map((c) => (
-              <div key={c.key} className="col-6 col-md-4 col-lg-2">
+          <Row className="g-3 flex-nowrap flex-lg-wrap overflow-auto scroll-x pb-2 pb-lg-0">
+            {CATEGORIES.map(({ key, label, Icon, color, bg }) => (
+              <Col key={key} xs={7} sm={4} md={3} lg={2} style={{ minWidth: 165 }}>
                 <Link
-                  to={`/products?category=${encodeURIComponent(c.key)}`}
-                  className="text-decoration-none"
+                  to={`/products?category=${encodeURIComponent(key)}`}
+                  className="text-decoration-none d-block h-100"
                 >
-                  <div className="cat-tile shadow-sm tile-hover rounded-4 p-3 bg-white h-100">
-                    <div
-                      className="rounded-3 d-flex align-items-center justify-content-center mb-3"
-                      style={{
-                        height: 64,
-                        width: 64,
-                        background:
-                          `linear-gradient(135deg, ${c.accent}22 0%, ${c.accent}11 100%)`,
-                        border: `1px solid ${c.accent}33`,
-                      }}
-                    >
-                      <span className="fs-3" role="img" aria-label={c.label}>{c.emoji}</span>
+                  <div className="cat-tile">
+                    <div className="cat-tile-icon" style={{ background: bg, color }}>
+                      <Icon size={23} />
                     </div>
-                    <div className="fw-semibold small text-dark text-truncate-2">{c.label}</div>
-                    <div className="small text-muted mt-1">Shop now →</div>
+                    <div className="fw-bold small text-dark mb-1 text-truncate-2">{label}</div>
+                    <div className="small text-muted mt-auto cat-tile-arrow">
+                      Shop now <BsArrowRight size={13} />
+                    </div>
                   </div>
                 </Link>
-              </div>
+              </Col>
             ))}
-          </div>
-        </div>
+          </Row>
+        </Container>
       </section>
-
 
       {/* Featured Products */}
       <section className="py-5">
-        <div className="container">
-          <div className="d-flex justify-content-between align-items-center mb-3">
-            <h2 className="h4 mb-0">Featured parts</h2>
-            <Link to="/products" className="btn btn-sm btn-outline-primary">Browse catalog</Link>
+        <Container fluid="xl" className="px-3 px-md-4">
+          <div className="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+            <div>
+              <div className="section-eyebrow">Fresh from inventory</div>
+              <h2 className="h3 fw-bold mb-0">Featured parts</h2>
+            </div>
+            <Link to="/products" className="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+              View full catalog <BsArrowRight className="ms-1" />
+            </Link>
           </div>
 
-          {err && <div className="alert alert-warning">{err}</div>}
+          {err && (
+            <div className="alert alert-warning d-flex align-items-center justify-content-between">
+              <span>{err}</span>
+              <Link to="/products" className="btn btn-sm btn-outline-dark">
+                Open Catalog
+              </Link>
+            </div>
+          )}
 
-          <div className="row g-3">
+          <Row xs={1} sm={2} md={3} lg={4} className="g-3 g-md-4">
             {loading
               ? Array.from({ length: 8 }).map((_, i) => (
-                <div key={i} className="col-6 col-md-4 col-lg-3">
-                  <div className="card h-100 shadow-sm border-0">
-                    <div className="ratio ratio-4x3 bg-light placeholder" />
-                    <div className="card-body">
-                      <div className="placeholder-glow">
-                        <span className="placeholder col-8 mb-2"></span>
-                        <span className="placeholder col-6"></span>
+                  <Col key={i}>
+                    <div className="product-card p-0">
+                      <div className="skeleton" style={{ aspectRatio: "4 / 3", borderRadius: 0 }} />
+                      <div className="p-3 vstack gap-2">
+                        <div className="skeleton skeleton-text" style={{ width: "45%" }} />
+                        <div className="skeleton skeleton-text lg" style={{ width: "88%" }} />
+                        <div className="d-flex justify-content-between align-items-center pt-2">
+                          <div className="skeleton skeleton-text lg" style={{ width: "36%" }} />
+                          <div className="skeleton" style={{ width: 72, height: 32, borderRadius: 999 }} />
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </div>
-              ))
-              : featured.slice(0, 8).map((p) => {
-                const id = p.id ?? p.Id;
-                const name = p.name ?? p.Name ?? "Part";
-                const sku = p.sku ?? p.Sku ?? "";
-                const price = Number(p.price ?? p.Price ?? 0);
-                const imageUrl = p.imageUrl ?? p.ImageUrl;
-
-                return (
-                  <div key={id} className="col-6 col-md-4 col-lg-3">
-                    <div className="card h-100 shadow-sm border-0 tile-hover">
-                      <Link to={`/products/${id}`} className="text-decoration-none text-reset">
-                        <div className="position-relative img-zoom rounded-top overflow-hidden">
-                          <div className="ratio ratio-4x3 bg-light">
-                            {imageUrl ? (
-                              <img src={imageUrl} alt={name} className="object-fit-cover" />
-                            ) : (
-                              <div className="d-flex align-items-center justify-content-center text-muted">
-                                <span className="fw-semibold small">No image</span>
-                              </div>
-                            )}
-                          </div>
-                          <span className="price-chip badge bg-dark-subtle text-dark-emphasis position-absolute end-0 bottom-0 m-2">
-                            €{price.toFixed(2)}
-                          </span>
-                        </div>
-                        <div className="card-body">
-                          <div className="fw-semibold text-truncate" title={name}>{name}</div>
-                          <div className="text-muted small text-truncate">{sku}</div>
-                        </div>
-                      </Link>
-                      <div className="card-footer bg-white border-0 pt-0">
-                        <Link to={`/products/${id}`} className="btn btn-outline-primary w-100">
-                          View details
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-          </div>
-        </div>
+                  </Col>
+                ))
+              : featured.slice(0, 8).map((p, idx) => (
+                  <Col key={p.id ?? p.Id ?? idx}>
+                    <ProductCard product={p} onAdd={add} staggerIndex={idx} />
+                  </Col>
+                ))}
+          </Row>
+        </Container>
       </section>
 
-
-      {/* Bottom CTA */}
-      <section className="py-5 bg-primary text-white">
-        <Container className="text-center">
-          <h3 className="h4 fw-semibold mb-2">Need help finding a part?</h3>
-          <p className="text-white-50 mb-3">Search the catalog or contact support—our team is happy to help.</p>
-          <div className="d-flex gap-2 justify-content-center">
-            <Link to="/products" className="btn btn-light">Start shopping</Link>
+      {/* Bottom CTA Banner */}
+      <section className="pb-5">
+        <Container fluid="xl" className="px-3 px-md-4">
+          <div className="cta-banner">
+            <Row className="align-items-center g-4">
+              <Col lg={8}>
+                <div className="hero-eyebrow mb-3">
+                  <span className="hero-eyebrow-dot" aria-hidden="true" />
+                  Dedicated support
+                </div>
+                <h3 className="h2 fw-bold text-white mb-2">
+                  Not sure which part fits your vehicle?
+                </h3>
+                <p className="mb-0" style={{ color: "rgba(226, 232, 240, 0.82)", maxWidth: 560 }}>
+                  Explore the full catalog by SKU or reach out to our team—we’ll help you double-check
+                  compatibility before you order.
+                </p>
+              </Col>
+              <Col lg={4} className="d-flex flex-wrap gap-2 justify-content-lg-end">
+                <Button as={Link} to="/products" size="lg" className="btn-accent px-4">
+                  Start Shopping
+                </Button>
+                <Button as={Link} to="/contact" size="lg" variant="outline-light" className="px-4">
+                  Contact Us
+                </Button>
+              </Col>
+            </Row>
           </div>
         </Container>
       </section>

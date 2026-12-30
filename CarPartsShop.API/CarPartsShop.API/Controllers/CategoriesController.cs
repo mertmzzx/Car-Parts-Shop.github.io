@@ -1,6 +1,5 @@
 ﻿using CarPartsShop.API.Data;
 using CarPartsShop.API.DTOs.Categories;
-using CarPartsShop.API.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,7 +13,7 @@ namespace CarPartsShop.API.Controllers
         public CategoriesController(AppDbContext db) => _db = db;
 
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<CategoryDto>>> GetCategories()
+        public async Task<ActionResult<IEnumerable<CategoryDto>>> GetCategories(CancellationToken ct)
         {
             var items = await _db.Categories
                 .AsNoTracking()
@@ -25,13 +24,13 @@ namespace CarPartsShop.API.Controllers
                     Name = c.Name,
                     Description = c.Description
                 })
-                .ToListAsync();
+                .ToListAsync(ct);
 
             return Ok(items);
         }
 
         [HttpGet("{id:int}")]
-        public async Task<ActionResult<CategoryDto>> GetCategory(int id)
+        public async Task<ActionResult<CategoryDto>> GetCategory(int id, CancellationToken ct)
         {
             var cat = await _db.Categories
                 .AsNoTracking()
@@ -42,27 +41,10 @@ namespace CarPartsShop.API.Controllers
                     Name = c.Name,
                     Description = c.Description
                 })
-                .FirstOrDefaultAsync();
+                .FirstOrDefaultAsync(ct);
 
             if (cat == null) return NotFound();
             return Ok(cat);
         }
-
-        private async Task LogAdminAction(string action)
-        {
-            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "unknown";
-            var userEmail = User.Identity?.Name ?? "unknown";
-
-            _db.AdminLogs.Add(new AdminLog
-            {
-                Timestamp = DateTime.UtcNow,
-                PerformedById = userId,
-                PerformedByEmail = userEmail,
-                Action = action
-            });
-
-            await _db.SaveChangesAsync();
-        }
-
     }
 }

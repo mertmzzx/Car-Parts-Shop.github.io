@@ -1,11 +1,11 @@
-﻿using CarPartsShop.API.Auth;
-using Microsoft.AspNetCore.Authorization;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace CarPartsShop.API.DTOs.Admin
 {
-    [Authorize(Roles = $"{Roles.Administrator}")]
     public class ChangeRoleDto
     {
+        [Required]
+        [MaxLength(64)]
         public string Role { get; set; } = default!;
     }
 }

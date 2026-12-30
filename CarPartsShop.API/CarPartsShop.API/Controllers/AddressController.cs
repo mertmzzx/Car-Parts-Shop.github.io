@@ -1,12 +1,10 @@
-﻿using CarPartsShop.API.Data;
+﻿using System.Security.Claims;
+using CarPartsShop.API.Data;
 using CarPartsShop.API.DTOs.Users;
 using CarPartsShop.API.Models;
-using CarPartsShop.API.Models.Identity;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Claims;
 
 namespace CarPartsShop.API.Controllers
 {
@@ -16,25 +14,30 @@ namespace CarPartsShop.API.Controllers
     public class CustomerAddressController : ControllerBase
     {
         private readonly AppDbContext _db;
-        private readonly UserManager<AppUser> _userManager;
 
-        public CustomerAddressController(AppDbContext db, UserManager<AppUser> userManager)
+        public CustomerAddressController(AppDbContext db)
         {
             _db = db;
-            _userManager = userManager;
         }
 
-        private async Task<Customer?> GetCurrentCustomer()
+        private Task<Customer?> GetCurrentCustomerAsync(bool asNoTracking, CancellationToken ct)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            return await _db.Customers.FirstOrDefaultAsync(c => c.UserId == userId);
+            if (string.IsNullOrEmpty(userId))
+                return Task.FromResult<Customer?>(null);
+
+            var query = asNoTracking ? _db.Customers.AsNoTracking() : _db.Customers.AsQueryable();
+            return query.FirstOrDefaultAsync(c => c.UserId == userId, ct);
         }
 
         [HttpGet]
-        public async Task<ActionResult<AddressDto>> Get()
+        public async Task<ActionResult<AddressDto>> Get(CancellationToken ct)
         {
-            var customer = await GetCurrentCustomer();
-            if (customer == null) return NotFound(); 
+            if (string.IsNullOrEmpty(User.FindFirstValue(ClaimTypes.NameIdentifier)))
+                return Unauthorized();
+
+            var customer = await GetCurrentCustomerAsync(asNoTracking: true, ct);
+            if (customer == null) return NotFound();
 
             return Ok(new AddressDto
             {
@@ -48,24 +51,25 @@ namespace CarPartsShop.API.Controllers
             });
         }
 
-
         [HttpPut]
-        public async Task<IActionResult> Update(AddressDto dto)
+        public async Task<IActionResult> Update([FromBody] AddressDto dto, CancellationToken ct)
         {
-            var customer = await GetCurrentCustomer();
+            if (string.IsNullOrEmpty(User.FindFirstValue(ClaimTypes.NameIdentifier)))
+                return Unauthorized();
+
+            var customer = await GetCurrentCustomerAsync(asNoTracking: false, ct);
             if (customer == null) return NotFound();
 
-            customer.AddressLine1 = dto.AddressLine1;
-            customer.AddressLine2 = dto.AddressLine2;
-            customer.City = dto.City;
-            customer.State = dto.State;
-            customer.PostalCode = dto.PostalCode;
-            customer.Country = dto.Country;
-            customer.Phone = dto.Phone;
+            customer.AddressLine1 = dto.AddressLine1?.Trim();
+            customer.AddressLine2 = dto.AddressLine2?.Trim();
+            customer.City = dto.City?.Trim();
+            customer.State = dto.State?.Trim();
+            customer.PostalCode = dto.PostalCode?.Trim();
+            customer.Country = dto.Country?.Trim();
+            customer.Phone = dto.Phone?.Trim();
 
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(ct);
             return NoContent();
         }
     }
-
 }

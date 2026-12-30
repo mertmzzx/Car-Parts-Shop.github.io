@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import { useAuth } from "./AuthContext";
 import { Modal, Button } from "react-bootstrap";
+import { FiShieldOff } from "react-icons/fi";
+import { useAuth } from "./AuthContext";
 
 export default function RequireRole({ allowed, children }) {
   const { user, logout } = useAuth();
@@ -13,25 +14,21 @@ export default function RequireRole({ allowed, children }) {
   const isLoggedIn = !!user;
   const hasRole = !!user?.roles?.some((r) => allowed.includes(r));
 
-  // Handle access denial
   useEffect(() => {
     if (isLoggedIn && !hasRole) {
-      // Show modal popup
       setShowDenied(true);
 
-      // Auto logout + redirect after a short delay
       const timer = setTimeout(() => {
         logout();
         navigate("/login", {
           replace: true,
           state: { from: location.pathname },
         });
-      }, 2500); // 2.5 seconds to see the popup
+      }, 2600);
 
       return () => clearTimeout(timer);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoggedIn, hasRole]);
+  }, [isLoggedIn, hasRole, logout, navigate, location.pathname]);
 
   if (!isLoggedIn) {
     return <Navigate to="/login" state={{ from: location }} replace />;
@@ -39,27 +36,47 @@ export default function RequireRole({ allowed, children }) {
 
   if (!hasRole) {
     return (
-      <Modal show={showDenied} backdrop="static" centered>
-        <Modal.Header className="bg-danger text-white">
-          <Modal.Title>🚫 Access Denied</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          You do not have permission to access this page.  
-          You’ll be redirected to the login screen shortly.
-        </Modal.Body>
-        <Modal.Footer>
-          <Button
-            variant="danger"
-            onClick={() => {
-              setShowDenied(false);
-              logout();
-              navigate("/login", { replace: true });
-            }}
-          >
-            OK
-          </Button>
-        </Modal.Footer>
-      </Modal>
+      <div
+        className="d-flex align-items-center justify-content-center"
+        style={{ minHeight: "100vh", background: "var(--adm-bg)" }}
+      >
+        <Modal show={showDenied} backdrop="static" centered>
+          <Modal.Header>
+            <Modal.Title className="d-flex align-items-center gap-2 text-danger">
+              <span
+                className="d-inline-grid"
+                style={{
+                  placeItems: "center",
+                  width: 34,
+                  height: 34,
+                  borderRadius: 10,
+                  background: "var(--adm-rose-soft)",
+                  color: "var(--adm-rose)",
+                }}
+              >
+                <FiShieldOff size={18} aria-hidden="true" />
+              </span>
+              <span>Access Denied</span>
+            </Modal.Title>
+          </Modal.Header>
+          <Modal.Body className="text-secondary" style={{ lineHeight: 1.55 }}>
+            Your account does not have permission to access this area. You will be signed out and
+            redirected to the login screen shortly.
+          </Modal.Body>
+          <Modal.Footer>
+            <Button
+              variant="danger"
+              onClick={() => {
+                setShowDenied(false);
+                logout();
+                navigate("/login", { replace: true });
+              }}
+            >
+              Back to Login
+            </Button>
+          </Modal.Footer>
+        </Modal>
+      </div>
     );
   }
 

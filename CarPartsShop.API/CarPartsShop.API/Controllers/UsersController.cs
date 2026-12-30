@@ -1,24 +1,45 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
+using CarPartsShop.API.Data;
+using CarPartsShop.API.Models.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using CarPartsShop.API.Models.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace CarPartsShop.API.Controllers
 {
-
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
     public class UsersController : ControllerBase
     {
         private readonly UserManager<AppUser> _um;
-        public UsersController(UserManager<AppUser> um) { _um = um; }
+        private readonly AppDbContext _db;
+
+        public UsersController(UserManager<AppUser> um, AppDbContext db)
+        {
+            _um = um;
+            _db = db;
+        }
+
+        private async Task<AppUser?> GetCurrentUserAsync()
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!string.IsNullOrEmpty(userId))
+            {
+                var byId = await _um.FindByIdAsync(userId);
+                if (byId != null) return byId;
+            }
+
+            var email = User.Identity?.Name;
+            return !string.IsNullOrEmpty(email) ? await _um.FindByEmailAsync(email) : null;
+        }
 
         [HttpGet("me")]
         public async Task<IActionResult> Me()
         {
-            var email = User.Identity?.Name;
-            var user = email != null ? await _um.FindByEmailAsync(email) : null;
+            var user = await GetCurrentUserAsync();
             if (user == null) return NotFound();
 
             var roles = await _um.GetRolesAsync(user);
@@ -31,31 +52,57 @@ namespace CarPartsShop.API.Controllers
             });
         }
 
-        public class UpdateMeDto { public string? FirstName { get; set; } public string? LastName { get; set; } }
+        public class UpdateMeDto
+        {
+            [MaxLength(50)]
+            public string? FirstName { get; set; }
+
+            [MaxLength(50)]
+            public string? LastName { get; set; }
+        }
 
         [HttpPut("me")]
-        public async Task<IActionResult> UpdateMe([FromBody] UpdateMeDto dto)
+        public async Task<IActionResult> UpdateMe([FromBody] UpdateMeDto dto, CancellationToken ct)
         {
-            var email = User.Identity?.Name;
-            var user = email != null ? await _um.FindByEmailAsync(email) : null;
+            var user = await GetCurrentUserAsync();
             if (user == null) return NotFound();
 
-            user.FirstName = dto.FirstName?.Trim() ?? user.FirstName;
-            user.LastName = dto.LastName?.Trim() ?? user.LastName;
+            var firstName = string.IsNullOrWhiteSpace(dto.FirstName) ? user.FirstName : dto.FirstName.Trim();
+            var lastName = string.IsNullOrWhiteSpace(dto.LastName) ? user.LastName : dto.LastName.Trim();
+
+            user.FirstName = firstName;
+            user.LastName = lastName;
 
             var result = await _um.UpdateAsync(user);
             if (!result.Succeeded) return BadRequest(result.Errors);
 
+            // Keep Customer profile name in sync when present
+            var customer = await _db.Customers.FirstOrDefaultAsync(c => c.UserId == user.Id, ct);
+            if (customer != null)
+            {
+                customer.FirstName = firstName ?? customer.FirstName;
+                customer.LastName = lastName ?? customer.LastName;
+                await _db.SaveChangesAsync(ct);
+            }
+
             return NoContent();
         }
 
-        public class ChangePasswordDto { public string CurrentPassword { get; set; } = ""; public string NewPassword { get; set; } = ""; }
+        public class ChangePasswordDto
+        {
+            [Required]
+            public string CurrentPassword { get; set; } = "";
+
+            [Required]
+            [MinLength(8)]
+            [MaxLength(128)]
+            public string NewPassword { get; set; } = "";
+        }
 
         [HttpPost("change-password")]
         public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto dto)
         {
-            var email = User.Identity?.Name;
-            var user = email != null ? await _um.FindByEmailAsync(email) : null;
+            var user = await GetCurrentUserAsync();
             if (user == null) return NotFound();
 
             var result = await _um.ChangePasswordAsync(user, dto.CurrentPassword, dto.NewPassword);
@@ -64,5 +111,4 @@ namespace CarPartsShop.API.Controllers
             return NoContent();
         }
     }
-
 }

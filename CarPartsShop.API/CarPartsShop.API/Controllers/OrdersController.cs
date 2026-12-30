@@ -1,4 +1,5 @@
-﻿using CarPartsShop.API.Auth;
+﻿using System.Security.Claims;
+using CarPartsShop.API.Auth;
 using CarPartsShop.API.Data;
 using CarPartsShop.API.DTOs.Orders;
 using CarPartsShop.API.Enums;
@@ -7,7 +8,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-
 namespace CarPartsShop.API.Controllers
 {
     [ApiController]
@@ -15,12 +15,16 @@ namespace CarPartsShop.API.Controllers
     public class OrdersController : ControllerBase
     {
         private readonly AppDbContext _db;
-        private const decimal TAX_RATE = 0.20m; 
+        private const decimal TAX_RATE = 0.20m;
 
         public OrdersController(AppDbContext db) => _db = db;
 
-        // --- helpers 
-        private async Task<IActionResult> CancelOrderCore(Order order)
+        // --- helpers ---
+
+        private bool IsStaff() =>
+            User.IsInRole(Roles.Administrator) || User.IsInRole(Roles.SalesAssistant);
+
+        private async Task<IActionResult> CancelOrderCore(Order order, CancellationToken ct)
         {
             if (order.Status == OrderStatus.Shipped || order.Status == OrderStatus.Delivered)
                 return BadRequest("This order has already been shipped/delivered and cannot be cancelled.");
@@ -28,27 +32,64 @@ namespace CarPartsShop.API.Controllers
             if (order.Status == OrderStatus.Cancelled)
                 return NoContent();
 
-            // Restock items
-            var partIds = order.Items.Select(i => i.PartId).Distinct().ToList();
-            var parts = await _db.Parts.Where(p => partIds.Contains(p.Id))
-                                       .ToDictionaryAsync(p => p.Id);
-
-            foreach (var item in order.Items)
-                if (parts.TryGetValue(item.PartId, out var part))
-                    part.QuantityInStock += item.Quantity;
-
-            // Update status + history
-            order.Status = OrderStatus.Cancelled;
-            order.StatusHistory.Add(new OrderStatusHistory
+            await using var tx = await _db.Database.BeginTransactionAsync(ct);
+            try
             {
-                Status = OrderStatus.Cancelled,
-                ChangedAt = DateTime.UtcNow
-            });
+                // Restock items
+                var partIds = order.Items.Select(i => i.PartId).Distinct().ToList();
+                var parts = await _db.Parts
+                    .Where(p => partIds.Contains(p.Id))
+                    .ToDictionaryAsync(p => p.Id, ct);
 
-            await _db.SaveChangesAsync();
-            await LogAdminAction($"Cancelled order #{order.Id}");
-            return NoContent();
+                foreach (var item in order.Items)
+                {
+                    if (parts.TryGetValue(item.PartId, out var part))
+                        part.QuantityInStock += item.Quantity;
+                }
+
+                // Update status + history
+                order.Status = OrderStatus.Cancelled;
+                order.StatusHistory.Add(new OrderStatusHistory
+                {
+                    Status = OrderStatus.Cancelled,
+                    ChangedAt = DateTime.UtcNow
+                });
+
+                await _db.SaveChangesAsync(ct);
+                await LogAdminAction($"Cancelled order #{order.Id}", ct);
+                await tx.CommitAsync(ct);
+                return NoContent();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                await tx.RollbackAsync(ct);
+                return Problem(
+                    title: "Concurrency conflict",
+                    detail: "The order or its stock was modified by another request. Please refresh and try again.",
+                    statusCode: StatusCodes.Status409Conflict);
+            }
+            catch
+            {
+                await tx.RollbackAsync(ct);
+                throw;
+            }
         }
+
+        private static bool IsValidTransition(OrderStatus current, OrderStatus next)
+        {
+            if (current == next) return true;
+
+            return current switch
+            {
+                OrderStatus.Pending => next is OrderStatus.Processing or OrderStatus.Shipped or OrderStatus.Delivered or OrderStatus.Cancelled,
+                OrderStatus.Processing => next is OrderStatus.Shipped or OrderStatus.Delivered or OrderStatus.Cancelled,
+                OrderStatus.Shipped => next is OrderStatus.Delivered,
+                OrderStatus.Delivered => false,
+                OrderStatus.Cancelled => false,
+                _ => false
+            };
+        }
+
         private static (string name, string email, string phone, string address) MapCustomer(Customer? c)
         {
             if (c == null) return ("-", "-", "-", "-");
@@ -63,184 +104,205 @@ namespace CarPartsShop.API.Controllers
                 string.Join(", ", new[] { c.City, c.State }.Where(s => !string.IsNullOrWhiteSpace(s))),
                 c.PostalCode,
                 c.Country
-            }  .Where(s => !string.IsNullOrWhiteSpace(s)));
+            }.Where(s => !string.IsNullOrWhiteSpace(s)));
 
             return (
                 string.IsNullOrWhiteSpace(name) ? "-" : name,
-                string.IsNullOrWhiteSpace(c.Email) ? "-" : c.Email!,
+                string.IsNullOrWhiteSpace(c.Email) ? "-" : c.Email,
                 string.IsNullOrWhiteSpace(c.Phone) ? "-" : c.Phone!,
                 string.IsNullOrWhiteSpace(address) ? "-" : address
             );
         }
 
-
-            [HttpGet("my")]
-            [Authorize(Roles = Roles.Customer)]
-            [ProducesResponseType(typeof(IEnumerable<OrderResponseDto>), StatusCodes.Status200OK)]
-            [ProducesResponseType(StatusCodes.Status404NotFound)]
-            public async Task<ActionResult<IEnumerable<OrderResponseDto>>> GetMyOrders()
+        private static string FormatShippingSnapshot(Order order)
+        {
+            var segments = new[]
             {
-                var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(userId)) return Unauthorized();
+                $"{order.ShipFirstName} {order.ShipLastName}".Trim(),
+                order.ShipAddressLine1,
+                order.ShipAddressLine2,
+                string.Join(", ", new[] { order.ShipCity, order.ShipState }.Where(s => !string.IsNullOrWhiteSpace(s))),
+                order.ShipPostalCode,
+                order.ShipCountry
+            }.Where(s => !string.IsNullOrWhiteSpace(s));
 
-                var customer = await _db.Customers
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(c => c.UserId == userId);
+            return string.Join(" • ", segments);
+        }
 
-                if (customer == null)
-                    return NotFound("Customer profile not found.");
+        private static bool HasShippingSnapshot(Order order) =>
+            !string.IsNullOrWhiteSpace(order.ShipAddressLine1) ||
+            !string.IsNullOrWhiteSpace(order.ShipCity) ||
+            !string.IsNullOrWhiteSpace(order.ShipPostalCode) ||
+            !string.IsNullOrWhiteSpace(order.ShipCountry);
 
-                var orders = await _db.Orders
-                    .AsNoTracking()
-                    .Where(o => o.CustomerId == customer.Id)
-                    .Include(o => o.Customer)
-                    .Include(o => o.Items)
-                    .OrderByDescending(o => o.CreatedAt)
-                    .ToListAsync();
+        private sealed record PartSummary(int Id, string Name, string Sku);
 
-                var partIds = orders.SelectMany(o => o.Items.Select(i => i.PartId)).Distinct().ToList();
-                var parts = await _db.Parts
-                    .Where(p => partIds.Contains(p.Id))
-                    .ToDictionaryAsync(p => p.Id);
+        private async Task<Dictionary<int, PartSummary>> LoadPartSummariesAsync(
+            IEnumerable<int> partIds,
+            CancellationToken ct)
+        {
+            var ids = partIds.Distinct().ToList();
+            if (ids.Count == 0)
+                return new Dictionary<int, PartSummary>();
 
-                var result = orders.Select(order =>
+            return await _db.Parts
+                .AsNoTracking()
+                .Where(p => ids.Contains(p.Id))
+                .Select(p => new PartSummary(p.Id, p.Name, p.Sku))
+                .ToDictionaryAsync(p => p.Id, ct);
+        }
+
+        private static OrderResponseDto MapOrder(
+            Order order,
+            IReadOnlyDictionary<int, PartSummary> parts,
+            bool includeHistory = false)
+        {
+            var (custName, custEmail, custPhone, custAddr) = MapCustomer(order.Customer);
+
+            var hasSnapshot = HasShippingSnapshot(order);
+            var snapshotName = string.Join(" ", new[] { order.ShipFirstName, order.ShipLastName }
+                .Where(s => !string.IsNullOrWhiteSpace(s)));
+
+            return new OrderResponseDto
+            {
+                Id = order.Id,
+                CustomerId = order.CustomerId,
+                CreatedAt = order.CreatedAt,
+                Subtotal = order.Subtotal,
+                Tax = order.Tax,
+                Total = order.Total,
+                Status = order.Status.ToString(),
+                Items = order.Items.Select(oi =>
                 {
-                    var (name, email, phone, addr) = MapCustomer(order.Customer);
-
-                    return new OrderResponseDto
+                    parts.TryGetValue(oi.PartId, out var part);
+                    return new OrderItemResponseDto
                     {
-                        Id = order.Id,
-                        CustomerId = order.CustomerId,
-                        CreatedAt = order.CreatedAt,
-                        Subtotal = order.Subtotal,
-                        Tax = order.Tax,
-                        Total = order.Total,
-                        Status = order.Status.ToString(),
-                        Items = order.Items.Select(oi => new OrderItemResponseDto
-                        {
-                            PartId = oi.PartId,
-                            PartName = parts[oi.PartId].Name,
-                            Sku = parts[oi.PartId].Sku,
-                            UnitPrice = oi.UnitPrice,
-                            Quantity = oi.Quantity,
-                            LineTotal = oi.UnitPrice * oi.Quantity
-                        }).ToList(),
-
-                        CustomerName = name,
-                        CustomerEmail = email,
-                        CustomerPhone = phone,
-                        DeliveryAddress = addr
+                        PartId = oi.PartId,
+                        PartName = part?.Name ?? $"Part #{oi.PartId}",
+                        Sku = part?.Sku ?? string.Empty,
+                        UnitPrice = oi.UnitPrice,
+                        Quantity = oi.Quantity,
+                        LineTotal = oi.UnitPrice * oi.Quantity
                     };
-                });
+                }).ToList(),
+                StatusHistory = includeHistory
+                    ? order.StatusHistory
+                        .OrderBy(h => h.ChangedAt)
+                        .Select(h => new OrderStatusHistoryDto
+                        {
+                            Status = h.Status.ToString(),
+                            ChangedAt = h.ChangedAt
+                        })
+                        .ToList()
+                    : null,
+                CustomerName = hasSnapshot && !string.IsNullOrWhiteSpace(snapshotName) ? snapshotName : custName,
+                CustomerEmail = custEmail,
+                CustomerPhone = !string.IsNullOrWhiteSpace(order.ShipPhone) ? order.ShipPhone! : custPhone,
+                DeliveryAddress = hasSnapshot ? FormatShippingSnapshot(order) : custAddr,
+                PaymentMethod = order.PaymentMethod ?? string.Empty
+            };
+        }
 
-                return Ok(result);
-            }
+        // --- endpoints ---
+
+        [HttpGet("my")]
+        [Authorize(Roles = Roles.Customer)]
+        [ProducesResponseType(typeof(IEnumerable<OrderResponseDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<IEnumerable<OrderResponseDto>>> GetMyOrders(CancellationToken ct)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+            var customer = await _db.Customers
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c => c.UserId == userId, ct);
+
+            if (customer == null)
+                return NotFound("Customer profile not found.");
+
+            var orders = await _db.Orders
+                .AsNoTracking()
+                .Where(o => o.CustomerId == customer.Id)
+                .Include(o => o.Customer)
+                .Include(o => o.Items)
+                .OrderByDescending(o => o.CreatedAt)
+                .ToListAsync(ct);
+
+            var parts = await LoadPartSummariesAsync(
+                orders.SelectMany(o => o.Items.Select(i => i.PartId)),
+                ct);
+
+            return Ok(orders.Select(o => MapOrder(o, parts)).ToList());
+        }
 
         [HttpGet("recent")]
         [Authorize(Roles = $"{Roles.Administrator},{Roles.SalesAssistant}")]
         [ProducesResponseType(typeof(IEnumerable<OrderResponseDto>), StatusCodes.Status200OK)]
-        public async Task<ActionResult<IEnumerable<OrderResponseDto>>> GetRecentOrders([FromQuery] int limit = 10)
+        public async Task<ActionResult<IEnumerable<OrderResponseDto>>> GetRecentOrders(
+            [FromQuery] int limit = 10,
+            CancellationToken ct = default)
         {
+            if (limit <= 0 || limit > 100) limit = 10;
+
             var orders = await _db.Orders
+                .AsNoTracking()
                 .Include(o => o.Items)
                 .Include(o => o.Customer)
                 .OrderByDescending(o => o.CreatedAt)
                 .Take(limit)
-                .ToListAsync();
+                .ToListAsync(ct);
 
-            var partIds = orders.SelectMany(o => o.Items.Select(i => i.PartId)).Distinct().ToList();
-            var parts = await _db.Parts.Where(p => partIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
+            var parts = await LoadPartSummariesAsync(
+                orders.SelectMany(o => o.Items.Select(i => i.PartId)),
+                ct);
 
-            var result = orders.Select(order =>
-            {
-                var (name, email, phone, addr) = MapCustomer(order.Customer);
-
-                return new OrderResponseDto
-                {
-                    Id = order.Id,
-                    CustomerId = order.CustomerId,
-                    CreatedAt = order.CreatedAt,
-                    Subtotal = order.Subtotal,
-                    Tax = order.Tax,
-                    Total = order.Total,
-                    Status = order.Status.ToString(),
-                    Items = order.Items.Select(oi => new OrderItemResponseDto
-                    {
-                        PartId = oi.PartId,
-                        PartName = parts[oi.PartId].Name,
-                        Sku = parts[oi.PartId].Sku,
-                        UnitPrice = oi.UnitPrice,
-                        Quantity = oi.Quantity,
-                        LineTotal = oi.UnitPrice * oi.Quantity
-                    }).ToList(),
-
-                    CustomerName = name,
-                    CustomerEmail = email,
-                    CustomerPhone = phone,
-                    DeliveryAddress = addr
-                };
-            });
-
-
-            return Ok(result);
+            return Ok(orders.Select(o => MapOrder(o, parts)).ToList());
         }
 
-
         [HttpPost]
-        [Authorize(Roles = Roles.Customer)] 
+        [Authorize(Roles = Roles.Customer)]
         [ProducesResponseType(typeof(OrderResponseDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<ActionResult<OrderResponseDto>> CreateOrder([FromBody] CreateOrderDto dto)
+        public async Task<ActionResult<OrderResponseDto>> CreateOrder(
+            [FromBody] CreateOrderDto dto,
+            CancellationToken ct)
         {
             if (dto.Items == null || dto.Items.Count == 0)
                 return BadRequest("Order must contain at least one item.");
 
-            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (string.IsNullOrEmpty(userId)) return Unauthorized();
 
-            var customer = await _db.Customers.FirstOrDefaultAsync(c => c.UserId == userId);
+            var customer = await _db.Customers.FirstOrDefaultAsync(c => c.UserId == userId, ct);
             if (customer == null) return NotFound("Customer profile not found.");
 
-            var partIds = dto.Items.Select(i => i.PartId).Distinct().ToList();
-            var parts = await _db.Parts.Where(p => partIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
-
+            // Validate item quantities and aggregate duplicate PartIds to prevent stock bypass
             foreach (var item in dto.Items)
             {
-                if (!parts.ContainsKey(item.PartId))
-                    return NotFound($"Part {item.PartId} not found.");
+                if (item.PartId <= 0)
+                    return BadRequest("Invalid PartId.");
                 if (item.Quantity <= 0)
                     return BadRequest("Quantity must be positive.");
-                if (parts[item.PartId].QuantityInStock < item.Quantity)
-                    return BadRequest($"Not enough stock for PartId {item.PartId}. Requested {item.Quantity}, available {parts[item.PartId].QuantityInStock}.");
             }
 
-            decimal subtotal = 0m;
-            var orderItems = new List<OrderItem>();
-            foreach (var item in dto.Items)
-            {
-                var part = parts[item.PartId];
-                subtotal += part.Price * item.Quantity;
+            var groupedItems = dto.Items
+                .GroupBy(i => i.PartId)
+                .Select(g => new { PartId = g.Key, Quantity = g.Sum(x => x.Quantity) })
+                .ToList();
 
-                orderItems.Add(new OrderItem
-                {
-                    PartId = part.Id,
-                    Quantity = item.Quantity,
-                    UnitPrice = part.Price
-                });
-
-                part.QuantityInStock -= item.Quantity; 
-            }
-
-            var tax = Math.Round(subtotal * TAX_RATE, 2, MidpointRounding.AwayFromZero);
-            var total = subtotal + tax;
             var pm = (dto.PaymentMethod ?? "Cash").Trim();
             if (!string.Equals(pm, "Cash", StringComparison.OrdinalIgnoreCase))
                 return BadRequest("Unsupported payment method.");
 
-            // shipping snapshot
-            string? shipFirst = null, shipLast = null, shipLine1 = null, shipLine2 = null,
-                    shipCity = null, shipState = null, shipPostal = null, shipCountry = null, shipPhone = null;
+            var shippingMethod = string.IsNullOrWhiteSpace(dto.ShippingMethod)
+                ? "Standard"
+                : dto.ShippingMethod.Trim();
+
+            // Shipping snapshot
+            string? shipFirst, shipLast, shipLine1, shipLine2,
+                    shipCity, shipState, shipPostal, shipCountry, shipPhone;
 
             if (dto.UseSavedAddress)
             {
@@ -275,20 +337,51 @@ namespace CarPartsShop.API.Controllers
                     string.IsNullOrWhiteSpace(a.Country))
                     return BadRequest("AddressLine1, City, PostalCode and Country are required.");
 
-                shipFirst = string.IsNullOrWhiteSpace(a.FirstName) ? customer.FirstName : a.FirstName;
-                shipLast = string.IsNullOrWhiteSpace(a.LastName) ? customer.LastName : a.LastName;
-                shipLine1 = a.AddressLine1;
-                shipLine2 = a.AddressLine2;
-                shipCity = a.City;
-                shipState = a.State;
-                shipPostal = a.PostalCode;
-                shipCountry = a.Country;
-                shipPhone = string.IsNullOrWhiteSpace(a.Phone) ? customer.Phone : a.Phone;
+                shipFirst = string.IsNullOrWhiteSpace(a.FirstName) ? customer.FirstName : a.FirstName.Trim();
+                shipLast = string.IsNullOrWhiteSpace(a.LastName) ? customer.LastName : a.LastName.Trim();
+                shipLine1 = a.AddressLine1.Trim();
+                shipLine2 = a.AddressLine2?.Trim();
+                shipCity = a.City.Trim();
+                shipState = a.State?.Trim();
+                shipPostal = a.PostalCode.Trim();
+                shipCountry = a.Country.Trim();
+                shipPhone = string.IsNullOrWhiteSpace(a.Phone) ? customer.Phone : a.Phone.Trim();
             }
+
+            var partIds = groupedItems.Select(i => i.PartId).ToList();
+            var parts = await _db.Parts
+                .Where(p => partIds.Contains(p.Id))
+                .ToDictionaryAsync(p => p.Id, ct);
+
+            decimal subtotal = 0m;
+            var orderItems = new List<OrderItem>(groupedItems.Count);
+
+            foreach (var item in groupedItems)
+            {
+                if (!parts.TryGetValue(item.PartId, out var part))
+                    return NotFound($"Part {item.PartId} not found.");
+                if (part.QuantityInStock < item.Quantity)
+                    return BadRequest($"Not enough stock for PartId {item.PartId}. Requested {item.Quantity}, available {part.QuantityInStock}.");
+
+                subtotal += part.Price * item.Quantity;
+
+                orderItems.Add(new OrderItem
+                {
+                    PartId = part.Id,
+                    Quantity = item.Quantity,
+                    UnitPrice = part.Price
+                });
+
+                part.QuantityInStock -= item.Quantity;
+            }
+
+            var tax = Math.Round(subtotal * TAX_RATE, 2, MidpointRounding.AwayFromZero);
+            var total = subtotal + tax;
 
             var order = new Order
             {
                 CustomerId = customer.Id,
+                Customer = customer,
                 CreatedAt = DateTime.UtcNow,
                 Subtotal = subtotal,
                 Tax = tax,
@@ -299,8 +392,6 @@ namespace CarPartsShop.API.Controllers
                 {
                     new OrderStatusHistory { Status = OrderStatus.Pending, ChangedAt = DateTime.UtcNow }
                 },
-
-                // snapshot fields 
                 ShipFirstName = shipFirst,
                 ShipLastName = shipLast,
                 ShipAddressLine1 = shipLine1,
@@ -310,159 +401,97 @@ namespace CarPartsShop.API.Controllers
                 ShipPostalCode = shipPostal,
                 ShipCountry = shipCountry,
                 ShipPhone = shipPhone,
-                ShippingMethod = dto.ShippingMethod,
+                ShippingMethod = shippingMethod,
                 PaymentMethod = pm
             };
 
-            order.Customer = customer;
-
-            using var tx = await _db.Database.BeginTransactionAsync();
+            await using var tx = await _db.Database.BeginTransactionAsync(ct);
             try
             {
                 _db.Orders.Add(order);
-                await _db.SaveChangesAsync();
-                await tx.CommitAsync();
+                await _db.SaveChangesAsync(ct);
+                await tx.CommitAsync(ct);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                await tx.RollbackAsync(ct);
+                return Problem(
+                    title: "Stock changed",
+                    detail: "Stock for one or more items changed while placing your order. Please try again.",
+                    statusCode: StatusCodes.Status409Conflict);
             }
             catch
             {
-                await tx.RollbackAsync();
+                await tx.RollbackAsync(ct);
                 throw;
             }
 
-            // display snapshot
-            string SnapshotToString()
-            {
-                var segments = new[]
-                {
-            $"{order.ShipFirstName} {order.ShipLastName}".Trim(),
-            order.ShipAddressLine1,
-            order.ShipAddressLine2,
-            string.Join(", ", new[] { order.ShipCity, order.ShipState }.Where(s => !string.IsNullOrWhiteSpace(s))),
-            order.ShipPostalCode,
-            order.ShipCountry
-        }.Where(s => !string.IsNullOrWhiteSpace(s));
-                return string.Join(" • ", segments);
-            }
+            var partSummaries = parts.ToDictionary(
+                kv => kv.Key,
+                kv => new PartSummary(kv.Value.Id, kv.Value.Name, kv.Value.Sku));
 
-            var response = new OrderResponseDto
-            {
-                Id = order.Id,
-                CustomerId = order.CustomerId,
-                CreatedAt = order.CreatedAt,
-                Subtotal = order.Subtotal,
-                Tax = order.Tax,
-                Total = order.Total,
-                Status = order.Status.ToString(),
-                Items = order.Items.Select(oi => new OrderItemResponseDto
-                {
-                    PartId = oi.PartId,
-                    PartName = parts[oi.PartId].Name,
-                    Sku = parts[oi.PartId].Sku,
-                    UnitPrice = oi.UnitPrice,
-                    Quantity = oi.Quantity,
-                    LineTotal = oi.UnitPrice * oi.Quantity
-                }).ToList(),
-                CustomerName = string.Join(" ", new[] { order.ShipFirstName, order.ShipLastName }.Where(s => !string.IsNullOrWhiteSpace(s))),
-                CustomerEmail = customer.Email!,
-                CustomerPhone = order.ShipPhone ?? customer.Phone ?? "-",
-                DeliveryAddress = SnapshotToString(),
-                PaymentMethod = order.PaymentMethod
-            };
-
+            var response = MapOrder(order, partSummaries);
             return CreatedAtAction(nameof(GetOrderById), new { id = order.Id }, response);
         }
 
         [HttpDelete("{id:int}")]
         [Authorize(Roles = $"{Roles.Administrator},{Roles.SalesAssistant},{Roles.Customer}")]
-        public async Task<IActionResult> CancelOrder(int id)
+        public async Task<IActionResult> CancelOrder(int id, CancellationToken ct)
         {
             var order = await _db.Orders
                 .Include(o => o.Items)
                 .Include(o => o.Customer)
-                .FirstOrDefaultAsync(o => o.Id == id);
+                .FirstOrDefaultAsync(o => o.Id == id, ct);
 
             if (order == null) return NotFound();
 
-            if (User.IsInRole(Roles.Customer))
+            if (!IsStaff())
             {
-                var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
                 if (string.IsNullOrEmpty(userId) || order.Customer?.UserId != userId)
                     return Forbid();
             }
 
-            return await CancelOrderCore(order);
+            return await CancelOrderCore(order, ct);
         }
-
 
         [HttpGet("{id:int}")]
         [Authorize(Roles = $"{Roles.Administrator},{Roles.SalesAssistant},{Roles.Customer}")]
         [ProducesResponseType(typeof(OrderResponseDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<ActionResult<OrderResponseDto>> GetOrderById(int id, [FromQuery] bool includeHistory = false)
+        public async Task<ActionResult<OrderResponseDto>> GetOrderById(
+            int id,
+            [FromQuery] bool includeHistory = false,
+            CancellationToken ct = default)
         {
             IQueryable<Order> query = _db.Orders
+                .AsNoTracking()
                 .Include(o => o.Customer)
-                .Include(o => o.Items); 
+                .Include(o => o.Items);
 
             if (includeHistory)
                 query = query.Include(o => o.StatusHistory);
 
-            var order = await query.FirstOrDefaultAsync(o => o.Id == id);
+            var order = await query.FirstOrDefaultAsync(o => o.Id == id, ct);
             if (order == null) return NotFound();
 
-            if (User.IsInRole(Roles.Customer))
+            if (!IsStaff())
             {
-                var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
                 if (string.IsNullOrEmpty(userId) || order.Customer?.UserId != userId)
-                    return Forbid()
+                    return Forbid();
             }
 
-            var partIds = order.Items.Select(i => i.PartId).Distinct().ToList();
-            var parts = await _db.Parts.Where(p => partIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
-
-            var (name, email, phone, addr) = MapCustomer(order.Customer);
-
-            var dto = new OrderResponseDto
-            {
-                Id = order.Id,
-                CustomerId = order.CustomerId,
-                CreatedAt = order.CreatedAt,
-                Subtotal = order.Subtotal,
-                Tax = order.Tax,
-                Total = order.Total,
-                Status = order.Status.ToString(),
-                Items = order.Items.Select(oi => new OrderItemResponseDto
-                {
-                    PartId = oi.PartId,
-                    PartName = parts[oi.PartId].Name,
-                    Sku = parts[oi.PartId].Sku,
-                    UnitPrice = oi.UnitPrice,
-                    Quantity = oi.Quantity,
-                    LineTotal = oi.UnitPrice * oi.Quantity
-                }).ToList(),
-                StatusHistory = includeHistory
-                    ? order.StatusHistory.OrderBy(h => h.ChangedAt).Select(h => new OrderStatusHistoryDto
-                    {
-                        Status = h.Status.ToString(),
-                        ChangedAt = h.ChangedAt
-                    }).ToList()
-                    : null,
-                CustomerName = name,
-                CustomerEmail = email,
-                CustomerPhone = phone,
-                DeliveryAddress = addr
-            };
-
-            return Ok(dto);
+            var parts = await LoadPartSummariesAsync(order.Items.Select(i => i.PartId), ct);
+            return Ok(MapOrder(order, parts, includeHistory));
         }
-
-
-
 
         [HttpGet("/api/customers/{customerId:int}/orders")]
         [Authorize(Roles = $"{Roles.Administrator},{Roles.SalesAssistant}")]
         [ProducesResponseType(typeof(IEnumerable<OrderResponseDto>), StatusCodes.Status200OK)]
-        public async Task<ActionResult<IEnumerable<OrderResponseDto>>> GetOrdersForCustomer(int customerId)
+        public async Task<ActionResult<IEnumerable<OrderResponseDto>>> GetOrdersForCustomer(
+            int customerId,
+            CancellationToken ct)
         {
             var orders = await _db.Orders
                 .AsNoTracking()
@@ -470,44 +499,13 @@ namespace CarPartsShop.API.Controllers
                 .Include(o => o.Customer)
                 .Include(o => o.Items)
                 .OrderByDescending(o => o.CreatedAt)
-                .ToListAsync();
+                .ToListAsync(ct);
 
-            var partIds = orders.SelectMany(o => o.Items.Select(i => i.PartId)).Distinct().ToList();
-            var parts = await _db.Parts.Where(p => partIds.Contains(p.Id))
-                                       .ToDictionaryAsync(p => p.Id);
+            var parts = await LoadPartSummariesAsync(
+                orders.SelectMany(o => o.Items.Select(i => i.PartId)),
+                ct);
 
-            var result = orders.Select(order =>
-            {
-                var (name, email, phone, addr) = MapCustomer(order.Customer);
-
-                return new OrderResponseDto
-                {
-                    Id = order.Id,
-                    CustomerId = order.CustomerId,
-                    CreatedAt = order.CreatedAt,
-                    Subtotal = order.Subtotal,
-                    Tax = order.Tax,
-                    Total = order.Total,
-                    Status = order.Status.ToString(),
-                    Items = order.Items.Select(oi => new OrderItemResponseDto
-                    {
-                        PartId = oi.PartId,
-                        PartName = parts[oi.PartId].Name,
-                        Sku = parts[oi.PartId].Sku,
-                        UnitPrice = oi.UnitPrice,
-                        Quantity = oi.Quantity,
-                        LineTotal = oi.UnitPrice * oi.Quantity
-                    }).ToList(),
-
-                    CustomerName = name,
-                    CustomerEmail = email,
-                    CustomerPhone = phone,
-                    DeliveryAddress = addr
-                };
-            });
-
-
-            return Ok(result);
+            return Ok(orders.Select(o => MapOrder(o, parts)).ToList());
         }
 
         [HttpGet]
@@ -519,94 +517,93 @@ namespace CarPartsShop.API.Controllers
             [FromQuery] string? customerName = null,
             [FromQuery] int? customerId = null,
             [FromQuery] DateTime? from = null,
-            [FromQuery] DateTime? to = null)
+            [FromQuery] DateTime? to = null,
+            CancellationToken ct = default)
         {
+            if (page < 1) page = 1;
+            if (pageSize < 1 || pageSize > 100) pageSize = 10;
+
             var query = _db.Orders
+                .AsNoTracking()
                 .Include(o => o.Customer)
                 .Include(o => o.Items)
                 .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(customerName))
-                query = query.Where(o => o.Customer.FirstName.Contains(customerName) || o.Customer.LastName.Contains(customerName));
+            {
+                var term = customerName.Trim().ToLower();
+                query = query.Where(o =>
+                    o.Customer != null &&
+                    (o.Customer.FirstName.ToLower().Contains(term) ||
+                     o.Customer.LastName.ToLower().Contains(term)));
+            }
 
             if (customerId.HasValue)
-                query = query.Where(o => o.CustomerId == customerId);
+                query = query.Where(o => o.CustomerId == customerId.Value);
 
             if (from.HasValue)
-                query = query.Where(o => o.CreatedAt >= from);
+            {
+                var fromUtc = from.Value.Kind == DateTimeKind.Unspecified
+                    ? DateTime.SpecifyKind(from.Value, DateTimeKind.Utc)
+                    : from.Value.ToUniversalTime();
+                query = query.Where(o => o.CreatedAt >= fromUtc);
+            }
 
             if (to.HasValue)
-                query = query.Where(o => o.CreatedAt <= to);
+            {
+                var toUtc = to.Value.Kind == DateTimeKind.Unspecified
+                    ? DateTime.SpecifyKind(to.Value, DateTimeKind.Utc)
+                    : to.Value.ToUniversalTime();
+                query = query.Where(o => o.CreatedAt <= toUtc);
+            }
 
-            var total = await query.CountAsync();
+            var total = await query.CountAsync(ct);
 
             var orders = await query
                 .OrderByDescending(o => o.CreatedAt)
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
-                .ToListAsync();
+                .ToListAsync(ct);
 
-            var partIds = orders.SelectMany(o => o.Items.Select(i => i.PartId)).Distinct();
-            var parts = await _db.Parts.Where(p => partIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
+            var parts = await LoadPartSummariesAsync(
+                orders.SelectMany(o => o.Items.Select(i => i.PartId)),
+                ct);
 
-            var results = orders.Select(order =>
-            {
-                var (name, email, phone, addr) = MapCustomer(order.Customer);
-
-                return new OrderResponseDto
-                {
-                    Id = order.Id,
-                    CustomerId = order.CustomerId,
-                    CreatedAt = order.CreatedAt,
-                    Subtotal = order.Subtotal,
-                    Tax = order.Tax,
-                    Total = order.Total,
-                    Status = order.Status.ToString(),
-                    Items = order.Items.Select(oi => new OrderItemResponseDto
-                    {
-                        PartId = oi.PartId,
-                        PartName = parts[oi.PartId].Name,
-                        Sku = parts[oi.PartId].Sku,
-                        UnitPrice = oi.UnitPrice,
-                        Quantity = oi.Quantity,
-                        LineTotal = oi.UnitPrice * oi.Quantity
-                    }).ToList(),
-
-                    CustomerName = name,
-                    CustomerEmail = email,
-                    CustomerPhone = phone,
-                    DeliveryAddress = addr
-                };
-            });
-
-            Response.Headers.Add("X-Total-Count", total.ToString());
-
-            return Ok(results);
+            Response.Headers["X-Total-Count"] = total.ToString();
+            return Ok(orders.Select(o => MapOrder(o, parts)).ToList());
         }
 
         [HttpPatch("{id:int}/status")]
         [Authorize(Roles = $"{Roles.Administrator},{Roles.SalesAssistant}")]
-        public async Task<IActionResult> UpdateOrderStatus(int id, [FromBody] UpdateOrderStatusDto dto)
+        public async Task<IActionResult> UpdateOrderStatus(
+            int id,
+            [FromBody] UpdateOrderStatusDto dto,
+            CancellationToken ct)
         {
-            if (!Enum.TryParse<OrderStatus>(dto.Status, true, out var newStatus))
+            if (string.IsNullOrWhiteSpace(dto.Status) ||
+                !Enum.TryParse<OrderStatus>(dto.Status.Trim(), true, out var newStatus) ||
+                !Enum.IsDefined(newStatus))
                 return BadRequest("Invalid status value.");
 
             var order = await _db.Orders
                 .Include(o => o.Items)
-                .FirstOrDefaultAsync(o => o.Id == id);
+                .FirstOrDefaultAsync(o => o.Id == id, ct);
 
             if (order == null) return NotFound();
 
             if (order.Status == newStatus) return NoContent();
 
             if (newStatus == OrderStatus.Cancelled)
-                return await CancelOrderCore(order);
+                return await CancelOrderCore(order, ct);
 
             if (order.Status == OrderStatus.Cancelled)
                 return BadRequest("A cancelled order cannot change status.");
 
-            if (order.Status == OrderStatus.Delivered && newStatus != OrderStatus.Delivered)
+            if (order.Status == OrderStatus.Delivered)
                 return BadRequest("Delivered orders cannot change status.");
+
+            if (!IsValidTransition(order.Status, newStatus))
+                return BadRequest($"Cannot transition order status from {order.Status} to {newStatus}.");
 
             order.Status = newStatus;
             order.StatusHistory.Add(new OrderStatusHistory
@@ -615,15 +612,15 @@ namespace CarPartsShop.API.Controllers
                 ChangedAt = DateTime.UtcNow
             });
 
-            await _db.SaveChangesAsync();
-            await LogAdminAction($"Changed order #{order.Id} status to {newStatus}");
+            await _db.SaveChangesAsync(ct);
+            await LogAdminAction($"Changed order #{order.Id} status to {newStatus}", ct);
 
             return NoContent();
         }
 
-        private async Task LogAdminAction(string action)
+        private async Task LogAdminAction(string action, CancellationToken ct = default)
         {
-            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "unknown";
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown";
             var userEmail = User.Identity?.Name ?? "unknown";
 
             _db.AdminLogs.Add(new AdminLog
@@ -634,7 +631,7 @@ namespace CarPartsShop.API.Controllers
                 Action = action
             });
 
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(ct);
         }
     }
 }

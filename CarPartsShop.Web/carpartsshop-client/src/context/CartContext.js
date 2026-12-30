@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 const CartCtx = createContext(null);
 const noopCart = Object.freeze({
@@ -7,7 +7,7 @@ const noopCart = Object.freeze({
   remove: () => {},
   setQty: () => {},
   clear: () => {},
-  clearCart: () => {}, // alias so consumers don't crash
+  clearCart: () => {},
   total: 0,
   count: 0,
 });
@@ -25,7 +25,7 @@ export function CartProvider({ children }) {
             id: p.id,
             name: p.name,
             price: Number(p.price) || 0,
-            qty: Math.max(1, Number(p.qty) || 1),
+            qty: Math.max(1, Math.min(99, Number(p.qty) || 1)),
             imageUrl: p.imageUrl ?? null,
             sku: p.sku ?? null,
             categoryName: p.categoryName ?? null,
@@ -37,10 +37,15 @@ export function CartProvider({ children }) {
   });
 
   useEffect(() => {
-    localStorage.setItem(LS_KEY, JSON.stringify(items));
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify(items));
+    } catch {
+      // ignore storage quota errors
+    }
   }, [items]);
 
-  const add = (product, qty = 1) => {
+  const add = useCallback((product, qty = 1) => {
+    if (!product || product.id == null) return;
     const inc = Math.max(1, Number(qty) || 1);
     setItems((prev) => {
       const i = prev.findIndex((p) => p.id === product.id);
@@ -64,35 +69,40 @@ export function CartProvider({ children }) {
         },
       ];
     });
-  };
+  }, []);
 
-  const remove = (id) => setItems((prev) => prev.filter((p) => (p.id === id ? false : true)));
+  const remove = useCallback((id) => {
+    setItems((prev) => prev.filter((p) => p.id !== id));
+  }, []);
 
-  const setQty = (id, qty) =>
+  const setQty = useCallback((id, qty) => {
     setItems((prev) =>
       prev
         .map((p) => {
           if (p.id !== id) return p;
           const q = Number(qty);
-          if (!Number.isFinite(q) || q <= 0) return { ...p, qty: 0 }; // will be filtered out
-          return { ...p, qty: Math.max(1, Math.min(99, q)) };
+          if (!Number.isFinite(q) || q <= 0) return { ...p, qty: 0 };
+          return { ...p, qty: Math.max(1, Math.min(99, Math.round(q))) };
         })
         .filter((p) => p.qty > 0)
     );
+  }, []);
 
-  const clear = () => setItems([]);         // existing
-  const clearCart = () => setItems([]);     // alias used by Checkout
+  const clear = useCallback(() => setItems([]), []);
 
   const total = useMemo(
     () => items.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 0), 0),
     [items]
   );
 
-  const count = useMemo(() => items.reduce((s, i) => s + (Number(i.qty) || 0), 0), [items]);
+  const count = useMemo(
+    () => items.reduce((s, i) => s + (Number(i.qty) || 0), 0),
+    [items]
+  );
 
   const value = useMemo(
-    () => ({ items, add, remove, setQty, clear, clearCart, total, count }), // expose clearCart
-    [items, total, count]
+    () => ({ items, add, remove, setQty, clear, clearCart: clear, total, count }),
+    [items, add, remove, setQty, clear, total, count]
   );
 
   return <CartCtx.Provider value={value}>{children}</CartCtx.Provider>;

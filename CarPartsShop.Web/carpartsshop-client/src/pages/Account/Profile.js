@@ -1,30 +1,36 @@
 import { useEffect, useState } from "react";
-import { Button, Form, Row, Col, Alert, Spinner, Card } from "react-bootstrap";
+import { Button, Form, Row, Col, Alert, Spinner, InputGroup } from "react-bootstrap";
+import { BsCheckCircleFill, BsPerson, BsShieldLock, BsEye, BsEyeSlash } from "react-icons/bs";
 import { useAuth } from "../../context/AuthContext";
-import { getMe, updateProfile as apiUpdateProfile, changePassword } from "../../services/userService";
+import {
+  getMe,
+  updateProfile as apiUpdateProfile,
+  changePassword,
+} from "../../services/userService";
 
 export default function Profile() {
-  const { user, updateUser, token } = useAuth(); // get token
+  const { user, updateUser, token } = useAuth();
   const [loading, setLoading] = useState(true);
-  const [err, setErr] = useState("");
 
   // Profile form
   const [firstName, setFirstName] = useState(user?.firstName || "");
   const [lastName, setLastName] = useState(user?.lastName || "");
   const [email, setEmail] = useState(user?.email || "");
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileErr, setProfileErr] = useState("");
+  const [profileOk, setProfileOk] = useState("");
 
-  // Change password form
+  // Password form
   const [curPwd, setCurPwd] = useState("");
   const [newPwd, setNewPwd] = useState("");
   const [newPwd2, setNewPwd2] = useState("");
-  const [savingProfile, setSavingProfile] = useState(false);
+  const [showPwd, setShowPwd] = useState(false);
   const [changingPwd, setChangingPwd] = useState(false);
-  const [okMsg, setOkMsg] = useState("");
+  const [pwdErr, setPwdErr] = useState("");
+  const [pwdOk, setPwdOk] = useState("");
 
   useEffect(() => {
     let ignore = false;
-
-    // wait until the token is mounted by AuthContext
     if (!token) {
       setLoading(false);
       return;
@@ -32,17 +38,16 @@ export default function Profile() {
 
     (async () => {
       setLoading(true);
-      setErr("");
-      setOkMsg("");
+      setProfileErr("");
       try {
-        const me = await getMe(); // Authorization header is attached by axios
+        const me = await getMe();
         if (!ignore) {
           setFirstName(me.firstName ?? "");
           setLastName(me.lastName ?? "");
           setEmail(me.email ?? user?.email ?? "");
         }
-      } catch (e) {
-        if (!ignore) setErr("Failed to load profile.");
+      } catch {
+        if (!ignore) setProfileErr("Failed to load profile.");
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -51,12 +56,17 @@ export default function Profile() {
     return () => {
       ignore = true;
     };
-  }, [token, user?.email]); // run when token becomes available
+  }, [token, user?.email]);
 
   async function onSaveProfile(e) {
     e.preventDefault();
-    setErr("");
-    setOkMsg("");
+    setProfileErr("");
+    setProfileOk("");
+    if (!firstName.trim() || !lastName.trim()) {
+      setProfileErr("Please enter both your first and last name.");
+      return;
+    }
+
     setSavingProfile(true);
     try {
       await apiUpdateProfile({
@@ -67,9 +77,10 @@ export default function Profile() {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
       });
-      setOkMsg("Profile updated.");
+      setProfileOk("Profile updated successfully.");
     } catch (e) {
-      setErr(e?.response?.data || "Failed to update profile.");
+      const msg = e?.response?.data;
+      setProfileErr(typeof msg === "string" ? msg : "Failed to update profile.");
     } finally {
       setSavingProfile(false);
     }
@@ -77,21 +88,28 @@ export default function Profile() {
 
   async function onChangePassword(e) {
     e.preventDefault();
-    setErr("");
-    setOkMsg("");
+    setPwdErr("");
+    setPwdOk("");
+
+    if (!curPwd || !newPwd) {
+      setPwdErr("Please enter your current and new password.");
+      return;
+    }
+    if (newPwd !== newPwd2) {
+      setPwdErr("New passwords do not match.");
+      return;
+    }
+
     setChangingPwd(true);
     try {
-      if (newPwd !== newPwd2) {
-        setErr("New passwords do not match.");
-      } else {
-        await changePassword({ currentPassword: curPwd, newPassword: newPwd });
-        setCurPwd("");
-        setNewPwd("");
-        setNewPwd2("");
-        setOkMsg("Password changed.");
-      }
+      await changePassword({ currentPassword: curPwd, newPassword: newPwd });
+      setCurPwd("");
+      setNewPwd("");
+      setNewPwd2("");
+      setPwdOk("Password changed successfully.");
     } catch (e) {
-      setErr(e?.response?.data || "Failed to change password.");
+      const msg = e?.response?.data;
+      setPwdErr(typeof msg === "string" ? msg : "Failed to change password.");
     } finally {
       setChangingPwd(false);
     }
@@ -99,20 +117,34 @@ export default function Profile() {
 
   if (loading) {
     return (
-      <div className="d-flex justify-content-center py-5">
-        <Spinner animation="border" />
+      <div className="vstack gap-3">
+        <div className="skeleton skeleton-text lg" style={{ width: 180 }} />
+        <div className="skeleton" style={{ height: 180, borderRadius: 12 }} />
+        <div className="skeleton" style={{ height: 190, borderRadius: 12 }} />
       </div>
     );
   }
 
   return (
     <div className="vstack gap-4">
+      {/* Personal details */}
       <div>
-        <h2 className="h5 mb-3">Profile</h2>
-        {err && <Alert variant="danger" className="py-2">{err}</Alert>}
-        {okMsg && <Alert variant="success" className="py-2">{okMsg}</Alert>}
+        <div className="d-flex align-items-center gap-3 mb-4">
+          <span className="kpi-icon blue"><BsPerson size={19} /></span>
+          <div>
+            <div className="section-eyebrow">Account details</div>
+            <h1 className="h3 fw-bold mb-0">Profile</h1>
+          </div>
+        </div>
 
-        <Form onSubmit={onSaveProfile}>
+        {profileErr && <Alert variant="danger" className="py-2">{profileErr}</Alert>}
+        {profileOk && (
+          <Alert variant="success" className="d-flex align-items-center gap-2 py-2">
+            <BsCheckCircleFill /> {profileOk}
+          </Alert>
+        )}
+
+        <Form onSubmit={onSaveProfile} noValidate>
           <Row className="g-3">
             <Col md={6}>
               <Form.Group controlId="pfFirst">
@@ -136,71 +168,113 @@ export default function Profile() {
             </Col>
             <Col md={12}>
               <Form.Group controlId="pfEmail">
-                <Form.Label>Email</Form.Label>
+                <Form.Label>Email address</Form.Label>
                 <Form.Control type="email" value={email} readOnly />
                 <Form.Text className="text-muted">
-                  Email changes are not supported here.
+                  Your login email cannot be changed here.
                 </Form.Text>
               </Form.Group>
             </Col>
           </Row>
 
           <div className="mt-3">
-            <Button type="submit" disabled={savingProfile}>
-              {savingProfile ? "Saving..." : "Save changes"}
+            <Button type="submit" className="btn-brand px-4" disabled={savingProfile}>
+              {savingProfile ? (
+                <>
+                  <Spinner as="span" animation="border" size="sm" className="me-2" />
+                  Saving…
+                </>
+              ) : (
+                "Save Changes"
+              )}
             </Button>
           </div>
         </Form>
       </div>
 
-      <Card className="border-0 shadow-sm">
-        <Card.Body>
-          <h3 className="h6 mb-3">Change password</h3>
-          <Form onSubmit={onChangePassword}>
-            <Row className="g-3">
-              <Col md={6}>
-                <Form.Group controlId="pwdCur">
-                  <Form.Label>Current password</Form.Label>
+      {/* Password section */}
+      <div className="pt-4 border-top">
+        <div className="d-flex align-items-center justify-content-between gap-2 mb-3">
+          <div className="d-flex align-items-center gap-3">
+            <span className="kpi-icon amber"><BsShieldLock size={19} /></span>
+            <div>
+              <h2 className="h5 fw-bold mb-0">Change Password</h2>
+              <div className="text-muted small">Keep your account protected</div>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="text-decoration-none d-inline-flex align-items-center gap-1"
+            onClick={() => setShowPwd((v) => !v)}
+          >
+            {showPwd ? <><BsEyeSlash /> Hide</> : <><BsEye /> Show</>}
+          </Button>
+        </div>
+
+        {pwdErr && <Alert variant="danger" className="py-2">{pwdErr}</Alert>}
+        {pwdOk && (
+          <Alert variant="success" className="d-flex align-items-center gap-2 py-2">
+            <BsCheckCircleFill /> {pwdOk}
+          </Alert>
+        )}
+
+        <Form onSubmit={onChangePassword} noValidate>
+          <Row className="g-3">
+            <Col md={12}>
+              <Form.Group controlId="pwdCur">
+                <Form.Label>Current password</Form.Label>
+                <InputGroup>
                   <Form.Control
-                    type="password"
+                    type={showPwd ? "text" : "password"}
+                    autoComplete="current-password"
                     value={curPwd}
                     onChange={(e) => setCurPwd(e.target.value)}
                     required
                   />
-                </Form.Group>
-              </Col>
-              <Col md={6} />
-              <Col md={6}>
-                <Form.Group controlId="pwdNew1">
-                  <Form.Label>New password</Form.Label>
-                  <Form.Control
-                    type="password"
-                    value={newPwd}
-                    onChange={(e) => setNewPwd(e.target.value)}
-                    required
-                  />
-                </Form.Group>
-              </Col>
-              <Col md={6}>
-                <Form.Group controlId="pwdNew2">
-                  <Form.Label>Confirm new password</Form.Label>
-                  <Form.Control
-                    type="password"
-                    value={newPwd2}
-                    onChange={(e) => setNewPwd2(e.target.value)}
-                    required
-                  />
-                </Form.Group>
-              </Col>
-            </Row>
-            <div className="mt-3">
-              <Button variant="outline-primary" type="submit" disabled={changingPwd}>
-                {changingPwd ? "Updating..." : "Update password"}
-              </Button>
-            </div>
-          </Form>
-        </Card.Body>
-      </Card>
+                </InputGroup>
+              </Form.Group>
+            </Col>
+            <Col md={6}>
+              <Form.Group controlId="pwdNew1">
+                <Form.Label>New password</Form.Label>
+                <Form.Control
+                  type={showPwd ? "text" : "password"}
+                  autoComplete="new-password"
+                  value={newPwd}
+                  onChange={(e) => setNewPwd(e.target.value)}
+                  required
+                />
+              </Form.Group>
+            </Col>
+            <Col md={6}>
+              <Form.Group controlId="pwdNew2">
+                <Form.Label>Confirm new password</Form.Label>
+                <Form.Control
+                  type={showPwd ? "text" : "password"}
+                  autoComplete="new-password"
+                  value={newPwd2}
+                  onChange={(e) => setNewPwd2(e.target.value)}
+                  required
+                />
+              </Form.Group>
+            </Col>
+          </Row>
+          <div className="mt-3">
+            <Button variant="outline-primary" type="submit" disabled={changingPwd} className="px-4">
+              {changingPwd ? (
+                <>
+                  <Spinner as="span" animation="border" size="sm" className="me-2" />
+                  Updating…
+                </>
+              ) : (
+                "Update Password"
+              )}
+            </Button>
+          </div>
+        </Form>
+      </div>
     </div>
   );
 }

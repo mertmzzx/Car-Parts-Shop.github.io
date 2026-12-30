@@ -19,7 +19,11 @@ namespace CarPartsShop.API.Controllers
         private readonly JwtTokenService _tokenService;
         private readonly AppDbContext _db;
 
-        public AuthController(UserManager<AppUser> userManager, SignInManager<AppUser> signInManager, JwtTokenService tokenService, AppDbContext db)
+        public AuthController(
+            UserManager<AppUser> userManager,
+            SignInManager<AppUser> signInManager,
+            JwtTokenService tokenService,
+            AppDbContext db)
         {
             _userManager = userManager;
             _signInManager = signInManager;
@@ -29,10 +33,14 @@ namespace CarPartsShop.API.Controllers
 
         [AllowAnonymous]
         [HttpPost("register")]
-        public async Task<IActionResult> Register([FromBody] RegisterDto dto)
+        public async Task<IActionResult> Register([FromBody] RegisterDto dto, CancellationToken ct)
         {
             if (!ModelState.IsValid)
                 return ValidationProblem(ModelState);
+
+            var email = dto.Email.Trim();
+            var firstName = dto.FirstName.Trim();
+            var lastName = dto.LastName.Trim();
 
             if (!string.IsNullOrWhiteSpace(dto.ConfirmPassword) &&
                 !string.Equals(dto.Password, dto.ConfirmPassword))
@@ -41,35 +49,53 @@ namespace CarPartsShop.API.Controllers
                 return ValidationProblem(ModelState);
             }
 
-            var existingUser = await _userManager.FindByEmailAsync(dto.Email);
+            var existingUser = await _userManager.FindByEmailAsync(email);
             if (existingUser != null)
                 return BadRequest("Email is already in use.");
 
             var user = new AppUser
             {
-                UserName = dto.Email,
-                Email = dto.Email,
-                FirstName = dto.FirstName,
-                LastName = dto.LastName
+                UserName = email,
+                Email = email,
+                FirstName = firstName,
+                LastName = lastName
             };
 
-            var result = await _userManager.CreateAsync(user, dto.Password);
-            if (!result.Succeeded)
-                return BadRequest(result.Errors);
-
-            await _userManager.AddToRoleAsync(user, Roles.Customer);
-
-            var customer = new Customer
+            await using var tx = await _db.Database.BeginTransactionAsync(ct);
+            try
             {
-                UserId = user.Id,
-                Email = user.Email!,
-                FirstName = user.FirstName ?? "",
-                LastName = user.LastName ?? ""
-            };
-            _db.Customers.Add(customer);
-            await _db.SaveChangesAsync();
+                var result = await _userManager.CreateAsync(user, dto.Password);
+                if (!result.Succeeded)
+                {
+                    await tx.RollbackAsync(ct);
+                    return BadRequest(result.Errors);
+                }
 
-            // Issue token 
+                var roleResult = await _userManager.AddToRoleAsync(user, Roles.Customer);
+                if (!roleResult.Succeeded)
+                {
+                    await tx.RollbackAsync(ct);
+                    return BadRequest(roleResult.Errors);
+                }
+
+                var customer = new Customer
+                {
+                    UserId = user.Id,
+                    Email = user.Email!,
+                    FirstName = firstName,
+                    LastName = lastName
+                };
+                _db.Customers.Add(customer);
+                await _db.SaveChangesAsync(ct);
+                await tx.CommitAsync(ct);
+            }
+            catch
+            {
+                await tx.RollbackAsync(ct);
+                throw;
+            }
+
+            // Issue token
             var token = await _tokenService.CreateTokenAsync(user);
             var role = (await _userManager.GetRolesAsync(user)).FirstOrDefault() ?? Roles.Customer;
 
@@ -83,11 +109,12 @@ namespace CarPartsShop.API.Controllers
             });
         }
 
-
+        [AllowAnonymous]
         [HttpPost("login")]
-        public async Task<IActionResult> Login(LoginDto dto)
+        public async Task<IActionResult> Login([FromBody] LoginDto dto)
         {
-            var user = await _userManager.FindByEmailAsync(dto.Email);
+            var email = dto.Email.Trim();
+            var user = await _userManager.FindByEmailAsync(email);
             if (user == null)
                 return Unauthorized("Invalid email or password.");
 
@@ -96,7 +123,7 @@ namespace CarPartsShop.API.Controllers
                 return Unauthorized("Invalid email or password.");
 
             var token = await _tokenService.CreateTokenAsync(user);
-            var role = (await _userManager.GetRolesAsync(user)).FirstOrDefault() ?? "Customer";
+            var role = (await _userManager.GetRolesAsync(user)).FirstOrDefault() ?? Roles.Customer;
 
             return Ok(new AuthResponseDto
             {
@@ -104,7 +131,7 @@ namespace CarPartsShop.API.Controllers
                 Role = role,
                 UserName = user.UserName!,
                 FirstName = user.FirstName ?? "",
-                LastName = user.LastName ?? "",
+                LastName = user.LastName ?? ""
             });
         }
     }

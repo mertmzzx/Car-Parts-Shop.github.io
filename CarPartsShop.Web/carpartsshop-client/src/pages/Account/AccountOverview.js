@@ -1,52 +1,253 @@
-import { Card, Col, Container, Row } from "react-bootstrap";
+import { useEffect, useMemo, useState } from "react";
+import { Row, Col, Badge, Button } from "react-bootstrap";
 import { Link } from "react-router-dom";
+import {
+  BsBoxSeam,
+  BsCurrencyEuro,
+  BsClockHistory,
+  BsGeoAlt,
+  BsArrowRight,
+  BsPerson,
+  BsCheckCircleFill,
+} from "react-icons/bs";
 import { useAuth } from "../../context/AuthContext";
+import { getMyOrders } from "../../services/orderService";
+import { getMyAddress } from "../../services/addressService";
+import { formatMoney, formatDateShort, getStatusMeta } from "../../utilities/format";
 
 export default function AccountOverview() {
   const { user } = useAuth();
+  const [orders, setOrders] = useState([]);
+  const [address, setAddress] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  const fullName = user?.firstName && user?.lastName
-    ? `${user.firstName} ${user.lastName}`
-    : user?.userName || "Customer";
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const [ordRes, addrRes] = await Promise.allSettled([
+          getMyOrders(),
+          getMyAddress(),
+        ]);
+        if (!alive) return;
+        if (ordRes.status === "fulfilled") setOrders(ordRes.value || []);
+        if (addrRes.status === "fulfilled") setAddress(addrRes.value || null);
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const stats = useMemo(() => {
+    const totalOrders = orders.length;
+    const totalSpent = orders.reduce((s, o) => s + (Number(o.total) || 0), 0);
+    const activeOrders = orders.filter((o) => {
+      const m = getStatusMeta(o.status);
+      return !m.cancelled && m.stepIndex < 3;
+    }).length;
+    return { totalOrders, totalSpent, activeOrders };
+  }, [orders]);
+
+  const recentOrders = useMemo(
+    () =>
+      [...orders]
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+        .slice(0, 3),
+    [orders]
+  );
+
+  const fullName =
+    user?.firstName && user?.lastName
+      ? `${user.firstName} ${user.lastName}`
+      : user?.firstName || user?.email?.split("@")[0] || "Customer";
 
   return (
-    <Container fluid className="py-4">
-      <h1 className="h4 mb-4">Welcome back, {fullName}!</h1>
+    <div className="vstack gap-4">
+      {/* Greeting */}
+      <div className="d-flex flex-wrap justify-content-between align-items-end gap-2">
+        <div>
+          <div className="section-eyebrow">Customer Dashboard</div>
+          <h1 className="h3 fw-bold mb-1">Welcome back, {fullName}</h1>
+          <p className="text-muted small mb-0">
+            Track your recent orders, manage shipping details, and update your profile.
+          </p>
+        </div>
+        <Button as={Link} to="/products" size="sm" className="btn-brand rounded-pill px-3">
+          Shop Parts <BsArrowRight className="ms-1" />
+        </Button>
+      </div>
 
-      <Row className="g-4">
-        <Col md={4}>
-          <Card as={Link} to="/account/profile" className="text-decoration-none shadow-sm h-100">
-            <Card.Body>
-              <Card.Title>Profile</Card.Title>
-              <Card.Text className="text-muted">
-                Manage your name, email, and password.
-              </Card.Text>
-            </Card.Body>
-          </Card>
+      {/* KPI Row */}
+      <Row className="g-3">
+        <Col xs={6} lg={3}>
+          <div className="kpi-card">
+            <div className="d-flex align-items-center justify-content-between mb-2">
+              <span className="kpi-icon blue"><BsBoxSeam size={18} /></span>
+            </div>
+            {loading ? (
+              <div className="skeleton skeleton-text lg mb-1" style={{ width: "45%" }} />
+            ) : (
+              <div className="kpi-value">{stats.totalOrders}</div>
+            )}
+            <div className="kpi-label">Total Orders</div>
+          </div>
         </Col>
 
-        <Col md={4}>
-          <Card as={Link} to="/account/orders" className="text-decoration-none shadow-sm h-100">
-            <Card.Body>
-              <Card.Title>Orders</Card.Title>
-              <Card.Text className="text-muted">
-                Track and view your order history.
-              </Card.Text>
-            </Card.Body>
-          </Card>
+        <Col xs={6} lg={3}>
+          <div className="kpi-card">
+            <div className="d-flex align-items-center justify-content-between mb-2">
+              <span className="kpi-icon emerald"><BsCurrencyEuro size={18} /></span>
+            </div>
+            {loading ? (
+              <div className="skeleton skeleton-text lg mb-1" style={{ width: "70%" }} />
+            ) : (
+              <div className="kpi-value">{formatMoney(stats.totalSpent)}</div>
+            )}
+            <div className="kpi-label">Total Spent</div>
+          </div>
         </Col>
 
-        <Col md={4}>
-          <Card as={Link} to="/account/addresses" className="text-decoration-none shadow-sm h-100">
-            <Card.Body>
-              <Card.Title>Addresses</Card.Title>
-              <Card.Text className="text-muted">
-                Save and manage shipping addresses.
-              </Card.Text>
-            </Card.Body>
-          </Card>
+        <Col xs={6} lg={3}>
+          <div className="kpi-card">
+            <div className="d-flex align-items-center justify-content-between mb-2">
+              <span className="kpi-icon amber"><BsClockHistory size={18} /></span>
+            </div>
+            {loading ? (
+              <div className="skeleton skeleton-text lg mb-1" style={{ width: "40%" }} />
+            ) : (
+              <div className="kpi-value">{stats.activeOrders}</div>
+            )}
+            <div className="kpi-label">In Progress</div>
+          </div>
+        </Col>
+
+        <Col xs={6} lg={3}>
+          <div className="kpi-card">
+            <div className="d-flex align-items-center justify-content-between mb-2">
+              <span className="kpi-icon slate"><BsGeoAlt size={18} /></span>
+            </div>
+            {loading ? (
+              <div className="skeleton skeleton-text lg mb-1" style={{ width: "60%" }} />
+            ) : (
+              <div className="kpi-value fs-5 d-flex align-items-center gap-1" style={{ paddingTop: 4 }}>
+                {address ? (
+                  <>
+                    <BsCheckCircleFill className="text-success" size={16} /> Saved
+                  </>
+                ) : (
+                  <span className="text-muted">Not set</span>
+                )}
+              </div>
+            )}
+            <div className="kpi-label">Delivery Address</div>
+          </div>
         </Col>
       </Row>
-    </Container>
+
+      {/* Recent Orders */}
+      <div>
+        <div className="d-flex justify-content-between align-items-center mb-3">
+          <h2 className="h5 fw-bold mb-0">Recent Orders</h2>
+          {orders.length > 0 && (
+            <Link to="/account/orders" className="small fw-semibold">
+              View all →
+            </Link>
+          )}
+        </div>
+
+        {loading ? (
+          <div className="vstack gap-2">
+            <div className="skeleton" style={{ height: 68, borderRadius: 12 }} />
+            <div className="skeleton" style={{ height: 68, borderRadius: 12 }} />
+          </div>
+        ) : recentOrders.length === 0 ? (
+          <div className="empty-state py-4">
+            <div className="empty-state-icon" style={{ width: 48, height: 48 }}>
+              <BsBoxSeam size={22} />
+            </div>
+            <div className="fw-bold mb-1">No orders placed yet</div>
+            <p className="text-muted small mb-3">
+              When you place your first order, it will appear right here.
+            </p>
+            <Button as={Link} to="/products" size="sm" className="btn-brand px-3">
+              Explore Catalog
+            </Button>
+          </div>
+        ) : (
+          <div className="vstack gap-2">
+            {recentOrders.map((o) => {
+              const meta = getStatusMeta(o.status);
+              const itemCount = (o.items || []).reduce((s, it) => s + (it.quantity || 0), 0);
+              return (
+                <div
+                  key={o.id}
+                  className="order-card d-flex flex-wrap justify-content-between align-items-center gap-3"
+                >
+                  <div>
+                    <div className="d-flex align-items-center gap-2 mb-1">
+                      <span className="fw-bold">Order #{o.id}</span>
+                      <Badge bg={meta.tone} pill className="fw-semibold">
+                        {meta.label}
+                      </Badge>
+                    </div>
+                    <div className="text-muted small">
+                      {formatDateShort(o.createdAt)} · {itemCount} {itemCount === 1 ? "item" : "items"}
+                    </div>
+                  </div>
+                  <div className="d-flex align-items-center gap-3 ms-auto">
+                    <span className="fw-bold tabular-nums">{formatMoney(o.total)}</span>
+                    <Button
+                      as={Link}
+                      to={`/account/orders/${o.id}`}
+                      state={{ order: o }}
+                      size="sm"
+                      variant="outline-primary"
+                      className="rounded-pill px-3"
+                    >
+                      Details
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Quick Actions */}
+      <Row className="g-3">
+        <Col sm={6}>
+          <Link to="/account/addresses" className="text-decoration-none d-block h-100">
+            <div className="kpi-card d-flex align-items-center gap-3 h-100">
+              <span className="kpi-icon blue"><BsGeoAlt size={18} /></span>
+              <div className="min-w-0">
+                <div className="fw-bold text-dark">Manage Address</div>
+                <div className="text-muted small text-truncate">
+                  {address ? `${address.addressLine1}, ${address.city}` : "Add a default delivery address"}
+                </div>
+              </div>
+              <BsArrowRight className="ms-auto text-muted flex-shrink-0" />
+            </div>
+          </Link>
+        </Col>
+        <Col sm={6}>
+          <Link to="/account/profile" className="text-decoration-none d-block h-100">
+            <div className="kpi-card d-flex align-items-center gap-3 h-100">
+              <span className="kpi-icon emerald"><BsPerson size={18} /></span>
+              <div className="min-w-0">
+                <div className="fw-bold text-dark">Profile & Security</div>
+                <div className="text-muted small text-truncate">
+                  Update your name or change your password
+                </div>
+              </div>
+              <BsArrowRight className="ms-auto text-muted flex-shrink-0" />
+            </div>
+          </Link>
+        </Col>
+      </Row>
+    </div>
   );
 }

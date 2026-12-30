@@ -1,52 +1,83 @@
 import { Container, Row, Col, Nav } from "react-bootstrap";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import {
+  BsGrid,
+  BsPerson,
+  BsBoxSeam,
+  BsGeoAlt,
+  BsBoxArrowRight,
+} from "react-icons/bs";
 import { useAuth } from "../../context/AuthContext";
 
+function getInitials(user) {
+  const f = (user?.firstName || "").trim();
+  const l = (user?.lastName || "").trim();
+  if (f && l) return `${f[0]}${l[0]}`.toUpperCase();
+  if (f) return f.slice(0, 2).toUpperCase();
+  const email = (user?.email || "").trim();
+  return email ? email.slice(0, 2).toUpperCase() : "SS";
+}
+
 export default function AccountLayout() {
-  const { logout} = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
 
+  const fullName =
+    user?.firstName && user?.lastName
+      ? `${user.firstName} ${user.lastName}`
+      : user?.firstName || user?.email?.split("@")[0] || "Customer";
+
   return (
-    <Container fluid className="py-4 px-3 px-md-4">
-      <Row className="g-4">
+    <Container fluid="xl" className="account-shell px-3 px-md-4">
+      <Row className="g-4 align-items-start">
         {/* Sidebar */}
-        <Col xs={12} md={3} lg={2}>
-          <div className="p-3 rounded border bg-white shadow-sm">
-            <div className="mb-3">
+        <Col xs={12} md={4} lg={3}>
+          <aside className="account-sidebar-card">
+            <div className="d-flex align-items-center gap-3 pb-3 mb-3 border-bottom">
+              <div className="avatar-chip lg">{getInitials(user)}</div>
+              <div className="min-w-0">
+                <div className="fw-bold text-truncate">{fullName}</div>
+                <div className="text-muted small text-truncate">
+                  {user?.email || "Silver Star Member"}
+                </div>
+              </div>
             </div>
-            <Nav variant="pills" className="flex-column gap-1 account-nav">
-              <Nav.Link as={NavLink} to="/account" end>
-                Overview
+
+            <Nav variant="pills" className="flex-md-column flex-nowrap overflow-auto gap-1 account-nav scroll-x pb-1 pb-md-0">
+              <Nav.Link as={NavLink} to="/account" end className="text-nowrap">
+                <BsGrid size={16} /> Overview
               </Nav.Link>
-              <Nav.Link as={NavLink} to="/account/profile">
-                Profile
+              <Nav.Link as={NavLink} to="/account/orders" className="text-nowrap">
+                <BsBoxSeam size={16} /> Orders
               </Nav.Link>
-              <Nav.Link as={NavLink} to="/account/orders">
-                Orders
+              <Nav.Link as={NavLink} to="/account/addresses" className="text-nowrap">
+                <BsGeoAlt size={16} /> Addresses
               </Nav.Link>
-              <Nav.Link as={NavLink} to="/account/addresses">
-                Addresses
+              <Nav.Link as={NavLink} to="/account/profile" className="text-nowrap">
+                <BsPerson size={16} /> Profile
               </Nav.Link>
 
-              <div className="border-top my-2" />
+              <div className="border-top my-2 d-none d-md-block" />
               <Nav.Link
+                as="button"
+                type="button"
                 onClick={() => {
                   logout();
                   navigate("/login");
                 }}
-                className="text-danger"
+                className="text-danger border-0 bg-transparent text-start text-nowrap"
               >
-                Log out
+                <BsBoxArrowRight size={16} /> Sign Out
               </Nav.Link>
             </Nav>
-          </div>
+          </aside>
         </Col>
 
-        {/* Main content */}
-        <Col xs={12} md={9} lg={10}>
-          <div className="p-3 p-md-4 rounded border bg-white shadow-sm">
+        {/* Main Content */}
+        <Col xs={12} md={8} lg={9}>
+          <section className="account-content-card animate-fade-up">
             <Outlet />
-          </div>
+          </section>
         </Col>
       </Row>
     </Container>

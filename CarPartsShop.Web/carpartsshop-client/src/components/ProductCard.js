@@ -1,75 +1,112 @@
-import { useMemo } from "react";
-import { Card, Button } from "react-bootstrap";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import api from "../services/http";
-import { flyToCart } from "../utilities/flyToCart"; 
+import { BsCartPlus, BsCheck2 } from "react-icons/bs";
+import { flyToCart } from "../utilities/flyToCart";
+import { resolveImageUrl, handleImageError } from "../utilities/image";
+import { formatMoney } from "../utilities/format";
 
-/** Local inline SVG placeholder (works offline) */
-function svgPlaceholder(text = "Part") {
-  const t = encodeURIComponent(text);
-  return (
-    "data:image/svg+xml;utf8," +
-    `<svg xmlns='http://www.w3.org/2000/svg' width='400' height="300">
-       <rect width='100%' height='100%' fill='#e9ecef'/>
-       <text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle'
-             font-family='Arial, Helvetica, sans-serif' font-size='20' fill='#6c757d'>${t}</text>
-     </svg>`
-  );
-}
+function ProductCard({ product, onAdd, staggerIndex = 0 }) {
+  const id = product.id ?? product.Id;
+  const name = product.name ?? product.Name ?? "Auto Part";
+  const price = Number(product.price ?? product.Price ?? 0);
+  const imageUrl = product.imageUrl ?? product.ImageUrl;
+  const sku = product.sku ?? product.Sku;
+  const categoryName = product.categoryName ?? product.CategoryName;
+  const stockRaw = product.quantityInStock ?? product.QuantityInStock;
+  const hasStockField = typeof stockRaw === "number";
+  const outOfStock = hasStockField && stockRaw <= 0;
+  const lowStock = hasStockField && stockRaw > 0 && stockRaw <= 5;
 
-/** Build a final image URL, respecting data: and absolute URLs */
-function resolveImageUrl(imageUrl, name) {
-  if (!imageUrl) return svgPlaceholder(name || "Part");
-  if (imageUrl.startsWith("data:")) return imageUrl;
-  if (imageUrl.startsWith("http://") || imageUrl.startsWith("https://")) return imageUrl;
-  if (imageUrl.startsWith("/")) {
-    const base = (api.defaults.baseURL || "").replace(/\/+$/, "");
-    return `${base}${imageUrl}`;
-  }
-  return svgPlaceholder(name || "Part");
-}
+  const [added, setAdded] = useState(false);
+  const timerRef = useRef(null);
 
-export default function ProductCard({ product, onAdd }) {
-  const { id, name, price, imageUrl } = product;
+  useEffect(() => () => clearTimeout(timerRef.current), []);
 
   const src = useMemo(() => resolveImageUrl(imageUrl, name), [imageUrl, name]);
+  const onError = useMemo(() => handleImageError(name), [name]);
 
-  const handleImgError = (e) => {
-    e.currentTarget.src = svgPlaceholder(name || "Part");
-  };
+  const handleAdd = useCallback(
+    (e) => {
+      if (outOfStock) return;
+      onAdd?.(product);
+      setAdded(true);
+      clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setAdded(false), 1100);
 
-  // 👇 new: button handler that also triggers fly-to-cart from the card image
-  const handleAdd = (e) => {
-    onAdd?.(product);
-    // find the image within this card to use as the animation start
-    const card = e.currentTarget.closest(".card");
-    const imgEl = card?.querySelector("img");
-    if (imgEl) {
-      flyToCart(src, imgEl); // uses resolved src + image element
-    }
-  };
+      const card = e.currentTarget.closest(".product-card");
+      const imgEl = card?.querySelector("img");
+      if (imgEl) {
+        flyToCart(src, imgEl);
+      }
+    },
+    [onAdd, outOfStock, product, src]
+  );
 
   return (
-    <Card className="h-100 shadow-sm">
-      <Link to={`/products/${id}`} className="text-decoration-none text-dark">
-        <Card.Img
-          variant="top"
+    <article
+      className="product-card stagger-card"
+      style={{ "--stagger-idx": staggerIndex }}
+    >
+      <Link to={`/products/${id}`} className="product-card-media" aria-label={name}>
+        <img
           src={src}
           alt={name}
-          onError={handleImgError}
-          style={{ objectFit: "cover", height: 180 }}
+          loading="lazy"
+          decoding="async"
+          onError={onError}
+          className="product-card-img"
         />
+        <div className="product-card-badges">
+          {categoryName ? (
+            <span className="pill-badge cat text-truncate" style={{ maxWidth: "56%" }}>
+              {categoryName}
+            </span>
+          ) : (
+            <span />
+          )}
+          {hasStockField && (
+            <span
+              className={`pill-badge ${
+                outOfStock ? "out-stock" : lowStock ? "low-stock" : "in-stock"
+              }`}
+            >
+              {outOfStock ? "Out of stock" : lowStock ? `Only ${stockRaw}` : "In stock"}
+            </span>
+          )}
+        </div>
       </Link>
 
-      <Card.Body className="d-flex flex-column">
-        <Card.Title className="fs-6 flex-grow-1">{name}</Card.Title>
-        <div className="d-flex align-items-center justify-content-between">
-          <div className="fw-semibold">${Number(price).toFixed(2)}</div>
-          <Button size="sm" onClick={handleAdd}>
-            Add to Cart
-          </Button>
+      <div className="product-card-body">
+        {sku && <div className="product-card-sku text-truncate">SKU: {sku}</div>}
+        <Link to={`/products/${id}`} className="product-card-title text-decoration-none">
+          {name}
+        </Link>
+
+        <div className="product-card-footer">
+          <div className="product-card-price">{formatMoney(price)}</div>
+          <button
+            type="button"
+            className={`btn-add-cart${added ? " is-added" : ""}`}
+            onClick={handleAdd}
+            disabled={outOfStock}
+            aria-label={outOfStock ? "Out of stock" : `Add ${name} to cart`}
+          >
+            {added ? (
+              <>
+                <BsCheck2 size={15} /> Added
+              </>
+            ) : outOfStock ? (
+              "Sold out"
+            ) : (
+              <>
+                <BsCartPlus size={14} /> Add
+              </>
+            )}
+          </button>
         </div>
-      </Card.Body>
-    </Card>
+      </div>
+    </article>
   );
 }
+
+export default memo(ProductCard);

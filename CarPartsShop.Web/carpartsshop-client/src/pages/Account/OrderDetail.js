@@ -1,37 +1,54 @@
 import { useEffect, useState, useMemo } from "react";
-import { Link, useNavigate, useParams, useLocation } from "react-router-dom"; 
-import { getOrderById } from "../../services/orderService";                   
-import { Spinner, Alert, Badge, Table, Button, Row, Col, Card } from "react-bootstrap";
-
-const statusVariant = (s) => {
-  const v = (s || "").toLowerCase();
-  if (v.includes("pending")) return "secondary";
-  if (v.includes("processing")) return "info";
-  if (v.includes("shipped")) return "primary";
-  if (v.includes("delivered")) return "success";
-  if (v.includes("cancel")) return "danger";
-  return "light";
-};
+import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
+import { Alert, Badge, Table, Button, Row, Col } from "react-bootstrap";
+import {
+  BsArrowLeft,
+  BsCheck2,
+  BsXCircleFill,
+  BsGeoAlt,
+  BsPerson,
+} from "react-icons/bs";
+import { getOrderById } from "../../services/orderService";
+import {
+  formatMoney,
+  formatDate,
+  getStatusMeta,
+  ORDER_STEPS,
+} from "../../utilities/format";
 
 export default function OrderDetail() {
-  const { id } = useParams();            
-  const location = useLocation();          
+  const { id } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
 
-  // Prefer order passed via location.state to avoid refetch on soft nav
-  const [order, setOrder] = useState(location.state?.order || null);
-  const [loading, setLoading] = useState(!order);
+  const initialOrder =
+    location.state?.order && String(location.state.order.id) === String(id)
+      ? location.state.order
+      : null;
+
+  const [order, setOrder] = useState(initialOrder);
+  const [loading, setLoading] = useState(!initialOrder);
   const [err, setErr] = useState("");
 
   useEffect(() => {
     let ignore = false;
-    if (order) return; 
+    const stateOrder =
+      location.state?.order && String(location.state.order.id) === String(id)
+        ? location.state.order
+        : null;
+
+    if (stateOrder) {
+      setOrder(stateOrder);
+      setLoading(false);
+      setErr("");
+      return;
+    }
 
     (async () => {
       setLoading(true);
       setErr("");
       try {
-        const data = await getOrderById(id);     
+        const data = await getOrderById(id);
         if (!ignore) setOrder(data);
       } catch (e) {
         const status = e?.response?.status;
@@ -43,31 +60,34 @@ export default function OrderDetail() {
           navigate("/account/orders", { replace: true, state: { msg: "Order not found." } });
           return;
         }
-        if (!ignore) setErr("Failed to load order.");
+        if (!ignore) setErr("Failed to load order details.");
       } finally {
         if (!ignore) setLoading(false);
       }
     })();
 
-    return () => { ignore = true; };
-  }, [id, order, navigate]);
+    return () => {
+      ignore = true;
+    };
+  }, [id, location.state, navigate]);
 
   const items = useMemo(() => order?.items ?? [], [order]);
+  const statusMeta = useMemo(() => getStatusMeta(order?.status), [order?.status]);
 
   const totals = useMemo(() => {
-    // Use API totals if available; keep a safe fallback
     const subtotal = Number(order?.subtotal ?? 0);
     const total = Number(order?.total ?? 0);
     const tax = Number(order?.tax ?? 0);
-    // If shipping is modeled separately later, compute/replace accordingly
     const shipping = Math.max(0, total - subtotal - tax);
-    return { subtotal, shipping, total };
+    return { subtotal, tax, shipping, total };
   }, [order]);
 
   if (loading) {
     return (
-      <div className="d-flex justify-content-center py-5">
-        <Spinner animation="border" />
+      <div className="vstack gap-3">
+        <div className="skeleton skeleton-text lg" style={{ width: 200 }} />
+        <div className="skeleton" style={{ height: 84, borderRadius: 12 }} />
+        <div className="skeleton" style={{ height: 220, borderRadius: 12 }} />
       </div>
     );
   }
@@ -75,83 +95,171 @@ export default function OrderDetail() {
   if (err) return <Alert variant="danger">{err}</Alert>;
   if (!order) return null;
 
+  const progressPct =
+    statusMeta.stepIndex >= 0
+      ? (statusMeta.stepIndex / (ORDER_STEPS.length - 1)) * 100
+      : 0;
+
   return (
-    <div className="vstack gap-3">
-      <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
-        <h2 className="h5 mb-0">Order #{order.id}</h2>
-        <div className="d-flex align-items-center gap-2">
-          <Badge bg={statusVariant(order.status)}>{order.status || "-"}</Badge>
-          <small className="text-muted">
-            {order.createdAt ? new Date(order.createdAt).toLocaleString() : ""}
-          </small>
+    <div className="vstack gap-4">
+      {/* Header */}
+      <div className="d-flex flex-wrap align-items-start justify-content-between gap-2">
+        <div>
+          <div className="section-eyebrow">Order details</div>
+          <div className="d-flex flex-wrap align-items-center gap-2">
+            <h1 className="h3 fw-bold mb-0">Order #{order.id}</h1>
+            <Badge bg={statusMeta.tone} pill className="fw-semibold">
+              {statusMeta.label}
+            </Badge>
+          </div>
+          <div className="text-muted small mt-1">
+            Placed on {formatDate(order.createdAt)}
+          </div>
         </div>
+        <Button
+          variant="outline-secondary"
+          size="sm"
+          className="rounded-pill px-3 d-inline-flex align-items-center gap-1"
+          onClick={() => navigate("/account/orders")}
+        >
+          <BsArrowLeft size={14} /> All Orders
+        </Button>
       </div>
 
-      <Row className="g-3">
+      {/* Status Timeline */}
+      <div className="p-3 p-md-4 rounded-3 border bg-light">
+        {statusMeta.cancelled ? (
+          <div className="d-flex align-items-center gap-2 text-danger fw-semibold">
+            <BsXCircleFill size={18} />
+            <span>This order has been cancelled.</span>
+          </div>
+        ) : (
+          <div className="order-timeline" aria-label="Order progress timeline">
+            <div
+              className="order-timeline-progress"
+              style={{ width: `calc((100% - 48px) * ${progressPct / 100})` }}
+            />
+            {ORDER_STEPS.map((step, i) => {
+              const isDone = i < statusMeta.stepIndex;
+              const isCurrent = i === statusMeta.stepIndex;
+              return (
+                <div
+                  key={step.key}
+                  className={`order-timeline-step${isDone ? " is-done" : ""}${
+                    isCurrent ? " is-current" : ""
+                  }`}
+                >
+                  <span className="order-timeline-dot">
+                    {isDone || (isCurrent && i === 3) ? <BsCheck2 size={15} /> : i + 1}
+                  </span>
+                  <span className="order-timeline-label">{step.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <Row className="g-4">
+        {/* Items */}
         <Col lg={8}>
-          <Card className="border-0 shadow-sm">
-            <Card.Body>
-              <h3 className="h6 mb-3">Items</h3>
-              <Table responsive bordered hover className="align-middle mb-0">
-                <thead>
-                  <tr>
-                    <th>Product</th>
-                    <th className="text-end" style={{ width: 120 }}>Unit price</th>
-                    <th className="text-end" style={{ width: 100 }}>Qty</th>
-                    <th className="text-end" style={{ width: 140 }}>Line total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((it, i) => {
-                    const name = it.partName ?? it.name ?? "Item";
-                    const pid = it.partId ?? it.productId;
-                    const price = Number(it.unitPrice ?? it.price ?? 0);
-                    const qty = Number(it.quantity ?? it.qty ?? 1);
-                    const line = price * qty;
-                    return (
-                      <tr key={i}>
-                        <td>
-                          {pid ? <Link to={`/products/${pid}`}>{name}</Link> : name}
-                          {it.sku && <div className="text-muted small">SKU: {it.sku}</div>}
-                        </td>
-                        <td className="text-end">€{price.toFixed(2)}</td>
-                        <td className="text-end">{qty}</td>
-                        <td className="text-end">€{line.toFixed(2)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </Table>
-            </Card.Body>
-          </Card>
+          <div className="border rounded-3 overflow-hidden">
+            <div className="px-3 py-2 bg-light border-bottom fw-bold small text-uppercase" style={{ letterSpacing: "0.05em" }}>
+              Items ({items.length})
+            </div>
+            <Table responsive hover className="align-middle mb-0">
+              <thead className="small text-muted">
+                <tr>
+                  <th className="ps-3">Product</th>
+                  <th className="text-end" style={{ width: 110 }}>Unit</th>
+                  <th className="text-end" style={{ width: 70 }}>Qty</th>
+                  <th className="text-end pe-3" style={{ width: 120 }}>Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((it, i) => {
+                  const name = it.partName ?? it.name ?? "Item";
+                  const pid = it.partId ?? it.productId;
+                  const price = Number(it.unitPrice ?? it.price ?? 0);
+                  const qty = Number(it.quantity ?? it.qty ?? 1);
+                  const line = Number(it.lineTotal ?? price * qty);
+                  return (
+                    <tr key={pid ?? i}>
+                      <td className="ps-3">
+                        {pid ? (
+                          <Link to={`/products/${pid}`} className="fw-semibold text-dark">
+                            {name}
+                          </Link>
+                        ) : (
+                          <span className="fw-semibold">{name}</span>
+                        )}
+                        {it.sku && <div className="text-muted small">SKU: {it.sku}</div>}
+                      </td>
+                      <td className="text-end tabular-nums">{formatMoney(price)}</td>
+                      <td className="text-end tabular-nums">{qty}</td>
+                      <td className="text-end pe-3 fw-semibold tabular-nums">
+                        {formatMoney(line)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </Table>
+          </div>
         </Col>
 
-        <Col lg={4}>
-          <Card className="border-0 shadow-sm">
-            <Card.Body>
-              <h3 className="h6 mb-3">Summary</h3>
+        {/* Summary & Delivery Info */}
+        <Col lg={4} className="vstack gap-3">
+          <div className="p-3 rounded-3 border bg-light">
+            <h2 className="h6 fw-bold mb-3">Order Summary</h2>
+            <div className="vstack gap-2 small">
               <div className="d-flex justify-content-between">
                 <span className="text-muted">Subtotal</span>
-                <span>€{totals.subtotal.toFixed(2)}</span>
+                <span className="tabular-nums">{formatMoney(totals.subtotal)}</span>
               </div>
+              {totals.tax > 0 && (
+                <div className="d-flex justify-content-between">
+                  <span className="text-muted">Tax</span>
+                  <span className="tabular-nums">{formatMoney(totals.tax)}</span>
+                </div>
+              )}
               <div className="d-flex justify-content-between">
                 <span className="text-muted">Shipping</span>
-                <span>€{totals.shipping.toFixed(2)}</span>
+                <span className="tabular-nums">{formatMoney(totals.shipping)}</span>
               </div>
-              <hr />
-              <div className="d-flex justify-content-between fw-semibold">
-                <span>Total</span>
-                <span>€{totals.total.toFixed(2)}</span>
-              </div>
-            </Card.Body>
-          </Card>
+            </div>
+            <hr className="my-2" />
+            <div className="d-flex justify-content-between align-items-baseline fw-bold">
+              <span>Total</span>
+              <span className="h5 mb-0 tabular-nums">{formatMoney(totals.total)}</span>
+            </div>
+          </div>
+
+          {(order.deliveryAddress || order.customerName) && (
+            <div className="p-3 rounded-3 border bg-white small vstack gap-2">
+              {order.customerName && (
+                <div className="d-flex align-items-start gap-2">
+                  <BsPerson className="text-primary mt-1 flex-shrink-0" />
+                  <div>
+                    <div className="fw-semibold text-dark">{order.customerName}</div>
+                    {order.customerEmail && <div className="text-muted">{order.customerEmail}</div>}
+                    {order.customerPhone && <div className="text-muted">{order.customerPhone}</div>}
+                  </div>
+                </div>
+              )}
+              {order.deliveryAddress && (
+                <div className="d-flex align-items-start gap-2">
+                  <BsGeoAlt className="text-primary mt-1 flex-shrink-0" />
+                  <div>
+                    <div className="fw-semibold text-dark">Delivery Address</div>
+                    <div className="text-muted">{order.deliveryAddress}</div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </Col>
       </Row>
-
-      <div className="d-flex gap-2">
-        <Button variant="outline-secondary" onClick={() => navigate(-1)}>Back</Button>
-        <Link to="/account/orders" className="btn btn-primary">All orders</Link>
-      </div>
     </div>
   );
 }

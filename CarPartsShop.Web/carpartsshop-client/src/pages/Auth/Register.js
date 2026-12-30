@@ -11,6 +11,12 @@ import {
   Alert,
 } from "react-bootstrap";
 import { Link, useNavigate } from "react-router-dom";
+import {
+  BsEye,
+  BsEyeSlash,
+  BsStarFill,
+  BsCheckCircle,
+} from "react-icons/bs";
 import { useAuth } from "../../context/AuthContext";
 
 export default function Register() {
@@ -43,6 +49,14 @@ export default function Register() {
       setError("Please enter your first and last name.");
       return;
     }
+    if (!form.email.trim()) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    if (form.password.length < 8) {
+      setError("Password must be at least 8 characters long.");
+      return;
+    }
     if (form.password !== form.confirmPassword) {
       setError("Passwords do not match.");
       return;
@@ -50,7 +64,6 @@ export default function Register() {
 
     setSubmitting(true);
     try {
-      // API assigns role = Customer by default 
       await register({
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
@@ -72,143 +85,188 @@ export default function Register() {
   }
 
   return (
-    <Container fluid className="py-5">
-      <Row className="justify-content-center">
-        <Col xs={12} sm={10} md={8} lg={6} xl={5}>
-          <Card className="shadow-sm border-0">
-            <Card.Body className="p-4 p-md-5">
-              <div className="mb-4">
-                <h1 className="h3 mb-1">Create your account</h1>
-                <div className="text-muted">
-                  Sign up to shop and track your orders
-                </div>
-              </div>
-
-              {error && (
-                <Alert variant="danger" className="py-2">
-                  {error}
-                </Alert>
-              )}
-
-              <Form onSubmit={handleSubmit} noValidate>
-                <Row className="g-3">
-                  <Col md={6}>
-                    <Form.Group controlId="regFirstName">
-                      <Form.Label>First name</Form.Label>
-                      <Form.Control
-                        name="firstName"
-                        value={form.firstName}
-                        onChange={onChange}
-                        placeholder="John"
-                        required
-                      />
-                    </Form.Group>
-                  </Col>
-                  <Col md={6}>
-                    <Form.Group controlId="regLastName">
-                      <Form.Label>Last name</Form.Label>
-                      <Form.Control
-                        name="lastName"
-                        value={form.lastName}
-                        onChange={onChange}
-                        placeholder="Doe"
-                        required
-                      />
-                    </Form.Group>
-                  </Col>
-
-                  <Col xs={12}>
-                    <Form.Group controlId="regEmail">
-                      <Form.Label>Email</Form.Label>
-                      <Form.Control
-                        type="email"
-                        name="email"
-                        value={form.email}
-                        onChange={onChange}
-                        placeholder="you@example.com"
-                        required
-                      />
-                    </Form.Group>
-                  </Col>
-
-                  <Col xs={12}>
-                    <Form.Group controlId="regPassword" className="mb-0">
-                      <Form.Label>Password</Form.Label>
-                      <InputGroup>
-                        <Form.Control
-                          type={showPwd ? "text" : "password"}
-                          name="password"
-                          value={form.password}
-                          onChange={onChange}
-                          placeholder="••••••••"
-                          required
-                        />
-                        <Button
-                          variant="outline-secondary"
-                          onClick={() => setShowPwd((s) => !s)}
-                          tabIndex={-1}
-                        >
-                          {showPwd ? "Hide" : "Show"}
-                        </Button>
-                      </InputGroup>
-                      <Form.Text className="text-muted">
-                        At least 8 characters, include a number.
-                      </Form.Text>
-                    </Form.Group>
-                  </Col>
-
-                  <Col xs={12}>
-                    <Form.Group controlId="regPassword2">
-                      <Form.Label>Confirm password</Form.Label>
-                      <InputGroup>
-                        <Form.Control
-                          type={showPwd2 ? "text" : "password"}
-                          name="confirmPassword"
-                          value={form.confirmPassword}
-                          onChange={onChange}
-                          placeholder="••••••••"
-                          required
-                        />
-                        <Button
-                          variant="outline-secondary"
-                          onClick={() => setShowPwd2((s) => !s)}
-                          tabIndex={-1}
-                        >
-                          {showPwd2 ? "Hide" : "Show"}
-                        </Button>
-                      </InputGroup>
-                    </Form.Group>
-                  </Col>
-
-                  <Col xs={12} className="pt-2">
-                    <div className="d-grid gap-2">
-                      <Button type="submit" disabled={submitting}>
-                        {submitting ? (
-                          <>
-                            <Spinner
-                              as="span"
-                              animation="border"
-                              size="sm"
-                              className="me-2"
-                            />
-                            Creating account…
-                          </>
-                        ) : (
-                          "Create account"
-                        )}
-                      </Button>
+    <section className="auth-stage">
+      <Container>
+        <Row className="justify-content-center">
+          <Col xs={12} md={10} lg={10} xl={9}>
+            <Card className="auth-card animate-fade-up">
+              <Row className="g-0">
+                {/* Brand side panel */}
+                <Col lg={5} className="d-none d-lg-block">
+                  <div className="auth-side-panel">
+                    <div>
+                      <div className="d-inline-flex align-items-center gap-2 mb-4">
+                        <span className="brand-mark" aria-hidden="true">
+                          <BsStarFill size={16} className="brand-mark-star" />
+                        </span>
+                        <span className="font-display fw-bold fs-5">Silver Star Parts</span>
+                      </div>
+                      <h2 className="h3 fw-bold text-white mb-2">
+                        Create your free account.
+                      </h2>
+                      <p className="small mb-0" style={{ color: "rgba(226,232,240,0.78)" }}>
+                        Save shipping addresses, review past orders, and check out in seconds.
+                      </p>
                     </div>
-                  </Col>
-                </Row>
-              </Form>
 
-              <div className="mt-4 text-center text-muted">
-                Already have an account? <Link to="/login">Sign in</Link>
-              </div>
-            </Card.Body>
-          </Card>
-        </Col>
-      </Row>
-    </Container>
+                    <div className="vstack gap-2 small mt-4" style={{ color: "rgba(226,232,240,0.85)" }}>
+                      <div className="d-flex align-items-center gap-2">
+                        <BsCheckCircle className="text-warning" /> One-click saved delivery address
+                      </div>
+                      <div className="d-flex align-items-center gap-2">
+                        <BsCheckCircle className="text-warning" /> Complete order history & invoices
+                      </div>
+                      <div className="d-flex align-items-center gap-2">
+                        <BsCheckCircle className="text-warning" /> Priority fitment assistance
+                      </div>
+                    </div>
+                  </div>
+                </Col>
+
+                {/* Form panel */}
+                <Col lg={7}>
+                  <Card.Body className="p-4 p-md-5">
+                    <div className="mb-4">
+                      <div className="section-eyebrow">Join Silver Star</div>
+                      <h1 className="h3 fw-bold mb-1">Create account</h1>
+                      <div className="text-muted small">
+                        Sign up to shop and track your orders
+                      </div>
+                    </div>
+
+                    {error && (
+                      <Alert variant="danger" className="py-2 small">
+                        {error}
+                      </Alert>
+                    )}
+
+                    <Form onSubmit={handleSubmit} noValidate>
+                      <Row className="g-3">
+                        <Col sm={6}>
+                          <Form.Group controlId="regFirstName">
+                            <Form.Label>First name</Form.Label>
+                            <Form.Control
+                              name="firstName"
+                              autoComplete="given-name"
+                              value={form.firstName}
+                              onChange={onChange}
+                              placeholder="John"
+                              required
+                            />
+                          </Form.Group>
+                        </Col>
+                        <Col sm={6}>
+                          <Form.Group controlId="regLastName">
+                            <Form.Label>Last name</Form.Label>
+                            <Form.Control
+                              name="lastName"
+                              autoComplete="family-name"
+                              value={form.lastName}
+                              onChange={onChange}
+                              placeholder="Doe"
+                              required
+                            />
+                          </Form.Group>
+                        </Col>
+
+                        <Col xs={12}>
+                          <Form.Group controlId="regEmail">
+                            <Form.Label>Email address</Form.Label>
+                            <Form.Control
+                              type="email"
+                              name="email"
+                              autoComplete="email"
+                              value={form.email}
+                              onChange={onChange}
+                              placeholder="you@example.com"
+                              required
+                            />
+                          </Form.Group>
+                        </Col>
+
+                        <Col xs={12}>
+                          <Form.Group controlId="regPassword">
+                            <Form.Label>Password</Form.Label>
+                            <InputGroup>
+                              <Form.Control
+                                type={showPwd ? "text" : "password"}
+                                name="password"
+                                autoComplete="new-password"
+                                value={form.password}
+                                onChange={onChange}
+                                placeholder="Create a strong password"
+                                required
+                              />
+                              <Button
+                                variant="outline-secondary"
+                                onClick={() => setShowPwd((s) => !s)}
+                                aria-label={showPwd ? "Hide password" : "Show password"}
+                                type="button"
+                              >
+                                {showPwd ? <BsEyeSlash /> : <BsEye />}
+                              </Button>
+                            </InputGroup>
+                            <Form.Text className="text-muted">
+                              At least 8 characters, include a number.
+                            </Form.Text>
+                          </Form.Group>
+                        </Col>
+
+                        <Col xs={12}>
+                          <Form.Group controlId="regPassword2">
+                            <Form.Label>Confirm password</Form.Label>
+                            <InputGroup>
+                              <Form.Control
+                                type={showPwd2 ? "text" : "password"}
+                                name="confirmPassword"
+                                autoComplete="new-password"
+                                value={form.confirmPassword}
+                                onChange={onChange}
+                                placeholder="Repeat password"
+                                required
+                              />
+                              <Button
+                                variant="outline-secondary"
+                                onClick={() => setShowPwd2((s) => !s)}
+                                aria-label={showPwd2 ? "Hide password" : "Show password"}
+                                type="button"
+                              >
+                                {showPwd2 ? <BsEyeSlash /> : <BsEye />}
+                              </Button>
+                            </InputGroup>
+                          </Form.Group>
+                        </Col>
+
+                        <Col xs={12} className="pt-2">
+                          <div className="d-grid">
+                            <Button type="submit" size="lg" className="btn-brand" disabled={submitting}>
+                              {submitting ? (
+                                <>
+                                  <Spinner as="span" animation="border" size="sm" className="me-2" />
+                                  Creating account…
+                                </>
+                              ) : (
+                                "Create account"
+                              )}
+                            </Button>
+                          </div>
+                        </Col>
+                      </Row>
+                    </Form>
+
+                    <div className="mt-4 text-center text-muted small">
+                      Already have an account?{" "}
+                      <Link to="/login" className="fw-semibold">
+                        Sign in
+                      </Link>
+                    </div>
+                  </Card.Body>
+                </Col>
+              </Row>
+            </Card>
+          </Col>
+        </Row>
+      </Container>
+    </section>
   );
 }

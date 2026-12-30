@@ -3,7 +3,6 @@ using System.Security.Claims;
 using System.Text;
 using CarPartsShop.API.Models.Identity;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
 
 namespace CarPartsShop.API.Services
@@ -23,13 +22,12 @@ namespace CarPartsShop.API.Services
         {
             var claims = new List<Claim>
             {
-                new Claim(JwtRegisteredClaimNames.Sub, user.Id),
-                new Claim(JwtRegisteredClaimNames.UniqueName, user.Email ?? user.UserName ?? user.Id),
-                new Claim(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
-                new Claim(JwtRegisteredClaimNames.GivenName, user.FirstName ?? ""),
-                new Claim(JwtRegisteredClaimNames.FamilyName, user.LastName ?? ""),
-
-                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+                new(JwtRegisteredClaimNames.Sub, user.Id),
+                new(JwtRegisteredClaimNames.UniqueName, user.Email ?? user.UserName ?? user.Id),
+                new(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
+                new(JwtRegisteredClaimNames.GivenName, user.FirstName ?? string.Empty),
+                new(JwtRegisteredClaimNames.FamilyName, user.LastName ?? string.Empty),
+                new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
             };
 
             var roles = await _userManager.GetRolesAsync(user);
@@ -39,17 +37,22 @@ namespace CarPartsShop.API.Services
             }
 
             var jwtSection = _config.GetSection("Jwt");
-            var key = new SymmetricSecurityKey(System.Text.Encoding.UTF8.GetBytes(jwtSection["Key"]!));
+            var keyValue = jwtSection["Key"];
+            if (string.IsNullOrWhiteSpace(keyValue) || Encoding.UTF8.GetByteCount(keyValue) < 32)
+            {
+                throw new InvalidOperationException("Jwt:Key must be configured and at least 32 bytes long.");
+            }
+
+            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(keyValue));
             var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
             var token = new JwtSecurityToken(
-
                 issuer: jwtSection["Issuer"],
                 audience: jwtSection["Audience"],
                 claims: claims,
                 expires: DateTime.UtcNow.AddHours(8),
                 signingCredentials: creds
-                );
+            );
 
             return new JwtSecurityTokenHandler().WriteToken(token);
         }

@@ -16,11 +16,25 @@ namespace CarPartsShop.API.Data
             var roleMgr = scope.ServiceProvider.GetRequiredService<RoleManager<AppRole>>();
             var userMgr = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("IdentitySeeder");
+
+            // Apply pending migrations once during startup
+            await db.Database.MigrateAsync();
 
             // Roles
             foreach (var role in new[] { Roles.Customer, Roles.SalesAssistant, Roles.Administrator })
+            {
                 if (!await roleMgr.RoleExistsAsync(role))
-                    await roleMgr.CreateAsync(new AppRole { Name = role });
+                {
+                    var roleResult = await roleMgr.CreateAsync(new AppRole { Name = role });
+                    if (!roleResult.Succeeded)
+                    {
+                        logger.LogError("Failed to create role {Role}: {Errors}",
+                            role,
+                            string.Join("; ", roleResult.Errors.Select(e => e.Description)));
+                    }
+                }
+            }
 
             var adminCfg = config.GetSection("AdminSeed");
             var adminUserName = adminCfg["UserName"];
@@ -43,13 +57,23 @@ namespace CarPartsShop.API.Data
                     };
                     var result = await userMgr.CreateAsync(admin, adminPassword);
                     if (result.Succeeded)
+                    {
                         await userMgr.AddToRoleAsync(admin, Roles.Administrator);
+                    }
+                    else
+                    {
+                        logger.LogError("Failed to seed admin user {Email}: {Errors}",
+                            adminEmail,
+                            string.Join("; ", result.Errors.Select(e => e.Description)));
+                    }
+                }
+                else if (!await userMgr.IsInRoleAsync(admin, Roles.Administrator))
+                {
+                    await userMgr.AddToRoleAsync(admin, Roles.Administrator);
                 }
             }
 
             // Data Seed
-            await db.Database.MigrateAsync();
-
             if (!await db.Categories.AnyAsync())
             {
                 db.Categories.AddRange(
@@ -190,14 +214,18 @@ namespace CarPartsShop.API.Data
                     new { Name = "Headlight Assembly (Left)",     Sku = "LGT-HL-200",  Desc = "DOT-approved replacement housing.",            Price = 139.00m, Qty = 8,   Cat = "Lighting", Img = "Headlight Left" },
                 };
 
+                var existingSkus = await db.Parts
+                    .AsNoTracking()
+                    .Select(p => p.Sku)
+                    .ToHashSetAsync(StringComparer.OrdinalIgnoreCase);
+
                 foreach (var s in moreParts)
                 {
                     if (!catMap.TryGetValue(s.Cat, out var catId))
                         continue; // skip if category missing
 
                     // skip if SKU already exists
-                    var exists = await db.Parts.AsNoTracking().AnyAsync(p => p.Sku == s.Sku);
-                    if (exists) continue;
+                    if (existingSkus.Contains(s.Sku)) continue;
 
                     db.Parts.Add(new Part
                     {
@@ -209,6 +237,7 @@ namespace CarPartsShop.API.Data
                         CategoryId = catId,
                         ImageUrl = PH2(s.Img ?? s.Name) // use placeholder
                     });
+                    existingSkus.Add(s.Sku);
                 }
 
                 if (db.ChangeTracker.HasChanges())
@@ -216,7 +245,8 @@ namespace CarPartsShop.API.Data
             }
 
 
-            // Force inline SVG for ALL parts (no external DNS)
+            // Backfill inline SVG only for parts missing an image or using legacy placehold.co URLs
+            // so custom image URLs configured by admins are preserved across restarts.
             static string SvgDataUri(string text)
             {
                 // Build a minimal SVG and URL-encode it for the data URI
@@ -229,11 +259,17 @@ $@"<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'>
                 return "data:image/svg+xml;utf8," + Uri.EscapeDataString(svg);
             }
 
-            var parts = await db.Parts.ToListAsync();
-            foreach (var p in parts)
-                p.ImageUrl = SvgDataUri(p.Name ?? p.Sku);
+            var partsNeedingFallback = await db.Parts
+                .Where(p => p.ImageUrl == null || p.ImageUrl == "" || p.ImageUrl.StartsWith("https://placehold.co/"))
+                .ToListAsync();
 
-            await db.SaveChangesAsync();
+            if (partsNeedingFallback.Count > 0)
+            {
+                foreach (var p in partsNeedingFallback)
+                    p.ImageUrl = SvgDataUri(p.Name ?? p.Sku);
+
+                await db.SaveChangesAsync();
+            }
         }
     }
 }

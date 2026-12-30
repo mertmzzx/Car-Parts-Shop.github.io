@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: car-parts-shop-api
+    runtime: docker
+    region: frankfurt
+    plan: free
+    dockerfilePath: ./CarPartsShop.API/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: EnableSwagger
+        value: "false"
+      - key: Jwt__Issuer
+        value: CarPartsShop
+      - key: Jwt__Audience
+        value: CarPartsShopClients
+      - key: Jwt__Key
+        generateValue: true
+      - key: AdminSeed__Email
+        value: admin@shop.com
+      - key: AdminSeed__UserName
+        value: admin@shop.com
+      - key: AdminSeed__Password
+        sync: false
+      - key: ConnectionStrings__DefaultConnection
+        sync: false
+      - key: Cors__AllowedOrigins
+        value: https://mertmzzx.github.io
