@@ -252,26 +252,25 @@ export default function Home() {
             </Link>
           </div>
 
-          <Row className="g-3 flex-nowrap flex-lg-wrap overflow-auto scroll-x pb-2 pb-lg-0">
+          <div className="popular-cats-grid">
             {categories.map(({ key, label, Icon, color, bg }) => (
-              <Col key={key} xs={7} sm={4} md={3} lg={2} style={{ minWidth: 165 }}>
-                <Link
-                  to={`/products?category=${encodeURIComponent(key)}`}
-                  className="text-decoration-none d-block h-100"
-                >
-                  <div className="cat-tile">
-                    <div className="cat-tile-icon" style={{ background: bg, color }}>
-                      <Icon size={23} />
-                    </div>
-                    <div className="fw-bold small text-dark mb-1 text-truncate-2">{label}</div>
-                    <div className="small text-muted mt-auto cat-tile-arrow">
-                      {t("home.shopNow")} <BsArrowRight size={13} />
-                    </div>
+              <Link
+                key={key}
+                to={`/products?category=${encodeURIComponent(key)}`}
+                className="text-decoration-none d-block h-100"
+              >
+                <div className="cat-tile">
+                  <div className="cat-tile-icon" style={{ background: bg, color }}>
+                    <Icon size={23} />
                   </div>
-                </Link>
-              </Col>
+                  <div className="fw-bold small mb-1 text-truncate-2">{label}</div>
+                  <div className="small text-muted mt-auto cat-tile-arrow">
+                    {t("home.shopNow")} <BsArrowRight size={13} />
+                  </div>
+                </div>
+              </Link>
             ))}
-          </Row>
+          </div>
         </Container>
       </section>
 

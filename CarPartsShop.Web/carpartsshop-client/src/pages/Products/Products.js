@@ -19,6 +19,7 @@ import { useVehiclesData } from "../../components/VehicleSelector";
 import { getProducts } from "../../services/productService";
 import { useCart } from "../../context/CartContext";
 import { useI18n } from "../../context/I18nContext";
+import { translateCategoryName } from "../../i18n/translations";
 import { formatMoney } from "../../utilities/format";
 
 export default function Products() {
@@ -153,10 +154,10 @@ export default function Products() {
     return allCategories.map((c) => ({ ...c, count: counts.get(c.id) || 0 }));
   }, [allCategories, items]);
 
-  const selectedCategoryName = useMemo(
-    () => categories.find((c) => c.id === categoryId)?.name || null,
-    [categories, categoryId]
-  );
+  const selectedCategoryName = useMemo(() => {
+    const raw = categories.find((c) => c.id === categoryId)?.name;
+    return raw ? translateCategoryName(raw, lang) : null;
+  }, [categories, categoryId, lang]);
 
   // Vehicle dropdown options
   const makes = vehicles?.makes ?? [];

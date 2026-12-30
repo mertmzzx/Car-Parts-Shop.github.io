@@ -56,5 +56,8 @@ namespace CarPartsShop.API.DTOs.Orders
 
         [MaxLength(50)]
         public string PaymentMethod { get; set; } = "Cash";
+
+        [MaxLength(40)]
+        public string? PromoCode { get; set; }
     }
 }

@@ -2,30 +2,40 @@ import { useMemo, useState } from "react";
 import { Card, Button, Collapse, ListGroup, Form } from "react-bootstrap";
 import { BsFunnel, BsChevronDown, BsChevronUp } from "react-icons/bs";
 import { useI18n } from "../context/I18nContext";
+import { translateCategoryName } from "../i18n/translations";
 
 export default function CategoriesSidebar({
   categories = [],
   selectedCategoryId = null,
   onSelect,
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [open, setOpen] = useState(false);
   const [catQuery, setCatQuery] = useState("");
 
   const sorted = useMemo(() => {
     const q = catQuery.trim().toLowerCase();
     return [...categories]
-      .filter((c) => !q || (c?.name || "").toLowerCase().includes(q))
-      .sort((a, b) => (a?.name || "").localeCompare(b?.name || ""));
-  }, [categories, catQuery]);
+      .filter((c) => {
+        if (!q) return true;
+        const raw = (c?.name || "").toLowerCase();
+        const tr = translateCategoryName(c?.name, lang).toLowerCase();
+        return raw.includes(q) || tr.includes(q);
+      })
+      .sort((a, b) =>
+        translateCategoryName(a?.name || "", lang).localeCompare(
+          translateCategoryName(b?.name || "", lang)
+        )
+      );
+  }, [categories, catQuery, lang]);
 
   const hasSelection =
     selectedCategoryId !== null && selectedCategoryId !== undefined;
 
-  const selectedName = useMemo(
-    () => categories.find((c) => c.id === selectedCategoryId)?.name || null,
-    [categories, selectedCategoryId]
-  );
+  const selectedName = useMemo(() => {
+    const found = categories.find((c) => c.id === selectedCategoryId)?.name;
+    return found ? translateCategoryName(found, lang) : null;
+  }, [categories, selectedCategoryId, lang]);
 
   return (
     <div className="sidebar-sticky-wrap">
@@ -101,9 +111,11 @@ export default function CategoriesSidebar({
                       setOpen(false);
                     }}
                     className="sidebar-cat-item d-flex justify-content-between align-items-center gap-2"
-                    title={c.name}
+                    title={translateCategoryName(c.name, lang)}
                   >
-                    <span className="text-truncate">{c.name || "Other"}</span>
+                    <span className="text-truncate">
+                      {translateCategoryName(c.name || "Other", lang)}
+                    </span>
                     {typeof c.count === "number" && c.count > 0 && (
                       <span className="cat-count">{c.count}</span>
                     )}

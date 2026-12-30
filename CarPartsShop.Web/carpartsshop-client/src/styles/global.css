@@ -2672,3 +2672,268 @@ a:hover {
 [data-theme="dark"] .footer-modern {
   border-top: 1px solid #1e293b;
 }
+
+/* ==========================================================================
+   Wave 2 Fixes & Features: Select Chevron, Header Opacity, Grid, Promo, Compare
+   ========================================================================== */
+
+/* Fix duplicate <select> arrow: single crisp right-side chevron (light & dark) */
+.form-select {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23475569' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 0.75rem center !important;
+  background-size: 14px 10px !important;
+  padding-right: 2.25rem !important;
+}
+.form-select.form-select-sm {
+  background-position: right 0.65rem center !important;
+  padding-right: 2rem !important;
+}
+[data-theme="dark"] .form-select {
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23cbd5e1' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
+}
+select::-ms-expand {
+  display: none;
+}
+
+/* Sticky header: opaque backdrop so scrolled headings never bleed through */
+.header-glass {
+  background: rgba(255, 255, 255, 0.97) !important;
+  backdrop-filter: saturate(180%) blur(16px);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+}
+.header-glass.is-scrolled {
+  background: #ffffff !important;
+}
+[data-theme="dark"] .header-glass {
+  background: rgba(11, 17, 32, 0.97) !important;
+}
+[data-theme="dark"] .header-glass.is-scrolled {
+  background: #0b1120 !important;
+}
+
+/* Popular categories responsive grid (zero desktop horizontal scrollbar) */
+.popular-cats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+@media (min-width: 576px) {
+  .popular-cats-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+  }
+}
+@media (min-width: 992px) {
+  .popular-cats-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 1rem;
+  }
+}
+.popular-cats-grid .cat-tile {
+  height: 100%;
+  min-width: 0;
+}
+
+/* Clean mobile hero eyebrow pill wrapping on narrow viewports (e.g. 390x844) */
+.hero-eyebrow {
+  max-width: 100%;
+  flex-wrap: wrap;
+  line-height: 1.3;
+}
+@media (max-width: 575.98px) {
+  .hero-eyebrow {
+    font-size: 0.68rem;
+    padding: 0.3rem 0.72rem;
+    letter-spacing: 0.03em;
+  }
+}
+
+/* Allow Vehicle Compatibility badge on cards to wrap cleanly without mid-word cut */
+.vehicle-fit-badge {
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+/* Floating card actions (Compare + Wishlist) */
+.card-float-actions {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.card-float-actions .wishlist-fab {
+  position: static;
+}
+.compare-fab {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  background: rgba(255, 255, 255, 0.92);
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+  backdrop-filter: blur(8px);
+  transition: color var(--ssp-duration-fast) ease, background var(--ssp-duration-fast) ease, transform var(--ssp-duration-fast) ease;
+}
+.compare-fab:hover:not(:disabled) {
+  color: var(--ssp-primary);
+  transform: scale(1.08);
+}
+.compare-fab.is-active {
+  background: var(--ssp-primary);
+  color: #fff;
+  border-color: var(--ssp-primary);
+}
+.compare-fab:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+[data-theme="dark"] .compare-fab {
+  background: rgba(15, 23, 42, 0.88);
+  border-color: rgba(148, 163, 184, 0.25);
+  color: #cbd5e1;
+}
+[data-theme="dark"] .compare-fab.is-active {
+  background: var(--ssp-primary);
+  color: #fff;
+  border-color: var(--ssp-primary);
+}
+
+/* Sticky Bottom Compare Bar */
+.compare-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1035;
+  background: rgba(11, 17, 32, 0.96);
+  color: #f8fafc;
+  border-top: 2px solid var(--ssp-primary);
+  padding: 0.65rem 0;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.35);
+  animation: fadeSlideUp 0.25s var(--ssp-ease) both;
+}
+.compare-bar-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #93c5fd;
+  white-space: nowrap;
+}
+.compare-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.4rem 0.2rem 0.25rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 0.76rem;
+  color: #f8fafc;
+}
+.compare-chip img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #fff;
+}
+.compare-chip-x {
+  border: 0;
+  background: transparent;
+  color: rgba(226, 232, 240, 0.75);
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+.compare-chip-x:hover {
+  color: #fca5a5;
+}
+
+/* Side-by-Side Comparison Modal Table */
+.compare-table th,
+.compare-table td {
+  padding: 0.75rem 0.9rem;
+  border-color: var(--ssp-border);
+  vertical-align: middle;
+}
+.compare-row-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ssp-text-muted);
+  background: var(--ssp-surface-soft);
+}
+.compare-thumb {
+  width: 96px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--ssp-border);
+}
+.compare-modal-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--ssp-border);
+  background: var(--ssp-surface);
+  color: var(--ssp-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.compare-modal-remove:hover {
+  color: var(--ssp-danger);
+  border-color: var(--ssp-danger);
+}
+
+/* Promo / Coupon Code Box */
+.promo-box {
+  padding: 0.75rem;
+  border-radius: var(--ssp-radius-md);
+  background: var(--ssp-surface-soft);
+  border: 1px dashed var(--ssp-border-strong);
+}
+.promo-applied-pill {
+  padding: 0.45rem 0.7rem;
+  border-radius: var(--ssp-radius-sm);
+  background: var(--ssp-success-soft);
+  color: var(--ssp-success);
+  border: 1px solid rgba(5, 150, 105, 0.25);
+}
+.promo-hint-chip {
+  appearance: none;
+  border: 1px solid var(--ssp-border-strong);
+  background: var(--ssp-surface);
+  color: var(--ssp-primary);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 0.14rem 0.45rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background var(--ssp-duration-fast) ease, color var(--ssp-duration-fast) ease, border-color var(--ssp-duration-fast) ease;
+}
+.promo-hint-chip:hover:not(:disabled) {
+  background: var(--ssp-primary);
+  color: #fff;
+  border-color: var(--ssp-primary);
+}

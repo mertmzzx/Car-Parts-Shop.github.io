@@ -46,6 +46,9 @@ namespace CarPartsShop.API.Services
 
         public static bool IsSupportedPaymentMethod(string paymentMethod) =>
             string.Equals(paymentMethod, "Cash", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(paymentMethod, "CashOnDelivery", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(paymentMethod, "BankTransfer", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(paymentMethod, "Card", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(paymentMethod, "DemoCard", StringComparison.OrdinalIgnoreCase);
 
         public static bool IsDemoCardPayment(string paymentMethod) =>

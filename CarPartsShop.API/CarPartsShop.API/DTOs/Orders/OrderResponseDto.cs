@@ -24,6 +24,8 @@
         public decimal Subtotal { get; set; }
         public decimal Tax { get; set; }
         public decimal Total { get; set; }
+        public string? PromoCode { get; set; }
+        public decimal DiscountAmount { get; set; }
         public string Status { get; set; } = default!;
         public List<OrderItemResponseDto> Items { get; set; } = new();
         public List<OrderStatusHistoryDto>? StatusHistory { get; set; }

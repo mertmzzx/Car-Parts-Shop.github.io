@@ -1,6 +1,6 @@
 import api from "../services/http";
 
-/** Offline-safe inline SVG placeholder matching Silver Star Parts palette */
+/** Offline-safe inline SVG placeholder matching Silver Star Parts palette (all `#` encoded as `%23`) */
 export function svgPlaceholder(text = "Auto Part") {
   const safe = String(text || "Auto Part")
     .slice(0, 26)
@@ -10,7 +10,7 @@ export function svgPlaceholder(text = "Auto Part") {
     "data:image/svg+xml;utf8," +
     `<svg xmlns='http://www.w3.org/2000/svg' width='600' height='450' viewBox='0 0 600 450'>` +
     `<defs><linearGradient id='g' x1='0%' y1='0%' x2='100%' y2='100%'>` +
-    `<stop offset='0%' stop-color='#eef2f7'/><stop offset='100%' stop-color='#e2e8f0'/>` +
+    `<stop offset='0%' stop-color='%23eef2f7'/><stop offset='100%' stop-color='%23e2e8f0'/>` +
     `</linearGradient></defs>` +
     `<rect width='600' height='450' fill='url(%23g)'/>` +
     `<g fill='none' stroke='%2394a3b8' stroke-width='2.5' opacity='0.55' transform='translate(300 198)'>` +
@@ -23,6 +23,14 @@ export function svgPlaceholder(text = "Auto Part") {
   );
 }
 
+/** Auto-sanitize legacy data:image/svg+xml URIs that contain unencoded `#` characters */
+function sanitizeDataUri(uri) {
+  if (!uri.startsWith("data:image/svg+xml")) return uri;
+  if (!uri.includes("#")) return uri;
+  // Don't double-encode existing %23; only encode raw `#`
+  return uri.replace(/#/g, "%23");
+}
+
 /** Resolve relative, absolute, or data URLs safely */
 export function resolveImageUrl(imageUrl, name) {
   if (!imageUrl || typeof imageUrl !== "string") {
@@ -30,14 +38,10 @@ export function resolveImageUrl(imageUrl, name) {
   }
   const trimmed = imageUrl.trim();
   if (!trimmed) return svgPlaceholder(name);
-  if (trimmed.startsWith("data:")) return trimmed;
+  if (trimmed.startsWith("data:")) return sanitizeDataUri(trimmed);
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
   if (trimmed.startsWith("/")) {
     const rawBase = (api.defaults.baseURL || "").replace(/\/+$/, "");
-    if (trimmed.startsWith("/api/")) {
-      const origin = rawBase.replace(/\/api$/i, "");
-      return `${origin}${trimmed}`;
-    }
     const origin = rawBase.replace(/\/api$/i, "");
     return `${origin}${trimmed}`;
   }

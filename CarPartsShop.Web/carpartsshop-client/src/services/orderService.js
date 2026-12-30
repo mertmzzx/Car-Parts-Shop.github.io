@@ -21,6 +21,7 @@ export async function placeOrder({
   addressOverride,
   shippingMethod,
   paymentMethod,
+  promoCode,
 }) {
   const orderItems = toOrderItems(items);
   if (!orderItems.length) {
@@ -33,6 +34,7 @@ export async function placeOrder({
     shippingMethod: shippingMethod || "Standard",
     shippingAddressOverride: useSavedAddress ? null : addressOverride || null,
     paymentMethod: paymentMethod || "Cash",
+    promoCode: promoCode ? String(promoCode).trim().toUpperCase() : null,
   };
 
   const { data } = await api.post("/api/orders", payload);

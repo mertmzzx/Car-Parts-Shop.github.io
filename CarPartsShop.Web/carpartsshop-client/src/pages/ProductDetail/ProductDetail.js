@@ -29,6 +29,7 @@ import {
   BsStar,
   BsPatchCheckFill,
   BsTrash,
+  BsArrowLeftRight,
 } from "react-icons/bs";
 import {
   getProductById,
@@ -40,7 +41,9 @@ import {
 import { useCart } from "../../context/CartContext";
 import { useAuth } from "../../context/AuthContext";
 import { useWishlist } from "../../context/WishlistContext";
+import { useCompare } from "../../context/CompareContext";
 import { useI18n } from "../../context/I18nContext";
+import { translateCategoryName } from "../../i18n/translations";
 import ProductCard from "../../components/ProductCard";
 import RecentlyViewedStrip from "../../components/RecentlyViewedStrip";
 import { flyToCart } from "../../utilities/flyToCart";
@@ -70,6 +73,7 @@ export default function ProductDetail() {
   const { add } = useCart();
   const { isAuthenticated } = useAuth() ?? {};
   const { has: inWishlist, toggle: toggleWishlist } = useWishlist();
+  const { has: inCompare, toggle: toggleCompare, isFull: compareFull, max: compareMax } = useCompare();
   const { t, lang } = useI18n();
 
   const [qty, setQty] = useState(1);
@@ -162,6 +166,8 @@ export default function ProductDetail() {
   const lowStock = inStock && stockCount <= 5;
   const maxQty = Math.max(0, Math.min(99, stockCount));
   const isSaved = p ? inWishlist(p.id ?? p.Id) : false;
+  const isComparing = p ? inCompare(p.id ?? p.Id) : false;
+  const displayCategory = translateCategoryName(p?.categoryName, lang);
 
   const avgRating = reviewsData?.averageRating ?? Number(p?.averageRating ?? 0);
   const reviewCount = reviewsData?.reviewCount ?? Number(p?.reviewCount ?? 0);
@@ -297,7 +303,7 @@ export default function ProductDetail() {
           </Breadcrumb.Item>
           {p.categoryName && (
             <Breadcrumb.Item linkAs={Link} linkProps={{ to: `/products?category=${p.categoryId}` }}>
-              {p.categoryName}
+              {displayCategory}
             </Breadcrumb.Item>
           )}
           <Breadcrumb.Item active className="text-truncate" style={{ maxWidth: 240 }}>
@@ -352,7 +358,7 @@ export default function ProductDetail() {
                   className="pill-badge cat text-decoration-none"
                   style={{ background: "var(--ssp-primary-soft)", color: "var(--ssp-primary)" }}
                 >
-                  {p.categoryName}
+                  {displayCategory}
                 </Link>
               )}
               {inStock ? (
@@ -464,6 +470,23 @@ export default function ProductDetail() {
               >
                 {isSaved ? <BsHeartFill size={17} /> : <BsHeart size={17} />}
                 <span>{isSaved ? t("wishlist.saved") : t("wishlist.addToWishlist")}</span>
+              </Button>
+
+              <Button
+                size="lg"
+                variant={isComparing ? "primary" : "outline-secondary"}
+                disabled={!isComparing && compareFull}
+                onClick={() => toggleCompare(p)}
+                className="d-inline-flex align-items-center gap-2"
+                aria-pressed={isComparing}
+                title={
+                  !isComparing && compareFull
+                    ? t("compare.maxReached", { max: compareMax })
+                    : undefined
+                }
+              >
+                <BsArrowLeftRight size={16} />
+                <span>{isComparing ? t("compare.added") : t("compare.add")}</span>
               </Button>
             </div>
 
@@ -730,7 +753,7 @@ export default function ProductDetail() {
           <div className="d-flex justify-content-between align-items-end mb-3">
             <div>
               <div className="section-eyebrow">
-                {t("product.relatedEyebrow", { category: p.categoryName || t("product.thisCategory") })}
+                {t("product.relatedEyebrow", { category: displayCategory || t("product.thisCategory") })}
               </div>
               <h2 className="h4 fw-bold mb-0">{t("product.relatedTitle")}</h2>
             </div>

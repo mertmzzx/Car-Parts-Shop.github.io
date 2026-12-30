@@ -4,6 +4,7 @@ import Providers from "./providers";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import CartFab from "../components/CartFab";
+import CompareBar from "../components/CompareBar";
 
 const BASE = "/Car-Parts-Shop.github.io";
 
@@ -19,7 +20,8 @@ export default function App() {
           </main>
 
           <Footer />
-          <CartFab /> {/* floating cart always visible */}
+          <CartFab />
+          <CompareBar />
         </div>
       </BrowserRouter>
     </Providers>

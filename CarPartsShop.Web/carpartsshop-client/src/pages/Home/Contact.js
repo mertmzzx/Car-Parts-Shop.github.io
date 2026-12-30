@@ -77,7 +77,7 @@ export default function Contact() {
                   <span className="hero-feature-icon emerald"><BsTelephone size={18} /></span>
                   <div>
                     <div className="small" style={{ color: "rgba(203,213,225,0.72)" }}>{t("contact.phoneLabel")}</div>
-                    <div className="fw-semibold text-white">+359 7777</div>
+                    <div className="fw-semibold text-white">+359 2 800 0000 (Demo)</div>
                   </div>
                 </div>
               </div>

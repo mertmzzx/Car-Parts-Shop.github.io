@@ -107,7 +107,7 @@ export default function Footer() {
                 </li>
                 <li className="d-flex align-items-center gap-2">
                   <BsTelephone className="text-primary flex-shrink-0" />
-                  <span>+359 7777</span>
+                  <span>+359 2 800 0000 (Demo)</span>
                 </li>
                 <li className="d-flex align-items-center gap-2">
                   <BsClock className="text-primary flex-shrink-0" />

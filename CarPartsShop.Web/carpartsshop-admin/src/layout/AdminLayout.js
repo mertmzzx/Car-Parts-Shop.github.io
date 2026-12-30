@@ -1,22 +1,25 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Outlet, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { useI18n } from "../i18n/I18nContext";
 import RoleBadge from "../components/RoleBadge";
 import LanguageSwitcher from "../components/LanguageSwitcher";
 import ThemeToggle from "../components/ThemeToggle";
+import CommandPalette from "../components/CommandPalette";
 import {
   FiGrid,
   FiShoppingBag,
   FiPackage,
   FiUsers,
   FiMessageSquare,
+  FiTag,
   FiLogOut,
   FiMenu,
   FiX,
   FiChevronLeft,
   FiChevronRight,
   FiStar,
+  FiSearch,
 } from "react-icons/fi";
 
 function getInitials(email = "") {
@@ -33,6 +36,19 @@ export default function AdminLayout() {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  // Global Ctrl+K / Cmd+K shortcut
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const roles = useMemo(() => (Array.isArray(user?.roles) ? user.roles : []), [user]);
   const isAdmin = roles.includes("Administrator");
@@ -48,6 +64,7 @@ export default function AdminLayout() {
       { to: "/orders", label: t("nav.orders"), icon: <FiShoppingBag /> },
       { to: "/products", label: t("nav.products"), icon: <FiPackage /> },
       { to: "/reviews", label: t("nav.reviews"), icon: <FiMessageSquare /> },
+      { to: "/promos", label: t("nav.promos"), icon: <FiTag /> },
       ...(isAdmin ? [{ to: "/users", label: t("nav.users"), icon: <FiUsers /> }] : []),
     ],
     [isAdmin, t]
@@ -66,6 +83,9 @@ export default function AdminLayout() {
     }
     if (p.startsWith("/reviews")) {
       return { title: t("nav.reviews"), section: t("nav.sections.reviews") };
+    }
+    if (p.startsWith("/promos")) {
+      return { title: t("nav.promos"), section: t("nav.sections.promos") };
     }
     if (p.startsWith("/users")) {
       return { title: t("nav.users"), section: t("nav.sections.users") };
@@ -127,44 +147,18 @@ export default function AdminLayout() {
           ))}
         </nav>
 
-        <button
-          type="button"
-          className="adm-collapse-toggle d-none d-lg-inline-flex"
-          onClick={() => setCollapsed((c) => !c)}
-          aria-label={collapsed ? t("nav.expandSidebar") : t("nav.collapseSidebar")}
-          title={collapsed ? t("nav.expandSidebar") : t("nav.collapseSidebar")}
-        >
-          {collapsed ? <FiChevronRight size={16} /> : <FiChevronLeft size={16} />}
-          {!collapsed && <span>{t("nav.collapse")}</span>}
-        </button>
-
-        {user && (
-          <div className="adm-footer">
-            <div className="adm-user-card" title={user.email}>
-              <div className="adm-user-avatar" aria-hidden="true">
-                {initials}
-              </div>
-              <div className="adm-user-info">
-                <div className="email">{user.email}</div>
-                <div className="d-flex flex-wrap gap-1">
-                  {roles.map((r) => (
-                    <RoleBadge key={r} role={r === "Admin" ? "Administrator" : r} />
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              className="adm-logout"
-              onClick={handleLogout}
-              title={t("nav.signOut")}
-            >
-              <FiLogOut size={16} aria-hidden="true" />
-              <span>{t("nav.signOut")}</span>
-            </button>
-          </div>
-        )}
+        <div className="adm-sidebar-bottom">
+          <button
+            type="button"
+            className="adm-collapse-toggle d-none d-lg-inline-flex"
+            onClick={() => setCollapsed((c) => !c)}
+            aria-label={collapsed ? t("nav.expandSidebar") : t("nav.collapseSidebar")}
+            title={collapsed ? t("nav.expandSidebar") : t("nav.collapseSidebar")}
+          >
+            {collapsed ? <FiChevronRight size={16} /> : <FiChevronLeft size={16} />}
+            {!collapsed && <span>{t("nav.collapse")}</span>}
+          </button>
+        </div>
       </aside>
 
       {/* Main Column */}
@@ -190,6 +184,18 @@ export default function AdminLayout() {
           </div>
 
           <div className="adm-topbar-right">
+            <button
+              type="button"
+              className="adm-cmd-trigger"
+              onClick={() => setPaletteOpen(true)}
+              aria-label={t("palette.openTrigger")}
+              title={t("palette.openTrigger")}
+            >
+              <FiSearch size={14} aria-hidden="true" />
+              <span className="d-none d-md-inline">{t("palette.triggerLabel")}</span>
+              <kbd className="adm-kbd d-none d-sm-inline-flex">Ctrl K</kbd>
+            </button>
+
             <ThemeToggle />
             <LanguageSwitcher />
             {user && (
@@ -228,6 +234,9 @@ export default function AdminLayout() {
         aria-hidden="true"
         onClick={() => setMobileOpen(false)}
       />
+
+      {/* Global Command Palette */}
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 }

@@ -250,18 +250,6 @@ namespace CarPartsShop.API.Data
 
             // Backfill inline SVG only for parts missing an image or using legacy placehold.co URLs
             // so custom image URLs configured by admins are preserved across restarts.
-            static string SvgDataUri(string text)
-            {
-                // Build a minimal SVG and URL-encode it for the data URI
-                var svg =
-$@"<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'>
-  <rect width='100%' height='100%' fill='#e9ecef'/>
-  <text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle'
-        font-family='Arial, Helvetica, sans-serif' font-size='20' fill='#6c757d'>{WebUtility.HtmlEncode(text)}</text>
-</svg>";
-                return "data:image/svg+xml;utf8," + Uri.EscapeDataString(svg);
-            }
-
             var partsNeedingFallback = await db.Parts
                 .Where(p => p.ImageUrl == null || p.ImageUrl == "" || p.ImageUrl.StartsWith("https://placehold.co/"))
                 .ToListAsync();
@@ -269,7 +257,23 @@ $@"<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'>
             if (partsNeedingFallback.Count > 0)
             {
                 foreach (var p in partsNeedingFallback)
-                    p.ImageUrl = SvgDataUri(p.Name ?? p.Sku);
+                    p.ImageUrl = SvgDataUriHelper.BuildPlaceholderDataUri(p.Name ?? p.Sku);
+
+                await db.SaveChangesAsync();
+            }
+
+            // One-time idempotent repair: encode any unencoded '#' in existing SVG data URIs as '%23'
+            // so browsers do not truncate the data URI at '#'. Never touches http/https URLs.
+            var svgPartsWithRawHash = await db.Parts
+                .Where(p => p.ImageUrl != null &&
+                            p.ImageUrl.StartsWith("data:image/svg+xml") &&
+                            p.ImageUrl.Contains("#"))
+                .ToListAsync();
+
+            if (svgPartsWithRawHash.Count > 0)
+            {
+                foreach (var p in svgPartsWithRawHash)
+                    p.ImageUrl = SvgDataUriHelper.EncodeHashIfSvgDataUri(p.ImageUrl);
 
                 await db.SaveChangesAsync();
             }
@@ -579,6 +583,48 @@ $@"<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'>
                         CreatedAt = now.AddDays(-daysAgo)
                     });
                 }
+
+                await db.SaveChangesAsync();
+            }
+
+            // Seed demo promo codes (only when PromoCodes table is empty)
+            if (!await db.PromoCodes.AnyAsync())
+            {
+                var now = DateTime.UtcNow;
+                db.PromoCodes.AddRange(
+                    new PromoCode
+                    {
+                        Code = "WELCOME10",
+                        Description = "Welcome discount — 10% off any order.",
+                        DiscountPercent = 10,
+                        MinOrderAmount = 0m,
+                        MaxUses = null,
+                        TimesUsed = 0,
+                        IsActive = true,
+                        CreatedAt = now
+                    },
+                    new PromoCode
+                    {
+                        Code = "GARAGE15",
+                        Description = "15% off orders of $100 or more.",
+                        DiscountPercent = 15,
+                        MinOrderAmount = 100m,
+                        MaxUses = 500,
+                        TimesUsed = 0,
+                        IsActive = true,
+                        CreatedAt = now
+                    },
+                    new PromoCode
+                    {
+                        Code = "VIP20",
+                        Description = "VIP bundle savings — 20% off orders of $200 or more.",
+                        DiscountPercent = 20,
+                        MinOrderAmount = 200m,
+                        MaxUses = 200,
+                        TimesUsed = 0,
+                        IsActive = true,
+                        CreatedAt = now
+                    });
 
                 await db.SaveChangesAsync();
             }

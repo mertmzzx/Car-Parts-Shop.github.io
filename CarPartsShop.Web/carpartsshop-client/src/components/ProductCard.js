@@ -7,16 +7,20 @@ import {
   BsHeart,
   BsHeartFill,
   BsStarFill,
+  BsArrowLeftRight,
 } from "react-icons/bs";
 import { flyToCart } from "../utilities/flyToCart";
 import { resolveImageUrl, handleImageError } from "../utilities/image";
 import { formatMoney, formatVehicleFitment } from "../utilities/format";
 import { useI18n } from "../context/I18nContext";
 import { useWishlist } from "../context/WishlistContext";
+import { useCompare } from "../context/CompareContext";
+import { translateCategoryName } from "../i18n/translations";
 
 function ProductCard({ product, onAdd, staggerIndex = 0 }) {
   const { t, lang } = useI18n();
   const { has, toggle } = useWishlist();
+  const { has: inCompare, toggle: toggleCompare, isFull: compareFull, max: compareMax } = useCompare();
 
   const id = product.id ?? product.Id;
   const name = product.name ?? product.Name ?? "Auto Part";
@@ -26,13 +30,15 @@ function ProductCard({ product, onAdd, staggerIndex = 0 }) {
   const brand = product.brand ?? product.Brand;
   const averageRating = Number(product.averageRating ?? product.AverageRating ?? 0);
   const reviewCount = Number(product.reviewCount ?? product.ReviewCount ?? 0);
-  const categoryName = product.categoryName ?? product.CategoryName;
+  const rawCategoryName = product.categoryName ?? product.CategoryName;
+  const categoryName = translateCategoryName(rawCategoryName, lang);
   const stockRaw = product.quantityInStock ?? product.QuantityInStock;
   const hasStockField = typeof stockRaw === "number";
   const outOfStock = hasStockField && stockRaw <= 0;
   const lowStock = hasStockField && stockRaw > 0 && stockRaw <= 5;
   const fitment = useMemo(() => formatVehicleFitment(product), [product]);
   const isSaved = has(id);
+  const isComparing = inCompare(id);
 
   const [added, setAdded] = useState(false);
   const [heartPop, setHeartPop] = useState(false);
@@ -118,17 +124,42 @@ function ProductCard({ product, onAdd, staggerIndex = 0 }) {
           </div>
         </Link>
 
-        {/* Floating Wishlist Toggle */}
-        <button
-          type="button"
-          className={`wishlist-fab${isSaved ? " is-saved" : ""}${heartPop ? " is-popping" : ""}`}
-          onClick={handleWishlist}
-          aria-label={isSaved ? t("wishlist.removeFromWishlist") : t("wishlist.addToWishlist")}
-          aria-pressed={isSaved}
-          title={isSaved ? t("wishlist.removeFromWishlist") : t("wishlist.addToWishlist")}
-        >
-          {isSaved ? <BsHeartFill size={14} /> : <BsHeart size={14} />}
-        </button>
+        {/* Floating Wishlist & Compare Toggles */}
+        <div className="card-float-actions">
+          <button
+            type="button"
+            className={`compare-fab${isComparing ? " is-active" : ""}`}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (!isComparing && compareFull) return;
+              toggleCompare(product);
+            }}
+            disabled={!isComparing && compareFull}
+            aria-label={isComparing ? t("compare.remove") : t("compare.add")}
+            aria-pressed={isComparing}
+            title={
+              !isComparing && compareFull
+                ? t("compare.maxReached", { max: compareMax })
+                : isComparing
+                ? t("compare.added")
+                : t("compare.add")
+            }
+          >
+            <BsArrowLeftRight size={13} />
+          </button>
+
+          <button
+            type="button"
+            className={`wishlist-fab${isSaved ? " is-saved" : ""}${heartPop ? " is-popping" : ""}`}
+            onClick={handleWishlist}
+            aria-label={isSaved ? t("wishlist.removeFromWishlist") : t("wishlist.addToWishlist")}
+            aria-pressed={isSaved}
+            title={isSaved ? t("wishlist.removeFromWishlist") : t("wishlist.addToWishlist")}
+          >
+            {isSaved ? <BsHeartFill size={14} /> : <BsHeart size={14} />}
+          </button>
+        </div>
       </div>
 
       <div className="product-card-body">
@@ -159,11 +190,11 @@ function ProductCard({ product, onAdd, staggerIndex = 0 }) {
         {/* Vehicle Compatibility Badge */}
         <div className="mt-1 mb-2">
           <span
-            className={`vehicle-fit-badge text-truncate${fitment ? " is-specific" : " is-universal"}`}
+            className={`vehicle-fit-badge${fitment ? " is-specific" : " is-universal"}`}
             title={fitment || t("vehicle.universalFit")}
           >
             <BsCarFront size={11} className="flex-shrink-0" />
-            <span className="text-truncate">{fitment || t("common.universal")}</span>
+            <span>{fitment || t("common.universal")}</span>
           </span>
         </div>
 

@@ -4,6 +4,7 @@ import { AuthProvider } from "../context/AuthContext";
 import { I18nProvider } from "../context/I18nContext";
 import { ThemeProvider } from "../context/ThemeContext";
 import { WishlistProvider } from "../context/WishlistContext";
+import { CompareProvider } from "../context/CompareContext";
 import ErrorBoundary from "../components/ErrorBoundary";
 
 const queryClient = new QueryClient({
@@ -33,7 +34,9 @@ export default function Providers({ children }) {
           <QueryClientProvider client={queryClient}>
             <AuthProvider>
               <WishlistProvider>
-                <CartProvider>{children}</CartProvider>
+                <CompareProvider>
+                  <CartProvider>{children}</CartProvider>
+                </CompareProvider>
               </WishlistProvider>
             </AuthProvider>
           </QueryClientProvider>

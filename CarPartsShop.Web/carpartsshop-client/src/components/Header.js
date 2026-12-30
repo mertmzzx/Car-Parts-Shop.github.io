@@ -106,6 +106,11 @@ export default function Header() {
 
   const initials = getInitials(user);
   const displayName = getDisplayName(user, t("common.account"));
+  const cartAriaLabel = t(count === 1 ? "nav.cartLabelOne" : "nav.cartLabel", { count });
+  const wishlistAriaLabel = t(
+    wishlistCount === 1 ? "nav.wishlistLabelOne" : "nav.wishlistLabel",
+    { count: wishlistCount }
+  );
 
   return (
     <Navbar
@@ -141,7 +146,7 @@ export default function Header() {
           <Link
             to="/wishlist"
             className="header-cart-link"
-            aria-label={t("nav.wishlistLabel", { count: wishlistCount })}
+            aria-label={wishlistAriaLabel}
           >
             <BsHeart size={16} />
             {wishlistCount > 0 && (
@@ -150,7 +155,7 @@ export default function Header() {
               </span>
             )}
           </Link>
-          <Link to="/cart" className="header-cart-link" aria-label={t("nav.cartLabel", { count })}>
+          <Link to="/cart" className="header-cart-link" aria-label={cartAriaLabel}>
             <BsCart3 size={17} />
             {count > 0 && (
               <span key={count} className="header-cart-badge">
@@ -242,7 +247,7 @@ export default function Header() {
               <Link
                 to="/wishlist"
                 className="header-cart-link"
-                aria-label={t("nav.wishlistLabel", { count: wishlistCount })}
+                aria-label={wishlistAriaLabel}
                 title={t("nav.wishlist")}
               >
                 <BsHeart size={17} />
@@ -256,7 +261,7 @@ export default function Header() {
               <Link
                 to="/cart"
                 className="header-cart-link"
-                aria-label={t("nav.cartLabel", { count })}
+                aria-label={cartAriaLabel}
                 title={t("footer.cart")}
               >
                 <BsCart3 size={18} />

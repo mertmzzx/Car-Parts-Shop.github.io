@@ -41,6 +41,7 @@ export const translations = {
       searchPlaceholder: "Search part or SKU…",
       searchLabel: "Search parts",
       cartLabel: "Cart ({count} items)",
+      cartLabelOne: "Cart ({count} item)",
       signIn: "Sign In",
       createAccount: "Create Account",
       overview: "Overview",
@@ -51,7 +52,33 @@ export const translations = {
       languageToggle: "Switch language",
       themeToggle: "Toggle dark mode",
       wishlistLabel: "Wishlist ({count} items)",
+      wishlistLabelOne: "Wishlist ({count} item)",
       wishlist: "Wishlist",
+    },
+    promo: {
+      label: "Promo code",
+      placeholder: "Enter code (e.g. WELCOME10)",
+      apply: "Apply",
+      remove: "Remove",
+      discount: "Promo discount ({code})",
+      applied: "Code {code} applied ({percent}% off)!",
+      invalid: "Invalid or expired promo code.",
+      tryHint: "Demo codes:",
+      empty: "Please enter a promo code.",
+    },
+    compare: {
+      barLabel: "Product comparison bar",
+      add: "Compare",
+      added: "Comparing",
+      remove: "Remove from compare",
+      maxReached: "You can compare up to {max} parts",
+      selected: "{count}/{max} selected to compare",
+      compareNow: "Compare",
+      modalTitle: "Side-by-Side Comparison",
+      attribute: "Feature",
+      price: "Price",
+      rating: "Rating",
+      stock: "Availability",
     },
     wishlist: {
       eyebrow: "Saved items",
@@ -621,6 +648,7 @@ export const translations = {
       searchPlaceholder: "Търси част или код…",
       searchLabel: "Търси части",
       cartLabel: "Количка ({count} артикула)",
+      cartLabelOne: "Количка ({count} артикул)",
       signIn: "Вход",
       createAccount: "Регистрация",
       overview: "Преглед",
@@ -631,7 +659,33 @@ export const translations = {
       languageToggle: "Смени езика",
       themeToggle: "Превключи тъмна тема",
       wishlistLabel: "Любими ({count} артикула)",
+      wishlistLabelOne: "Любими ({count} артикул)",
       wishlist: "Любими",
+    },
+    promo: {
+      label: "Промо код",
+      placeholder: "Въведете код (напр. WELCOME10)",
+      apply: "Приложи",
+      remove: "Премахни",
+      discount: "Отстъпка ({code})",
+      applied: "Код {code} е приложен (-{percent}%)!",
+      invalid: "Невалиден или изтекъл промо код.",
+      tryHint: "Демо кодове:",
+      empty: "Моля, въведете промо код.",
+    },
+    compare: {
+      barLabel: "Лента за сравнение",
+      add: "Сравни",
+      added: "В сравнение",
+      remove: "Премахни от сравнение",
+      maxReached: "Можете да сравните до {max} части",
+      selected: "{count}/{max} избрани за сравнение",
+      compareNow: "Сравни",
+      modalTitle: "Сравнение един до друг",
+      attribute: "Параметър",
+      price: "Цена",
+      rating: "Оценка",
+      stock: "Наличност",
     },
     wishlist: {
       eyebrow: "Запазени части",
@@ -1161,3 +1215,25 @@ export const translations = {
     },
   },
 };
+
+const CATEGORY_TRANSLATIONS_BG = {
+  brakes: "Спирачки",
+  "brakes & rotors": "Спирачки и дискове",
+  engine: "Двигател",
+  "engine parts": "Части за двигател",
+  lighting: "Осветление",
+  suspension: "Окачване",
+  electrical: "Електрооборудване",
+  filters: "Филтри",
+  interior: "Интериор",
+  exhaust: "Изпускателна система",
+  cooling: "Охлаждане",
+  other: "Други",
+};
+
+export function translateCategoryName(name, lang = "en") {
+  if (!name || typeof name !== "string") return name || "";
+  if (lang !== "bg") return name;
+  const key = name.trim().toLowerCase();
+  return CATEGORY_TRANSLATIONS_BG[key] ?? name;
+}

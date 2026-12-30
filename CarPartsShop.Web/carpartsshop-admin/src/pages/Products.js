@@ -549,8 +549,8 @@ export default function Products() {
 
       <div className="adm-card">
         {/* Toolbar */}
-        <div className="adm-toolbar">
-          <InputGroup style={{ maxWidth: 340 }}>
+        <div className="adm-toolbar adm-toolbar-nowrap">
+          <InputGroup className="adm-toolbar-search">
             <InputGroup.Text>
               <FiSearch size={15} aria-hidden="true" />
             </InputGroup.Text>
@@ -571,10 +571,10 @@ export default function Products() {
             )}
           </InputGroup>
 
-          <div className="d-flex gap-2 flex-wrap">
+          <div className="adm-toolbar-filters">
             <Form.Select
               size="sm"
-              style={{ width: 185 }}
+              className="adm-filter-select"
               value={categoryFilter}
               onChange={(e) => {
                 setCategoryFilter(e.target.value);
@@ -592,7 +592,7 @@ export default function Products() {
 
             <Form.Select
               size="sm"
-              style={{ width: 175 }}
+              className="adm-filter-select"
               value={sort}
               onChange={(e) => {
                 setSort(e.target.value);
@@ -614,15 +614,15 @@ export default function Products() {
           <table className="adm-table">
             <thead>
               <tr>
-                <th>{t("products.colProduct")}</th>
-                <th>{t("products.colSku")}</th>
-                <th>{t("products.colCategory")}</th>
-                <th>{t("products.colCompatibility")}</th>
-                <th>{t("products.colRating")}</th>
-                <th className="text-end">{t("products.colPrice")}</th>
-                <th>{t("products.colStock")}</th>
+                <th style={{ minWidth: 250 }}>{t("products.colProduct")}</th>
+                <th className="text-nowrap" style={{ minWidth: 112 }}>{t("products.colSku")}</th>
+                <th className="text-nowrap">{t("products.colCategory")}</th>
+                <th style={{ minWidth: 165 }}>{t("products.colCompatibility")}</th>
+                <th className="text-nowrap">{t("products.colRating")}</th>
+                <th className="text-end text-nowrap">{t("products.colPrice")}</th>
+                <th className="text-nowrap">{t("products.colStock")}</th>
                 {(canEdit || isAdmin) && (
-                  <th className="text-end" style={{ width: 130 }}>
+                  <th className="text-end text-nowrap" style={{ width: 112 }}>
                     {t("products.colActions")}
                   </th>
                 )}
@@ -686,7 +686,7 @@ export default function Products() {
                           </div>
                         </div>
                       </td>
-                      <td>
+                      <td className="text-nowrap">
                         <span className="adm-code-chip">{p.sku}</span>
                       </td>
                       <td>

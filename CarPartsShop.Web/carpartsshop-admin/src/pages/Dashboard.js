@@ -408,11 +408,11 @@ function TopPartsLeaderboard({ parts, days, formatCurrency, t }) {
             <ProductThumb src={part.imageUrl} alt={part.name} size={38} />
             <div className="adm-leader-body">
               <div className="adm-leader-top">
-                <div className="adm-min-w-0">
+                <div className="adm-min-w-0 flex-grow-1">
                   <div className="adm-leader-name" title={part.name}>
                     {part.name}
                   </div>
-                  <div className="d-flex align-items-center gap-2 mt-1">
+                  <div className="adm-leader-meta">
                     {part.sku && <span className="adm-code-chip">{part.sku}</span>}
                     <span className="adm-leader-units">
                       {t("dashboard.analytics.unitsSold", { count: part.quantitySold })}

@@ -170,6 +170,8 @@ namespace CarPartsShop.API.Controllers
                 Subtotal = order.Subtotal,
                 Tax = order.Tax,
                 Total = order.Total,
+                PromoCode = order.PromoCode,
+                DiscountAmount = order.DiscountAmount,
                 Status = order.Status.ToString(),
                 Items = order.Items.Select(oi =>
                 {
@@ -371,8 +373,29 @@ namespace CarPartsShop.API.Controllers
                 part.QuantityInStock -= item.Quantity;
             }
 
-            var tax = Math.Round(subtotal * TAX_RATE, 2, MidpointRounding.AwayFromZero);
-            var total = subtotal + tax;
+            PromoCode? appliedPromo = null;
+            decimal discountAmount = 0m;
+            if (!string.IsNullOrWhiteSpace(dto.PromoCode))
+            {
+                var normalizedPromo = PromoDomainRules.NormalizeCode(dto.PromoCode);
+                appliedPromo = await _db.PromoCodes.FirstOrDefaultAsync(p => p.Code == normalizedPromo, ct);
+                var promoCheck = PromoDomainRules.Validate(appliedPromo, subtotal);
+                if (!promoCheck.Valid)
+                    return BadRequest(promoCheck.Message);
+
+                discountAmount = promoCheck.DiscountAmount;
+                appliedPromo!.TimesUsed += 1;
+            }
+
+            var discountedSubtotal = Math.Max(0m, subtotal - discountAmount);
+            var tax = Math.Round(discountedSubtotal * TAX_RATE, 2, MidpointRounding.AwayFromZero);
+            var total = Math.Max(0m, discountedSubtotal + tax);
+
+            var historyNotes = new List<string>();
+            if (OrderDomainRules.IsDemoCardPayment(pm))
+                historyNotes.Add(OrderDomainRules.BuildDemoCardHistoryNote());
+            if (appliedPromo != null)
+                historyNotes.Add($"Promo code {appliedPromo.Code} applied (-${discountAmount:0.00}, {appliedPromo.DiscountPercent}% off).");
 
             var order = new Order
             {
@@ -382,6 +405,8 @@ namespace CarPartsShop.API.Controllers
                 Subtotal = subtotal,
                 Tax = tax,
                 Total = total,
+                PromoCode = appliedPromo?.Code,
+                DiscountAmount = discountAmount,
                 Status = OrderStatus.Pending,
                 Items = orderItems,
                 StatusHistory = new List<OrderStatusHistory>
@@ -390,9 +415,7 @@ namespace CarPartsShop.API.Controllers
                     {
                         Status = OrderStatus.Pending,
                         ChangedAt = DateTime.UtcNow,
-                        Note = OrderDomainRules.IsDemoCardPayment(pm)
-                            ? OrderDomainRules.BuildDemoCardHistoryNote()
-                            : null
+                        Note = historyNotes.Count > 0 ? string.Join(" ", historyNotes) : null
                     }
                 },
                 ShipFirstName = shipFirst,

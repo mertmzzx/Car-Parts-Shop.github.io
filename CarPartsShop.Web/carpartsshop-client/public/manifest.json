@@ -1,6 +1,7 @@
 {
-  "short_name": "SS Parts",
   "name": "Silver Star Parts",
+  "short_name": "Silver Star",
+  "description": "Precision OEM & aftermarket auto parts with vehicle fitment lookup, live stock, and fast EU delivery.",
   "icons": [
     {
       "src": "SilverStar.ico",
@@ -10,16 +11,20 @@
     {
       "src": "logo192.png",
       "type": "image/png",
-      "sizes": "192x192"
+      "sizes": "192x192",
+      "purpose": "any maskable"
     },
     {
       "src": "logo512.png",
       "type": "image/png",
-      "sizes": "512x512"
+      "sizes": "512x512",
+      "purpose": "any maskable"
     }
   ],
   "start_url": ".",
+  "scope": ".",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "theme_color": "#0b1120",
   "background_color": "#f4f6f9"
 }

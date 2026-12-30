@@ -10,15 +10,20 @@ import {
   BsCreditCard2Front,
   BsArrowLeft,
   BsShieldLock,
+  BsTag,
+  BsX,
 } from "react-icons/bs";
 import { placeOrder } from "../../services/orderService";
 import { getMyAddress } from "../../services/addressService";
 import { getPaymentConfig, createCheckoutSession } from "../../services/paymentService";
+import { validatePromoCode } from "../../services/promoService";
 import { useCart } from "../../context/CartContext";
 import { useAuth } from "../../context/AuthContext";
 import { useI18n } from "../../context/I18nContext";
 import { formatMoney } from "../../utilities/format";
 import VirtualCardPreview from "../../components/VirtualCardPreview";
+
+const DEMO_PROMO_CODES = ["WELCOME10", "GARAGE15", "VIP20"];
 
 const emptyOverride = {
   firstName: "",
@@ -45,6 +50,16 @@ export default function Checkout() {
   const [shipping, setShipping] = useState("Standard");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [demoCard, setDemoCard] = useState({ name: "", number: "", expiry: "", cvv: "" });
+  const [promoInput, setPromoInput] = useState(() => {
+    try {
+      return sessionStorage.getItem("ssp_promo_code") || "";
+    } catch {
+      return "";
+    }
+  });
+  const [appliedPromo, setAppliedPromo] = useState(null);
+  const [promoLoading, setPromoLoading] = useState(false);
+  const [promoError, setPromoError] = useState("");
   const [placing, setPlacing] = useState(false);
   const [redirectingStripe, setRedirectingStripe] = useState(false);
   const [error, setError] = useState("");
@@ -112,6 +127,55 @@ export default function Checkout() {
     setOverride((o) => ({ ...o, [name]: value }));
   };
 
+  const discountAmount = appliedPromo?.discountAmount ?? 0;
+  const finalTotal = Math.max(0, Number(total) - discountAmount);
+
+  const applyPromo = async (codeOverride) => {
+    const code = String(codeOverride ?? promoInput).trim().toUpperCase();
+    setPromoError("");
+    if (!code) {
+      setPromoError(t("promo.empty"));
+      return;
+    }
+    setPromoLoading(true);
+    try {
+      const res = await validatePromoCode({ code, subtotal: total });
+      if (!res.valid) {
+        setAppliedPromo(null);
+        setPromoError(res.message || t("promo.invalid"));
+      } else {
+        setAppliedPromo(res);
+        setPromoInput(res.code);
+        try {
+          sessionStorage.setItem("ssp_promo_code", res.code);
+        } catch {}
+      }
+    } catch (err) {
+      setAppliedPromo(null);
+      const msg = err?.response?.data?.message || err?.response?.data || t("promo.invalid");
+      setPromoError(typeof msg === "string" ? msg : t("promo.invalid"));
+    } finally {
+      setPromoLoading(false);
+    }
+  };
+
+  const removePromo = () => {
+    setAppliedPromo(null);
+    setPromoInput("");
+    setPromoError("");
+    try {
+      sessionStorage.removeItem("ssp_promo_code");
+    } catch {}
+  };
+
+  // Auto-validate pre-filled promo code from Cart page once
+  useEffect(() => {
+    if (promoInput && !appliedPromo && total > 0) {
+      applyPromo(promoInput);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const place = async (e) => {
     e.preventDefault();
     if (!canPlace || placing) return;
@@ -132,7 +196,12 @@ export default function Checkout() {
         addressOverride: useSaved ? null : override,
         shippingMethod: shipping,
         paymentMethod: selectedMethod,
+        promoCode: appliedPromo?.code || null,
       });
+
+      try {
+        sessionStorage.removeItem("ssp_promo_code");
+      } catch {}
 
       const orderId = res?.id;
 
@@ -611,16 +680,97 @@ export default function Checkout() {
                   })}
                 </ul>
 
+                {/* Promo Code Box */}
+                <div className="promo-box mb-3">
+                  <div className="d-flex align-items-center gap-1 small fw-semibold mb-2">
+                    <BsTag className="text-primary" size={14} />
+                    <span>{t("promo.label")}</span>
+                  </div>
+
+                  {appliedPromo ? (
+                    <div className="promo-applied-pill d-flex align-items-center justify-content-between gap-2">
+                      <span className="small fw-semibold">
+                        {t("promo.applied", {
+                          code: appliedPromo.code,
+                          percent: appliedPromo.discountPercent,
+                        })}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-sm p-0 text-danger border-0 bg-transparent"
+                        onClick={removePromo}
+                        aria-label={t("promo.remove")}
+                      >
+                        <BsX size={18} />
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="input-group input-group-sm">
+                        <input
+                          type="text"
+                          className="form-control text-uppercase"
+                          placeholder={t("promo.placeholder")}
+                          value={promoInput}
+                          onChange={(e) => {
+                            setPromoInput(e.target.value.toUpperCase());
+                            setPromoError("");
+                          }}
+                          aria-label={t("promo.label")}
+                        />
+                        <Button
+                          type="button"
+                          variant="outline-primary"
+                          disabled={promoLoading}
+                          onClick={() => applyPromo()}
+                        >
+                          {promoLoading ? (
+                            <Spinner as="span" animation="border" size="sm" />
+                          ) : (
+                            t("promo.apply")
+                          )}
+                        </Button>
+                      </div>
+                      {promoError && (
+                        <div className="small text-danger mt-1">{promoError}</div>
+                      )}
+                      <div className="d-flex flex-wrap align-items-center gap-1 mt-2">
+                        <span className="text-muted" style={{ fontSize: "0.72rem" }}>
+                          {t("promo.tryHint")}
+                        </span>
+                        {DEMO_PROMO_CODES.map((code) => (
+                          <button
+                            key={code}
+                            type="button"
+                            className="promo-hint-chip"
+                            onClick={() => applyPromo(code)}
+                            disabled={promoLoading}
+                          >
+                            {code}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+
                 <div className="d-flex justify-content-between small text-muted mb-2">
                   <span>{t("cart.shipping")} ({shipping === "Express" ? t("checkout.express") : t("checkout.standard")})</span>
                   <span>{t("checkout.shippingConfirm")}</span>
                 </div>
 
+                {appliedPromo && discountAmount > 0 && (
+                  <div className="d-flex justify-content-between small text-success fw-semibold mb-2">
+                    <span>{t("promo.discount", { code: appliedPromo.code })}</span>
+                    <span className="tabular-nums">−{formatMoney(discountAmount, lang)}</span>
+                  </div>
+                )}
+
                 <hr />
 
                 <div className="d-flex justify-content-between align-items-baseline mb-4">
                   <span className="fw-bold">{t("checkout.itemsTotal")}</span>
-                  <span className="h4 fw-bold mb-0 tabular-nums">{formatMoney(total, lang)}</span>
+                  <span className="h4 fw-bold mb-0 tabular-nums">{formatMoney(finalTotal, lang)}</span>
                 </div>
 
                 <Button

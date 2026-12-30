@@ -26,6 +26,12 @@ namespace CarPartsShop.API.Models
         [Precision(18, 2)]
         public decimal Total { get; set; }
 
+        [MaxLength(40)]
+        public string? PromoCode { get; set; }
+
+        [Precision(18, 2)]
+        public decimal DiscountAmount { get; set; }
+
         public OrderStatus Status { get; set; } = OrderStatus.Pending;
 
         public ICollection<OrderItem> Items { get; set; } = new List<OrderItem>();

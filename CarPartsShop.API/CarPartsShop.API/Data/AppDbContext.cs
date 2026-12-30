@@ -19,6 +19,7 @@ namespace CarPartsShop.API.Data
         public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
         public DbSet<ProductReview> ProductReviews => Set<ProductReview>();
         public DbSet<WishlistItem> WishlistItems => Set<WishlistItem>();
+        public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
 
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -68,6 +69,8 @@ namespace CarPartsShop.API.Data
                     .HasMaxLength(32);                 
 
                 e.Property(x => x.Total).HasColumnType("decimal(18,2)");
+                e.Property(x => x.PromoCode).HasMaxLength(40);
+                e.Property(x => x.DiscountAmount).HasColumnType("decimal(18,2)");
 
                 e.HasIndex(x => x.CreatedAt);
                 e.HasIndex(x => x.Status);
@@ -140,6 +143,16 @@ namespace CarPartsShop.API.Data
                     .WithMany()
                     .HasForeignKey(w => w.PartId)
                     .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            // PromoCode
+            modelBuilder.Entity<PromoCode>(e =>
+            {
+                e.Property(x => x.Code).IsRequired().HasMaxLength(40);
+                e.Property(x => x.Description).HasMaxLength(200);
+                e.Property(x => x.MinOrderAmount).HasColumnType("decimal(18,2)");
+                e.HasIndex(x => x.Code).IsUnique();
+                e.HasIndex(x => x.IsActive);
             });
 
             // OrderItem

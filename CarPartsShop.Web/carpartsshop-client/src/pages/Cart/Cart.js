@@ -1,6 +1,6 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Container, Row, Col, Button } from "react-bootstrap";
+import { Container, Row, Col, Button, Spinner } from "react-bootstrap";
 import {
   BsCartX,
   BsTrash,
@@ -8,11 +8,16 @@ import {
   BsArrowRight,
   BsShieldCheck,
   BsTruck,
+  BsTag,
+  BsX,
 } from "react-icons/bs";
 import { useCart } from "../../context/CartContext";
 import { useI18n } from "../../context/I18nContext";
+import { validatePromoCode } from "../../services/promoService";
 import { formatMoney } from "../../utilities/format";
 import { resolveImageUrl, handleImageError } from "../../utilities/image";
+
+const DEMO_PROMO_CODES = ["WELCOME10", "GARAGE15", "VIP20"];
 
 export default function Cart() {
   const navigate = useNavigate();
@@ -28,10 +33,54 @@ export default function Cart() {
     [items]
   );
 
+  const [promoInput, setPromoInput] = useState("");
+  const [appliedPromo, setAppliedPromo] = useState(null);
+  const [promoLoading, setPromoLoading] = useState(false);
+  const [promoError, setPromoError] = useState("");
+
+  const discountAmount = appliedPromo?.discountAmount ?? 0;
   const taxRate = 0.0;
   const shipping = 0;
   const tax = subtotal * taxRate;
-  const total = subtotal + tax + shipping;
+  const total = Math.max(0, subtotal + tax + shipping - discountAmount);
+
+  async function applyPromo(codeOverride) {
+    const code = String(codeOverride ?? promoInput).trim().toUpperCase();
+    setPromoError("");
+    if (!code) {
+      setPromoError(t("promo.empty"));
+      return;
+    }
+    setPromoLoading(true);
+    try {
+      const res = await validatePromoCode({ code, subtotal });
+      if (!res.valid) {
+        setAppliedPromo(null);
+        setPromoError(res.message || t("promo.invalid"));
+      } else {
+        setAppliedPromo(res);
+        setPromoInput(res.code);
+        try {
+          sessionStorage.setItem("ssp_promo_code", res.code);
+        } catch {}
+      }
+    } catch (err) {
+      setAppliedPromo(null);
+      const msg = err?.response?.data?.message || err?.response?.data || t("promo.invalid");
+      setPromoError(typeof msg === "string" ? msg : t("promo.invalid"));
+    } finally {
+      setPromoLoading(false);
+    }
+  }
+
+  function removePromo() {
+    setAppliedPromo(null);
+    setPromoInput("");
+    setPromoError("");
+    try {
+      sessionStorage.removeItem("ssp_promo_code");
+    } catch {}
+  }
 
   function clampQty(v) {
     const n = Number(v);
@@ -212,6 +261,83 @@ export default function Cart() {
                   <span className="text-muted">{t("cart.shipping")}</span>
                   <span className="text-success fw-semibold">{t("cart.shippingCalc")}</span>
                 </div>
+                {appliedPromo && discountAmount > 0 && (
+                  <div className="d-flex justify-content-between text-success fw-semibold">
+                    <span>{t("promo.discount", { code: appliedPromo.code })}</span>
+                    <span className="tabular-nums">−{formatMoney(discountAmount, lang)}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Promo Code Box */}
+              <div className="promo-box mt-3">
+                <div className="d-flex align-items-center gap-1 small fw-semibold mb-2">
+                  <BsTag className="text-primary" size={14} />
+                  <span>{t("promo.label")}</span>
+                </div>
+                {appliedPromo ? (
+                  <div className="promo-applied-pill d-flex align-items-center justify-content-between gap-2">
+                    <span className="small fw-semibold">
+                      {t("promo.applied", {
+                        code: appliedPromo.code,
+                        percent: appliedPromo.discountPercent,
+                      })}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-sm p-0 text-danger border-0 bg-transparent"
+                      onClick={removePromo}
+                      aria-label={t("promo.remove")}
+                    >
+                      <BsX size={18} />
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="input-group input-group-sm">
+                      <input
+                        type="text"
+                        className="form-control text-uppercase"
+                        placeholder={t("promo.placeholder")}
+                        value={promoInput}
+                        onChange={(e) => {
+                          setPromoInput(e.target.value.toUpperCase());
+                          setPromoError("");
+                        }}
+                        aria-label={t("promo.label")}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline-primary"
+                        disabled={promoLoading}
+                        onClick={() => applyPromo()}
+                      >
+                        {promoLoading ? (
+                          <Spinner as="span" animation="border" size="sm" />
+                        ) : (
+                          t("promo.apply")
+                        )}
+                      </Button>
+                    </div>
+                    {promoError && <div className="small text-danger mt-1">{promoError}</div>}
+                    <div className="d-flex flex-wrap align-items-center gap-1 mt-2">
+                      <span className="text-muted" style={{ fontSize: "0.72rem" }}>
+                        {t("promo.tryHint")}
+                      </span>
+                      {DEMO_PROMO_CODES.map((code) => (
+                        <button
+                          key={code}
+                          type="button"
+                          className="promo-hint-chip"
+                          onClick={() => applyPromo(code)}
+                          disabled={promoLoading}
+                        >
+                          {code}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
 
               <hr className="my-3" />
