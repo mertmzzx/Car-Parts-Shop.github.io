@@ -1,14 +1,14 @@
 import api from "../services/http";
 
 const CATEGORY_IMAGE_MAP = {
-  brakes: "brakes.png",
-  "brakes & rotors": "brakes.png",
-  engine: "engine.png",
-  "engine parts": "engine.png",
-  lighting: "lighting.png",
-  suspension: "suspension.png",
-  electrical: "electrical.png",
-  filters: "filters.png",
+  brakes: "brakes.jpg",
+  "brakes & rotors": "brakes.jpg",
+  engine: "engine.jpg",
+  "engine parts": "engine.jpg",
+  lighting: "lighting.jpg",
+  suspension: "suspension.jpg",
+  electrical: "electrical.jpg",
+  filters: "filters.jpg",
 };
 
 /**
@@ -22,25 +22,25 @@ function inferCategorySlug(categoryName, name, sku) {
   }
 
   const skuUpper = String(sku || "").trim().toUpperCase();
-  if (/^BRK\b|[-_]BRK[-_]/i.test(skuUpper)) return "brakes.png";
-  if (/^ENG\b|[-_]ENG[-_]/i.test(skuUpper)) return "engine.png";
-  if (/^(FLT|FIL)\b|[-_](FLT|FIL)[-_]/i.test(skuUpper)) return "filters.png";
-  if (/^LGT\b|[-_]LGT[-_]/i.test(skuUpper)) return "lighting.png";
-  if (/^SUS\b|[-_]SUS[-_]/i.test(skuUpper)) return "suspension.png";
-  if (/^ELE\b|[-_]ELE[-_]/i.test(skuUpper)) return "electrical.png";
+  if (/^BRK\b|[-_]BRK[-_]/i.test(skuUpper)) return "brakes.jpg";
+  if (/^ENG\b|[-_]ENG[-_]/i.test(skuUpper)) return "engine.jpg";
+  if (/^(FLT|FIL)\b|[-_](FLT|FIL)[-_]/i.test(skuUpper)) return "filters.jpg";
+  if (/^LGT\b|[-_]LGT[-_]/i.test(skuUpper)) return "lighting.jpg";
+  if (/^SUS\b|[-_]SUS[-_]/i.test(skuUpper)) return "suspension.jpg";
+  if (/^ELE\b|[-_]ELE[-_]/i.test(skuUpper)) return "electrical.jpg";
 
   const text = `${categoryName || ""} ${name || ""} ${sku || ""}`.toLowerCase();
-  if (/(brake|rotor|caliper|disc|pad)/.test(text)) return "brakes.png";
-  if (/(filter|cabin|intake|oil filter|air filter|fuel filter)/.test(text)) return "filters.png";
-  if (/(headlight|taillight|tail light|lamp|bulb|led|xenon|fog light|lighting)/.test(text)) return "lighting.png";
-  if (/(shock|strut|spring|suspension|control arm|bushing|sway bar|tie rod|ball joint)/.test(text)) return "suspension.png";
-  if (/(battery|alternator|starter|sensor|relay|ignition|coil|ecu|fuse|wire|electrical)/.test(text)) return "electrical.png";
-  if (/(engine|spark|timing|gasket|piston|belt|thermostat|turbo|injector|manifold|oil pump|coolant)/.test(text)) return "engine.png";
+  if (/(brake|rotor|caliper|disc|pad)/.test(text)) return "brakes.jpg";
+  if (/(filter|cabin|intake|oil filter|air filter|fuel filter)/.test(text)) return "filters.jpg";
+  if (/(headlight|taillight|tail light|lamp|bulb|led|xenon|fog light|lighting)/.test(text)) return "lighting.jpg";
+  if (/(shock|strut|spring|suspension|control arm|bushing|sway bar|tie rod|ball joint)/.test(text)) return "suspension.jpg";
+  if (/(battery|alternator|starter|sensor|relay|ignition|coil|ecu|fuse|wire|electrical)/.test(text)) return "electrical.jpg";
+  if (/(engine|spark|timing|gasket|piston|belt|thermostat|turbo|injector|manifold|oil pump|coolant)/.test(text)) return "engine.jpg";
 
   return null;
 }
 
-/** Resolve a studio category thumbnail URL under `${BASE_URL}images/categories/<slug>.png` */
+/** Resolve a studio category thumbnail URL under `${BASE_URL}images/categories/<slug>.jpg` */
 export function getCategoryImageUrl(categoryName, name, sku) {
   const file = inferCategorySlug(categoryName, name, sku);
   if (!file) return null;

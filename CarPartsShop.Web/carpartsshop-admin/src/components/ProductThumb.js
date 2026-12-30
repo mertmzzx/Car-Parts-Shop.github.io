@@ -30,7 +30,7 @@ export function resolveCategoryImage(categoryName = "", alt = "") {
     slug = "electrical";
   else if (/engine|двигател|motor|belt|piston|gasket|timing|oil|масл|ремък/.test(hay)) slug = "engine";
 
-  return slug ? `${BASE_URL}images/categories/${slug}.png` : null;
+  return slug ? `${BASE_URL}images/categories/${slug}.jpg` : null;
 }
 
 export default function ProductThumb({ src, alt = "Product", size = 44, categoryName = "" }) {
