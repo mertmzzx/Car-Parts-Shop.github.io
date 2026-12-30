@@ -6,8 +6,6 @@ import {
   BsCheck2,
   BsHeart,
   BsHeartFill,
-  BsStarFill,
-  BsStar,
   BsCarFront,
   BsArrowRight,
   BsCheckCircleFill,
@@ -41,8 +39,6 @@ export default function QuickViewModal({ product, show, onHide }) {
   const sku = product?.sku ?? product?.Sku ?? "";
   const oemNumber = product?.oemNumber ?? product?.OemNumber ?? "";
   const price = Number(product?.price ?? product?.Price ?? 0);
-  const averageRating = Number(product?.averageRating ?? product?.AverageRating ?? 0);
-  const reviewCount = Number(product?.reviewCount ?? product?.ReviewCount ?? 0);
   const categoryName = translateCategoryName(
     product?.categoryName ?? product?.CategoryName,
     lang
@@ -136,22 +132,6 @@ export default function QuickViewModal({ product, show, onHide }) {
                 </span>
               )}
             </div>
-
-            {reviewCount > 0 && (
-              <div className="d-inline-flex align-items-center gap-2 small">
-                <span className="star-row">
-                  {[1, 2, 3, 4, 5].map((n) =>
-                    n <= Math.round(averageRating) ? (
-                      <BsStarFill key={n} size={13} className="star-filled" />
-                    ) : (
-                      <BsStar key={n} size={13} className="star-empty" />
-                    )
-                  )}
-                </span>
-                <span className="fw-bold tabular-nums">{averageRating.toFixed(1)}</span>
-                <span className="text-muted">({reviewCount})</span>
-              </div>
-            )}
 
             {/* Fitment Badge */}
             <div>

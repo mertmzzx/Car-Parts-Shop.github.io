@@ -89,37 +89,7 @@ export async function getCategories({ make = "", model = "", year = null } = {})
   });
 }
 
-/**
- * GET /api/parts/{id}/reviews
- * -> { averageRating, reviewCount, distribution: { "1": n, ..., "5": n }, items: [...] }
- */
-export async function getPartReviews(partId) {
-  const { data } = await api.get(`${PRODUCTS_PATH}/${partId}/reviews`);
-  return {
-    averageRating: Number(data?.averageRating ?? data?.AverageRating ?? 0),
-    reviewCount: Number(data?.reviewCount ?? data?.ReviewCount ?? 0),
-    distribution: data?.distribution ?? data?.Distribution ?? {},
-    items: Array.isArray(data?.items ?? data?.Items) ? (data.items ?? data.Items) : [],
-  };
-}
-
-/** POST /api/parts/{id}/reviews ({ rating, title, comment }) -> 201 or 409 */
-export async function createPartReview(partId, { rating, title, comment }) {
-  const { data } = await api.post(`${PRODUCTS_PATH}/${partId}/reviews`, {
-    rating: Number(rating),
-    title: title?.trim() || "",
-    comment: comment?.trim() || "",
-  });
-  return data;
-}
-
-/** DELETE /api/parts/{id}/reviews/{reviewId} */
-export async function deletePartReview(partId, reviewId) {
-  const { data } = await api.delete(`${PRODUCTS_PATH}/${partId}/reviews/${reviewId}`);
-  return data;
-}
-
-/** GET /api/parts/stats -> { totalParts, inStockParts, totalCategories, totalBrands, totalBundles, totalReviews } */
+/** GET /api/parts/stats -> { totalParts, inStockParts, totalCategories, totalBrands, totalBundles } */
 export async function getCatalogStats() {
   const { data } = await api.get(`${PRODUCTS_PATH}/stats`);
   return {
@@ -128,7 +98,6 @@ export async function getCatalogStats() {
     totalCategories: Number(data?.totalCategories ?? data?.TotalCategories ?? 0),
     totalBrands: Number(data?.totalBrands ?? data?.TotalBrands ?? 0),
     totalBundles: Number(data?.totalBundles ?? data?.TotalBundles ?? 0),
-    totalReviews: Number(data?.totalReviews ?? data?.TotalReviews ?? 0),
   };
 }
 
@@ -198,7 +167,7 @@ export async function subscribeNewsletter(email) {
   };
 }
 
-/** GET /api/parts/brands -> [{ name, partCount, inStockCount, averageRating }] */
+/** GET /api/parts/brands -> [{ name, partCount, inStockCount }] */
 export async function getBrands() {
   const { data } = await api.get(`${PRODUCTS_PATH}/brands`);
   const list = Array.isArray(data) ? data : (data?.items ?? []);
@@ -207,7 +176,6 @@ export async function getBrands() {
       name: String(b?.name ?? b?.Name ?? "").trim(),
       partCount: Number(b?.partCount ?? b?.PartCount ?? 0),
       inStockCount: Number(b?.inStockCount ?? b?.InStockCount ?? 0),
-      averageRating: Number(b?.averageRating ?? b?.AverageRating ?? 0),
     }))
     .filter((b) => b.name);
 }

@@ -6,7 +6,6 @@ import {
   BsCarFront,
   BsHeart,
   BsHeartFill,
-  BsStarFill,
   BsArrowLeftRight,
   BsEye,
 } from "react-icons/bs";
@@ -33,8 +32,6 @@ function ProductCard({ product, onAdd, staggerIndex = 0 }) {
   const sku = product.sku ?? product.Sku;
   const oemNumber = product.oemNumber ?? product.OemNumber;
   const brand = product.brand ?? product.Brand;
-  const averageRating = Number(product.averageRating ?? product.AverageRating ?? 0);
-  const reviewCount = Number(product.reviewCount ?? product.ReviewCount ?? 0);
   const rawCategoryName = product.categoryName ?? product.CategoryName;
   const categoryName = translateCategoryName(rawCategoryName, lang);
   const stockRaw = product.quantityInStock ?? product.QuantityInStock;
@@ -202,14 +199,6 @@ function ProductCard({ product, onAdd, staggerIndex = 0 }) {
             </div>
           ) : (
             <span />
-          )}
-
-          {reviewCount > 0 && (
-            <span className="rating-chip flex-shrink-0" title={`${averageRating.toFixed(1)} (${reviewCount})`}>
-              <BsStarFill size={11} />
-              <span className="tabular-nums">{averageRating.toFixed(1)}</span>
-              <span className="rating-chip-count tabular-nums">({reviewCount})</span>
-            </span>
           )}
         </div>
 

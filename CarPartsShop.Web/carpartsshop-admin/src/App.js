@@ -8,7 +8,6 @@ const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Orders = lazy(() => import("./pages/Orders"));
 const Products = lazy(() => import("./pages/Products"));
 const Users = lazy(() => import("./pages/Users"));
-const Reviews = lazy(() => import("./pages/Reviews"));
 const Promos = lazy(() => import("./pages/Promos"));
 const Bundles = lazy(() => import("./pages/Bundles"));
 const Returns = lazy(() => import("./pages/Returns"));
@@ -70,7 +69,6 @@ function App() {
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="orders" element={<Orders />} />
             <Route path="products" element={<Products />} />
-            <Route path="reviews" element={<Reviews />} />
             <Route path="promos" element={<Promos />} />
             <Route path="bundles" element={<Bundles />} />
             <Route path="returns" element={<Returns />} />

@@ -17,11 +17,8 @@ namespace CarPartsShop.API.Data
         public DbSet<OrderStatusHistory> OrderStatusHistory => Set<OrderStatusHistory>();
         public DbSet<AdminLog> AdminLogs => Set<AdminLog>();
         public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
-        public DbSet<ProductReview> ProductReviews => Set<ProductReview>();
         public DbSet<WishlistItem> WishlistItems => Set<WishlistItem>();
         public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
-        public DbSet<GarageVehicle> GarageVehicles => Set<GarageVehicle>();
-        public DbSet<VehicleServiceLog> VehicleServiceLogs => Set<VehicleServiceLog>();
         public DbSet<PartBundle> PartBundles => Set<PartBundle>();
         public DbSet<PartBundleItem> PartBundleItems => Set<PartBundleItem>();
         public DbSet<StockAlert> StockAlerts => Set<StockAlert>();
@@ -121,24 +118,6 @@ namespace CarPartsShop.API.Data
                     .OnDelete(DeleteBehavior.Cascade);
             });
 
-            // ProductReview
-            modelBuilder.Entity<ProductReview>(e =>
-            {
-                e.Property(x => x.UserId).IsRequired();
-                e.Property(x => x.AuthorName).IsRequired().HasMaxLength(120);
-                e.Property(x => x.Title).IsRequired().HasMaxLength(120);
-                e.Property(x => x.Comment).IsRequired().HasMaxLength(1500);
-                e.Property(x => x.CreatedAt).IsRequired();
-
-                e.HasIndex(x => new { x.PartId, x.UserId }).IsUnique();
-                e.HasIndex(x => x.CreatedAt);
-
-                e.HasOne(r => r.Part)
-                    .WithMany(p => p.Reviews)
-                    .HasForeignKey(r => r.PartId)
-                    .OnDelete(DeleteBehavior.Cascade);
-            });
-
             // WishlistItem
             modelBuilder.Entity<WishlistItem>(e =>
             {
@@ -162,35 +141,6 @@ namespace CarPartsShop.API.Data
                 e.Property(x => x.MinOrderAmount).HasColumnType("decimal(18,2)");
                 e.HasIndex(x => x.Code).IsUnique();
                 e.HasIndex(x => x.IsActive);
-            });
-
-            // GarageVehicle
-            modelBuilder.Entity<GarageVehicle>(e =>
-            {
-                e.Property(x => x.UserId).IsRequired();
-                e.Property(x => x.Nickname).IsRequired().HasMaxLength(80);
-                e.Property(x => x.Make).IsRequired().HasMaxLength(80);
-                e.Property(x => x.Model).IsRequired().HasMaxLength(100);
-                e.Property(x => x.Engine).HasMaxLength(80);
-                e.Property(x => x.Vin).HasMaxLength(17);
-                e.HasIndex(x => x.UserId);
-            });
-
-            // VehicleServiceLog
-            modelBuilder.Entity<VehicleServiceLog>(e =>
-            {
-                e.Property(x => x.UserId).IsRequired();
-                e.Property(x => x.Title).IsRequired().HasMaxLength(120);
-                e.Property(x => x.Category).HasMaxLength(60);
-                e.Property(x => x.Notes).HasMaxLength(600);
-                e.Property(x => x.CostEur).HasColumnType("decimal(18,2)");
-                e.HasIndex(x => x.VehicleId);
-                e.HasIndex(x => x.UserId);
-
-                e.HasOne(s => s.Vehicle)
-                    .WithMany()
-                    .HasForeignKey(s => s.VehicleId)
-                    .OnDelete(DeleteBehavior.Cascade);
             });
 
             // PartBundle & PartBundleItem

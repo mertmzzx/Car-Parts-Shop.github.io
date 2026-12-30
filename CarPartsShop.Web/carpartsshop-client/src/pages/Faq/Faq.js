@@ -61,7 +61,7 @@ const FAQ_DATA = {
         },
         {
           q: "Can I compare similar parts side by side?",
-          a: "Yes! Click the Compare icon on up to 3 product cards to open the sticky bottom Compare Bar and view specs, ratings, pricing, and stock side by side.",
+          a: "Yes! Click the Compare icon on up to 3 product cards to open the sticky bottom Compare Bar and view specs, pricing, and stock side by side.",
         },
       ],
     },
@@ -146,7 +146,7 @@ const FAQ_DATA = {
         },
         {
           q: "Мога ли да сравнявам части една до друга?",
-          a: "Да! Изберете до 3 части чрез бутона Сравни, за да отворите лентата за сравнение и да прегледате цени, параметри, оценки и наличности.",
+          a: "Да! Изберете до 3 части чрез бутона Сравни, за да отворите лентата за сравнение и да прегледате цени, параметри и наличности.",
         },
       ],
     },

@@ -1,5 +1,4 @@
 using CarPartsShop.API.Enums;
-using CarPartsShop.API.Models;
 using CarPartsShop.API.Services;
 using Xunit;
 
@@ -7,31 +6,6 @@ namespace CarPartsShop.API.Tests;
 
 public class Wave3FeatureTests
 {
-    [Fact]
-    public void GarageOwnership_ChecksUserIdStrictly()
-    {
-        Assert.True(GarageDomainRules.IsOwner("user-1", "user-1"));
-        Assert.False(GarageDomainRules.IsOwner("user-1", "user-2"));
-        Assert.False(GarageDomainRules.IsOwner(null, "user-1"));
-        Assert.False(GarageDomainRules.IsOwner("", "user-1"));
-    }
-
-    [Fact]
-    public void GarageDeleteDefault_PromotesNewestRemainingVehicle()
-    {
-        var t0 = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
-        var remaining = new[]
-        {
-            new GarageVehicle { Id = 10, CreatedAt = t0 },
-            new GarageVehicle { Id = 20, CreatedAt = t0.AddDays(5) },
-            new GarageVehicle { Id = 15, CreatedAt = t0.AddDays(2) }
-        };
-
-        Assert.Equal(20, GarageDomainRules.PickReplacementDefaultId(deletedWasDefault: true, remaining));
-        Assert.Null(GarageDomainRules.PickReplacementDefaultId(deletedWasDefault: false, remaining));
-        Assert.Null(GarageDomainRules.PickReplacementDefaultId(deletedWasDefault: true, Array.Empty<GarageVehicle>()));
-    }
-
     [Fact]
     public void BundlePricing_ComputesTotalsSavingsAndItemCount()
     {

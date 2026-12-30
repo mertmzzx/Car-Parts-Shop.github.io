@@ -323,7 +323,6 @@ namespace CarPartsShop.API.Controllers
             var promoCount = await _db.PromoCodes.AsNoTracking().CountAsync(ct);
             var activePromoCount = await _db.PromoCodes.AsNoTracking().CountAsync(p => p.IsActive, ct);
             var bundleCount = await _db.PartBundles.AsNoTracking().CountAsync(ct);
-            var reviewCount = await _db.ProductReviews.AsNoTracking().CountAsync(ct);
             var pendingStockAlerts = await _db.StockAlerts.AsNoTracking().CountAsync(s => s.NotifiedAt == null, ct);
 
             return Ok(new
@@ -343,7 +342,6 @@ namespace CarPartsShop.API.Controllers
                 promoCount,
                 activePromoCount,
                 bundleCount,
-                reviewCount,
                 pendingStockAlerts
             });
         }

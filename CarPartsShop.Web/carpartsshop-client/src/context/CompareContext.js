@@ -16,8 +16,6 @@ function toSnapshot(part) {
     brand: part.brand ?? part.Brand ?? null,
     oemNumber: part.oemNumber ?? part.OemNumber ?? null,
     warrantyMonths: part.warrantyMonths ?? part.WarrantyMonths ?? null,
-    averageRating: Number(part.averageRating ?? part.AverageRating ?? 0),
-    reviewCount: Number(part.reviewCount ?? part.ReviewCount ?? 0),
     categoryId: part.categoryId ?? part.CategoryId ?? null,
     categoryName: part.categoryName ?? part.CategoryName ?? null,
     quantityInStock: part.quantityInStock ?? part.QuantityInStock,

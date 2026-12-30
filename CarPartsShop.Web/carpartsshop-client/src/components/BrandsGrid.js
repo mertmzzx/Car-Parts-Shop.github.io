@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Container } from "react-bootstrap";
-import { BsStarFill, BsArrowRight } from "react-icons/bs";
+import { BsArrowRight } from "react-icons/bs";
 import { getBrands } from "../services/productService";
 import { useI18n } from "../context/I18nContext";
 
@@ -42,12 +42,6 @@ export default function BrandsGrid() {
                 <span className="text-muted tabular-nums">
                   {b.partCount} {b.partCount === 1 ? t("common.item") : t("common.items")}
                 </span>
-                {b.averageRating > 0 && (
-                  <span className="rating-chip">
-                    <BsStarFill size={10} />
-                    <span className="tabular-nums">{b.averageRating.toFixed(1)}</span>
-                  </span>
-                )}
               </div>
             </Link>
           ))}

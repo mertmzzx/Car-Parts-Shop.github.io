@@ -22,8 +22,5 @@
         public string? Brand { get; set; }
         public string? OemNumber { get; set; }
         public int? WarrantyMonths { get; set; }
-
-        public double AverageRating { get; set; }
-        public int ReviewCount { get; set; }
     }
 }

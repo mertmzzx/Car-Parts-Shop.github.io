@@ -105,14 +105,9 @@ namespace CarPartsShop.API.Controllers
                     VehicleYearTo = p.VehicleYearTo,
                     Brand = p.Brand,
                     OemNumber = p.OemNumber,
-                    WarrantyMonths = p.WarrantyMonths,
-                    ReviewCount = p.Reviews.Count,
-                    AverageRating = p.Reviews.Select(r => (double?)r.Rating).Average() ?? 0.0
+                    WarrantyMonths = p.WarrantyMonths
                 })
                 .ToListAsync(ct);
-
-            foreach (var item in items)
-                item.AverageRating = Math.Round(item.AverageRating, 2);
 
             Response.Headers["X-Total-Count"] = total.ToString();
 
@@ -135,23 +130,17 @@ namespace CarPartsShop.API.Controllers
                 .Select(p => new
                 {
                     Brand = p.Brand!,
-                    p.QuantityInStock,
-                    ReviewRatings = p.Reviews.Select(r => r.Rating).ToList()
+                    p.QuantityInStock
                 })
                 .ToListAsync(ct);
 
             var brands = rows
                 .GroupBy(r => r.Brand.Trim(), StringComparer.OrdinalIgnoreCase)
-                .Select(g =>
+                .Select(g => new
                 {
-                    var allRatings = g.SelectMany(x => x.ReviewRatings).ToList();
-                    return new
-                    {
-                        name = g.First().Brand.Trim(),
-                        partCount = g.Count(),
-                        inStockCount = g.Count(x => x.QuantityInStock > 0),
-                        averageRating = allRatings.Count > 0 ? Math.Round(allRatings.Average(), 2) : 0.0
-                    };
+                    name = g.First().Brand.Trim(),
+                    partCount = g.Count(),
+                    inStockCount = g.Count(x => x.QuantityInStock > 0)
                 })
                 .OrderByDescending(b => b.partCount)
                 .ThenBy(b => b.name, StringComparer.OrdinalIgnoreCase)
@@ -186,14 +175,9 @@ namespace CarPartsShop.API.Controllers
                     VehicleYearTo = p.VehicleYearTo,
                     Brand = p.Brand,
                     OemNumber = p.OemNumber,
-                    WarrantyMonths = p.WarrantyMonths,
-                    ReviewCount = p.Reviews.Count,
-                    AverageRating = p.Reviews.Select(r => (double?)r.Rating).Average() ?? 0.0
+                    WarrantyMonths = p.WarrantyMonths
                 })
                 .ToListAsync(ct);
-
-            foreach (var p in inStockParts)
-                p.AverageRating = Math.Round(p.AverageRating, 2);
 
             var deals = DealDomainRules.SelectDailyDeals(inStockParts, limit, DateTime.UtcNow);
             return Ok(deals);
@@ -252,7 +236,6 @@ namespace CarPartsShop.API.Controllers
                 .Distinct()
                 .CountAsync(ct);
             var totalBundles = await _db.PartBundles.AsNoTracking().CountAsync(b => b.IsActive, ct);
-            var totalReviews = await _db.ProductReviews.AsNoTracking().CountAsync(ct);
 
             return Ok(new CatalogStatsDto
             {
@@ -260,8 +243,7 @@ namespace CarPartsShop.API.Controllers
                 InStockParts = inStockParts,
                 TotalCategories = totalCategories,
                 TotalBrands = totalBrands,
-                TotalBundles = totalBundles,
-                TotalReviews = totalReviews
+                TotalBundles = totalBundles
             });
         }
 
@@ -414,7 +396,7 @@ namespace CarPartsShop.API.Controllers
 
             var selectedIds = new List<int>(coOrderedIds);
 
-            // 2. Fill remaining slots with compatible vehicle make or same category, ordered by rating/stock
+            // 2. Fill remaining slots with compatible vehicle make or same category, ordered by stock/id
             if (selectedIds.Count < limit)
             {
                 var remainingNeeded = limit - selectedIds.Count;
@@ -426,8 +408,7 @@ namespace CarPartsShop.API.Controllers
                         p.Id,
                         p.CategoryId,
                         p.VehicleMake,
-                        p.QuantityInStock,
-                        AvgRating = p.Reviews.Select(r => (double?)r.Rating).Average() ?? 0.0
+                        p.QuantityInStock
                     })
                     .ToListAsync(ct);
 
@@ -438,12 +419,10 @@ namespace CarPartsShop.API.Controllers
                         VehicleMatch = !string.IsNullOrWhiteSpace(target.VehicleMake) &&
                                        string.Equals(c.VehicleMake, target.VehicleMake, StringComparison.OrdinalIgnoreCase) ? 1 : 0,
                         CategoryMatch = c.CategoryId == target.CategoryId ? 1 : 0,
-                        c.AvgRating,
                         c.QuantityInStock
                     })
                     .OrderByDescending(x => x.VehicleMatch)
                     .ThenByDescending(x => x.CategoryMatch)
-                    .ThenByDescending(x => x.AvgRating)
                     .ThenByDescending(x => x.QuantityInStock)
                     .ThenBy(x => x.Id)
                     .Take(remainingNeeded)
@@ -476,14 +455,9 @@ namespace CarPartsShop.API.Controllers
                     VehicleYearTo = p.VehicleYearTo,
                     Brand = p.Brand,
                     OemNumber = p.OemNumber,
-                    WarrantyMonths = p.WarrantyMonths,
-                    ReviewCount = p.Reviews.Count,
-                    AverageRating = p.Reviews.Select(r => (double?)r.Rating).Average() ?? 0.0
+                    WarrantyMonths = p.WarrantyMonths
                 })
                 .ToListAsync(ct);
-
-            foreach (var d in dtos)
-                d.AverageRating = Math.Round(d.AverageRating, 2);
 
             var byId = dtos.ToDictionary(d => d.Id);
             var ordered = selectedIds.Where(byId.ContainsKey).Select(k => byId[k]).ToList();
@@ -513,16 +487,13 @@ namespace CarPartsShop.API.Controllers
                     VehicleYearTo = p.VehicleYearTo,
                     Brand = p.Brand,
                     OemNumber = p.OemNumber,
-                    WarrantyMonths = p.WarrantyMonths,
-                    ReviewCount = p.Reviews.Count,
-                    AverageRating = p.Reviews.Select(r => (double?)r.Rating).Average() ?? 0.0
+                    WarrantyMonths = p.WarrantyMonths
                 })
                 .FirstOrDefaultAsync(ct);
 
             if (part == null)
                 return NotFound();
 
-            part.AverageRating = Math.Round(part.AverageRating, 2);
             return Ok(part);
         }
 
@@ -604,9 +575,7 @@ namespace CarPartsShop.API.Controllers
                 VehicleYearTo = part.VehicleYearTo,
                 Brand = part.Brand,
                 OemNumber = part.OemNumber,
-                WarrantyMonths = part.WarrantyMonths,
-                AverageRating = 0.0,
-                ReviewCount = 0
+                WarrantyMonths = part.WarrantyMonths
             };
 
             return CreatedAtAction(nameof(GetPartById), new { id = part.Id }, result);

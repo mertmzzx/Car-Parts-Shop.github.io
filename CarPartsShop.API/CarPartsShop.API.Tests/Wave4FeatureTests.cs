@@ -89,17 +89,6 @@ public class Wave4FeatureTests
             new PartBundle { Name = "Inactive Kit", Slug = "inactive-kit", DiscountPercent = 10, IsActive = false });
         await db.SaveChangesAsync();
 
-        db.ProductReviews.Add(new ProductReview
-        {
-            PartId = p1.Id,
-            UserId = "u1",
-            AuthorName = "Alex",
-            Rating = 5,
-            Title = "Great",
-            Comment = "Nice"
-        });
-        await db.SaveChangesAsync();
-
         var controller = new PartsController(
             db,
             new NoOpStorage(),
@@ -115,7 +104,6 @@ public class Wave4FeatureTests
         Assert.Equal(2, stats.TotalCategories);
         Assert.Equal(2, stats.TotalBrands);
         Assert.Equal(1, stats.TotalBundles);
-        Assert.Equal(1, stats.TotalReviews);
     }
 
     private sealed class NoOpStorage : IFileStorageService

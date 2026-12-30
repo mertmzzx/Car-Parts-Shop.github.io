@@ -5,7 +5,6 @@ import {
   FiGrid,
   FiShoppingBag,
   FiPackage,
-  FiMessageSquare,
   FiTag,
   FiLayers,
   FiRotateCcw,
@@ -68,15 +67,6 @@ export default function CommandPalette({ open, onClose }) {
         keywords: "products parts catalog sku stock inventory продукти части каталог",
         Icon: FiPackage,
         run: () => navigate("/products"),
-      },
-      {
-        id: "nav-reviews",
-        group: navGroup,
-        label: t("nav.reviews"),
-        hint: "/reviews",
-        keywords: "reviews ratings moderation feedback отзиви оценки",
-        Icon: FiMessageSquare,
-        run: () => navigate("/reviews"),
       },
       {
         id: "nav-promos",

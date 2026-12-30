@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import {
   BsArrowLeftRight,
   BsCartPlus,
-  BsStarFill,
   BsTrash,
   BsX,
 } from "react-icons/bs";
@@ -169,22 +168,6 @@ export default function CompareBar() {
                     {it.warrantyMonths
                       ? t("specs.warrantyMonths", { months: it.warrantyMonths })
                       : "—"}
-                  </td>
-                ))}
-              </tr>
-              <tr>
-                <th className="compare-row-label">{t("compare.rating")}</th>
-                {items.map((it) => (
-                  <td key={it.id} className="text-center small">
-                    {it.reviewCount > 0 ? (
-                      <span className="d-inline-flex align-items-center gap-1 fw-semibold">
-                        <BsStarFill size={12} className="star-filled" />
-                        <span className="tabular-nums">{it.averageRating.toFixed(1)}</span>
-                        <span className="text-muted">({it.reviewCount})</span>
-                      </span>
-                    ) : (
-                      "—"
-                    )}
                   </td>
                 ))}
               </tr>

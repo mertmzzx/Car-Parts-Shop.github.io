@@ -14,7 +14,6 @@ import {
   FiShoppingBag,
   FiPackage,
   FiUsers,
-  FiMessageSquare,
   FiTag,
   FiLayers,
   FiRotateCcw,
@@ -155,7 +154,6 @@ export default function AdminLayout() {
       { to: "/dashboard", label: t("nav.dashboard"), icon: <FiGrid />, badge: 0 },
       { to: "/orders", label: t("nav.orders"), icon: <FiShoppingBag />, badge: attention.pendingOrders, tone: "amber" },
       { to: "/products", label: t("nav.products"), icon: <FiPackage />, badge: attention.lowStockParts, tone: "rose" },
-      { to: "/reviews", label: t("nav.reviews"), icon: <FiMessageSquare />, badge: 0 },
       { to: "/promos", label: t("nav.promos"), icon: <FiTag />, badge: 0 },
       { to: "/bundles", label: t("nav.bundles"), icon: <FiLayers />, badge: 0 },
       { to: "/returns", label: t("nav.returns"), icon: <FiRotateCcw />, badge: attention.pendingReturns, tone: "amber" },
@@ -194,9 +192,6 @@ export default function AdminLayout() {
     }
     if (p.startsWith("/products")) {
       return { title: t("nav.products"), section: t("nav.sections.products") };
-    }
-    if (p.startsWith("/reviews")) {
-      return { title: t("nav.reviews"), section: t("nav.sections.reviews") };
     }
     if (p.startsWith("/promos")) {
       return { title: t("nav.promos"), section: t("nav.sections.promos") };

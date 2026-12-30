@@ -2149,7 +2149,7 @@ a:hover {
 }
 
 /* ==========================================================================
-   Wave 1: Dark Mode, Wishlist, Reviews, Specs, 3D Virtual Card, Recently Viewed
+   Wave 1: Dark Mode, Wishlist, Specs, 3D Virtual Card, Recently Viewed
    ========================================================================== */
 
 /* Header Icon Button (Theme Toggle) */
@@ -2232,7 +2232,7 @@ a:hover {
   animation: heartPop 0.34s var(--ssp-ease);
 }
 
-/* Brand pill & rating chip */
+/* Brand pill */
 .brand-pill {
   display: inline-flex;
   align-items: center;
@@ -2250,18 +2250,6 @@ a:hover {
 .brand-pill.lg {
   font-size: 0.74rem;
   padding: 0.24rem 0.65rem;
-}
-.rating-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.22rem;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: #f59e0b;
-}
-.rating-chip-count {
-  color: var(--ssp-text-muted);
-  font-weight: 500;
 }
 
 .pd-sku-value {
@@ -2287,60 +2275,12 @@ a:hover {
   border-color: var(--ssp-border);
 }
 
-/* Reviews section */
-.star-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
-.star-filled {
-  color: #f59e0b;
-}
-.star-empty {
-  color: var(--ssp-border-strong);
-}
-.star-picker-btn {
-  border: 0;
-  background: transparent;
-  padding: 2px;
-  cursor: pointer;
-  line-height: 1;
-  transition: transform var(--ssp-duration-fast) ease;
-}
-.star-picker-btn:hover {
-  transform: scale(1.15);
-}
-
+/* Shared card surfaces (used by Product Q&A) */
 .review-summary-card {
   background: var(--ssp-surface-soft);
   border: 1px solid var(--ssp-border);
   border-radius: var(--ssp-radius-md);
   padding: 1.25rem;
-}
-.review-avg-score {
-  font-family: var(--ssp-font-display);
-  font-size: 2.6rem;
-  font-weight: 800;
-  line-height: 1;
-  color: var(--ssp-text);
-}
-.review-dist-row {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-.review-dist-track {
-  flex: 1;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--ssp-border);
-  overflow: hidden;
-}
-.review-dist-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #f59e0b, #fbbf24);
-  transition: width 0.4s var(--ssp-ease);
 }
 .review-card {
   background: var(--ssp-surface-soft);
@@ -3362,8 +3302,7 @@ select::-ms-expand {
 .lang-btn:focus-visible,
 .wishlist-fab:focus-visible,
 .compare-fab:focus-visible,
-.promo-hint-chip:focus-visible,
-.star-picker-btn:focus-visible {
+.promo-hint-chip:focus-visible {
   outline: 2px solid var(--ssp-primary);
   outline-offset: 2px;
 }

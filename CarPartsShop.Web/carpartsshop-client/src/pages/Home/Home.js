@@ -175,9 +175,9 @@ export default function Home() {
                 </div>
                 <div>
                   <div className="hero-stat-value tabular-nums">
-                    {stats?.totalReviews ?? 0}
+                    {stats?.totalCategories > 0 ? stats.totalCategories : "—"}
                   </div>
-                  <div className="hero-stat-label">{t("home.statReviews")}</div>
+                  <div className="hero-stat-label">{t("home.statCategories")}</div>
                 </div>
               </div>
             </Col>

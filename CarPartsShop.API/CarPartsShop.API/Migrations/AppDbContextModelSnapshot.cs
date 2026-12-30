@@ -191,57 +191,6 @@ namespace CarPartsShop.API.Migrations
                     b.ToTable("Customers");
                 });
 
-            modelBuilder.Entity("CarPartsShop.API.Models.GarageVehicle", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Engine")
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)");
-
-                    b.Property<bool>("IsDefault")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Make")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)");
-
-                    b.Property<string>("Model")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<string>("Nickname")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)");
-
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Vin")
-                        .HasMaxLength(17)
-                        .HasColumnType("character varying(17)");
-
-                    b.Property<int>("Year")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("UserId");
-
-                    b.ToTable("GarageVehicles");
-                });
-
             modelBuilder.Entity("CarPartsShop.API.Models.Identity.AppRole", b =>
                 {
                     b.Property<string>("Id")
@@ -697,55 +646,6 @@ namespace CarPartsShop.API.Migrations
                     b.ToTable("PartQuestions");
                 });
 
-            modelBuilder.Entity("CarPartsShop.API.Models.ProductReview", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("AuthorName")
-                        .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)");
-
-                    b.Property<string>("Comment")
-                        .IsRequired()
-                        .HasMaxLength(1500)
-                        .HasColumnType("character varying(1500)");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("PartId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("Rating")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)");
-
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<bool>("VerifiedPurchase")
-                        .HasColumnType("boolean");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CreatedAt");
-
-                    b.HasIndex("PartId", "UserId")
-                        .IsUnique();
-
-                    b.ToTable("ProductReviews");
-                });
-
             modelBuilder.Entity("CarPartsShop.API.Models.PromoCode", b =>
                 {
                     b.Property<int>("Id")
@@ -920,56 +820,6 @@ namespace CarPartsShop.API.Migrations
                         .IsUnique();
 
                     b.ToTable("StockAlerts");
-                });
-
-            modelBuilder.Entity("CarPartsShop.API.Models.VehicleServiceLog", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Category")
-                        .HasMaxLength(60)
-                        .HasColumnType("character varying(60)");
-
-                    b.Property<decimal>("CostEur")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("MileageKm")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(600)
-                        .HasColumnType("character varying(600)");
-
-                    b.Property<DateTime>("ServiceDate")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)");
-
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<int>("VehicleId")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("UserId");
-
-                    b.HasIndex("VehicleId");
-
-                    b.ToTable("VehicleServiceLogs");
                 });
 
             modelBuilder.Entity("CarPartsShop.API.Models.WishlistItem", b =>
@@ -1219,17 +1069,6 @@ namespace CarPartsShop.API.Migrations
                     b.Navigation("Part");
                 });
 
-            modelBuilder.Entity("CarPartsShop.API.Models.ProductReview", b =>
-                {
-                    b.HasOne("CarPartsShop.API.Models.Part", "Part")
-                        .WithMany("Reviews")
-                        .HasForeignKey("PartId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Part");
-                });
-
             modelBuilder.Entity("CarPartsShop.API.Models.RefreshToken", b =>
                 {
                     b.HasOne("CarPartsShop.API.Models.Identity.AppUser", "User")
@@ -1261,17 +1100,6 @@ namespace CarPartsShop.API.Migrations
                         .IsRequired();
 
                     b.Navigation("Part");
-                });
-
-            modelBuilder.Entity("CarPartsShop.API.Models.VehicleServiceLog", b =>
-                {
-                    b.HasOne("CarPartsShop.API.Models.GarageVehicle", "Vehicle")
-                        .WithMany()
-                        .HasForeignKey("VehicleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Vehicle");
                 });
 
             modelBuilder.Entity("CarPartsShop.API.Models.WishlistItem", b =>
@@ -1362,11 +1190,6 @@ namespace CarPartsShop.API.Migrations
                     b.Navigation("Items");
 
                     b.Navigation("StatusHistory");
-                });
-
-            modelBuilder.Entity("CarPartsShop.API.Models.Part", b =>
-                {
-                    b.Navigation("Reviews");
                 });
 
             modelBuilder.Entity("CarPartsShop.API.Models.PartBundle", b =>

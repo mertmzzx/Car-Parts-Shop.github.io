@@ -27,6 +27,5 @@ namespace CarPartsShop.API.DTOs.Parts
         public int TotalCategories { get; set; }
         public int TotalBrands { get; set; }
         public int TotalBundles { get; set; }
-        public int TotalReviews { get; set; }
     }
 }

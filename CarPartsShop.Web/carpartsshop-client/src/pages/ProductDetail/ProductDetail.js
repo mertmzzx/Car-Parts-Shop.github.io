@@ -25,10 +25,6 @@ import {
   BsCarFront,
   BsHeart,
   BsHeartFill,
-  BsStarFill,
-  BsStar,
-  BsPatchCheckFill,
-  BsTrash,
   BsArrowLeftRight,
   BsBell,
   BsChatDots,
@@ -37,12 +33,9 @@ import {
 import {
   getProductById,
   getProducts,
-  getPartReviews,
   getPartRecommendations,
   getPartQuestions,
   askPartQuestion,
-  createPartReview,
-  deletePartReview,
   subscribeStockAlert,
 } from "../../services/productService";
 import { useCart } from "../../context/CartContext";
@@ -59,27 +52,12 @@ import { resolveImageUrl, handleImageError } from "../../utilities/image";
 import { formatMoney, formatDateShort, formatVehicleFitment } from "../../utilities/format";
 import { recordRecentlyViewed } from "../../utilities/recentlyViewed";
 
-function StarDisplay({ rating, size = 14 }) {
-  const rounded = Math.round(Number(rating) || 0);
-  return (
-    <span className="star-row" aria-label={`${Number(rating || 0).toFixed(1)} out of 5`}>
-      {[1, 2, 3, 4, 5].map((n) =>
-        n <= rounded ? (
-          <BsStarFill key={n} size={size} className="star-filled" />
-        ) : (
-          <BsStar key={n} size={size} className="star-empty" />
-        )
-      )}
-    </span>
-  );
-}
-
 export default function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { add } = useCart();
-  const { isAuthenticated, user } = useAuth() ?? {};
+  const { user } = useAuth() ?? {};
   const { has: inWishlist, toggle: toggleWishlist } = useWishlist();
   const { has: inCompare, toggle: toggleCompare, isFull: compareFull, max: compareMax } = useCompare();
   const toast = useToast();
@@ -115,16 +93,6 @@ export default function ProductDetail() {
     if (user?.email && !alertEmail) setAlertEmail(user.email);
   }, [user?.email, alertEmail]);
 
-  // Review form state
-  const [rating, setRating] = useState(5);
-  const [hoverRating, setHoverRating] = useState(0);
-  const [revTitle, setRevTitle] = useState("");
-  const [revComment, setRevComment] = useState("");
-  const [submittingRev, setSubmittingRev] = useState(false);
-  const [deletingId, setDeletingId] = useState(null);
-  const [revError, setRevError] = useState("");
-  const [revOk, setRevOk] = useState("");
-
   const imgRef = useRef(null);
   const timerRef = useRef(null);
   const popRef = useRef(null);
@@ -147,12 +115,6 @@ export default function ProductDetail() {
     enabled: !!id,
   });
 
-  const { data: reviewsData, isLoading: loadingReviews } = useQuery({
-    queryKey: ["part-reviews", id],
-    queryFn: () => getPartReviews(id),
-    enabled: !!id,
-  });
-
   const { data: qaData, isLoading: loadingQa } = useQuery({
     queryKey: ["part-questions", id],
     queryFn: () => getPartQuestions(id),
@@ -161,8 +123,6 @@ export default function ProductDetail() {
 
   useEffect(() => {
     setQty(1);
-    setRevError("");
-    setRevOk("");
     setAlertDone("");
     setAlertErr("");
   }, [id]);
@@ -222,11 +182,6 @@ export default function ProductDetail() {
   const isComparing = p ? inCompare(p.id ?? p.Id) : false;
   const displayCategory = translateCategoryName(p?.categoryName, lang);
 
-  const avgRating = reviewsData?.averageRating ?? Number(p?.averageRating ?? 0);
-  const reviewCount = reviewsData?.reviewCount ?? Number(p?.reviewCount ?? 0);
-  const distribution = reviewsData?.distribution ?? {};
-  const reviewItems = reviewsData?.items ?? [];
-
   function handleAddToCart() {
     if (!p || !inStock) return;
     add(p, qty);
@@ -267,61 +222,6 @@ export default function ProductDetail() {
       setAlertErr(t("stockAlert.error"));
     } finally {
       setAlertLoading(false);
-    }
-  }
-
-  async function handleSubmitReview(e) {
-    e.preventDefault();
-    setRevError("");
-    setRevOk("");
-
-    if (!rating || rating < 1 || rating > 5) {
-      setRevError(t("reviews.ratingRequired"));
-      return;
-    }
-    if (!revTitle.trim()) {
-      setRevError(t("reviews.titleRequired"));
-      return;
-    }
-
-    setSubmittingRev(true);
-    try {
-      await createPartReview(id, {
-        rating,
-        title: revTitle,
-        comment: revComment,
-      });
-      setRevTitle("");
-      setRevComment("");
-      setRating(5);
-      setRevOk(t("reviews.submitted"));
-      await queryClient.invalidateQueries({ queryKey: ["part-reviews", id] });
-      await queryClient.invalidateQueries({ queryKey: ["part", id] });
-    } catch (err) {
-      if (err?.response?.status === 409) {
-        setRevError(t("reviews.alreadyReviewed"));
-      } else {
-        const msg = err?.response?.data?.message || err?.response?.data;
-        setRevError(typeof msg === "string" ? msg : t("reviews.submitError"));
-      }
-    } finally {
-      setSubmittingRev(false);
-    }
-  }
-
-  async function handleDeleteReview(reviewId) {
-    setDeletingId(reviewId);
-    setRevError("");
-    setRevOk("");
-    try {
-      await deletePartReview(id, reviewId);
-      setRevOk(t("reviews.deleted"));
-      await queryClient.invalidateQueries({ queryKey: ["part-reviews", id] });
-      await queryClient.invalidateQueries({ queryKey: ["part", id] });
-    } catch {
-      setRevError(t("reviews.submitError"));
-    } finally {
-      setDeletingId(null);
     }
   }
 
@@ -477,13 +377,6 @@ export default function ProductDetail() {
               <div className="text-muted small fw-semibold" style={{ letterSpacing: "0.04em" }}>
                 {t("common.sku")}: <span className="pd-sku-value">{p.sku || "—"}</span>
               </div>
-              {reviewCount > 0 && (
-                <a href="#reviews" className="d-inline-flex align-items-center gap-2 text-decoration-none small">
-                  <StarDisplay rating={avgRating} size={13} />
-                  <span className="fw-bold tabular-nums">{avgRating.toFixed(1)}</span>
-                  <span className="text-muted">({reviewCount})</span>
-                </a>
-              )}
             </div>
 
             {/* Compatibility Row */}
@@ -706,201 +599,6 @@ export default function ProductDetail() {
               </tr>
             </tbody>
           </Table>
-        </div>
-      </section>
-
-      {/* Customer Reviews Section */}
-      <section id="reviews" className="mt-5">
-        <div className="surface-card p-4">
-          <div className="section-eyebrow">{t("reviews.heading")}</div>
-          <h2 className="h4 fw-bold mb-4">{t("reviews.heading")}</h2>
-
-          <Row className="g-4">
-            {/* Summary + Distribution */}
-            <Col lg={4}>
-              <div className="review-summary-card h-100">
-                <div className="d-flex align-items-center gap-3 mb-3">
-                  <div className="review-avg-score tabular-nums">
-                    {reviewCount > 0 ? avgRating.toFixed(1) : "—"}
-                  </div>
-                  <div>
-                    <StarDisplay rating={avgRating} size={17} />
-                    <div className="text-muted small mt-1">
-                      {reviewCount === 1
-                        ? t("reviews.basedOn", { count: reviewCount })
-                        : t("reviews.basedOnPlural", { count: reviewCount })}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="vstack gap-2">
-                  {[5, 4, 3, 2, 1].map((star) => {
-                    const cnt = Number(distribution[String(star)] ?? distribution[star] ?? 0);
-                    const pct = reviewCount > 0 ? (cnt / reviewCount) * 100 : 0;
-                    return (
-                      <div key={star} className="review-dist-row">
-                        <span className="small fw-semibold tabular-nums d-inline-flex align-items-center gap-1" style={{ width: 34 }}>
-                          {star} <BsStarFill size={10} className="star-filled" />
-                        </span>
-                        <div className="review-dist-track">
-                          <div className="review-dist-fill" style={{ width: `${pct}%` }} />
-                        </div>
-                        <span className="small text-muted tabular-nums text-end" style={{ width: 28 }}>
-                          {cnt}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Write review box */}
-                <div className="mt-4 pt-4 border-top">
-                  <h3 className="h6 fw-bold mb-2">{t("reviews.writeTitle")}</h3>
-                  {!isAuthenticated ? (
-                    <div className="small text-muted">
-                      <p className="mb-2">{t("reviews.signInPrompt")}</p>
-                      <Button as={Link} to={`/login?returnUrl=${encodeURIComponent(`/products/${id}`)}`} size="sm" variant="outline-primary">
-                        {t("nav.signIn")}
-                      </Button>
-                    </div>
-                  ) : (
-                    <Form onSubmit={handleSubmitReview} noValidate>
-                      {revError && <Alert variant="danger" className="py-2 small">{revError}</Alert>}
-                      {revOk && <Alert variant="success" className="py-2 small">{revOk}</Alert>}
-
-                      <Form.Group className="mb-2">
-                        <Form.Label className="small mb-1">{t("reviews.yourRating")}</Form.Label>
-                        <div className="d-flex gap-1">
-                          {[1, 2, 3, 4, 5].map((n) => (
-                            <button
-                              key={n}
-                              type="button"
-                              className="star-picker-btn"
-                              onMouseEnter={() => setHoverRating(n)}
-                              onMouseLeave={() => setHoverRating(0)}
-                              onClick={() => setRating(n)}
-                              aria-label={`${n} stars`}
-                            >
-                              {n <= (hoverRating || rating) ? (
-                                <BsStarFill size={20} className="star-filled" />
-                              ) : (
-                                <BsStar size={20} className="star-empty" />
-                              )}
-                            </button>
-                          ))}
-                        </div>
-                      </Form.Group>
-
-                      <Form.Group className="mb-2" controlId="revTitle">
-                        <Form.Label className="small mb-1">{t("reviews.titleLabel")}</Form.Label>
-                        <Form.Control
-                          size="sm"
-                          value={revTitle}
-                          onChange={(e) => setRevTitle(e.target.value)}
-                          placeholder={t("reviews.titlePlaceholder")}
-                          maxLength={120}
-                          required
-                        />
-                      </Form.Group>
-
-                      <Form.Group className="mb-3" controlId="revComment">
-                        <Form.Label className="small mb-1">{t("reviews.commentLabel")}</Form.Label>
-                        <Form.Control
-                          as="textarea"
-                          rows={3}
-                          size="sm"
-                          value={revComment}
-                          onChange={(e) => setRevComment(e.target.value)}
-                          placeholder={t("reviews.commentPlaceholder")}
-                          maxLength={1000}
-                        />
-                      </Form.Group>
-
-                      <Button type="submit" size="sm" className="btn-brand w-100" disabled={submittingRev}>
-                        {submittingRev ? (
-                          <>
-                            <Spinner as="span" animation="border" size="sm" className="me-2" />
-                            {t("reviews.submitting")}
-                          </>
-                        ) : (
-                          t("reviews.submit")
-                        )}
-                      </Button>
-                    </Form>
-                  )}
-                </div>
-              </div>
-            </Col>
-
-            {/* Review list */}
-            <Col lg={8}>
-              {loadingReviews ? (
-                <div className="vstack gap-3">
-                  {[0, 1].map((i) => (
-                    <div key={i} className="skeleton" style={{ height: 110, borderRadius: 12 }} />
-                  ))}
-                </div>
-              ) : reviewItems.length === 0 ? (
-                <div className="empty-state py-5 h-100 d-flex flex-column justify-content-center">
-                  <div className="fw-bold mb-1">{t("reviews.noReviewsTitle")}</div>
-                  <p className="text-muted small mb-0">{t("reviews.noReviewsText")}</p>
-                </div>
-              ) : (
-                <div className="vstack gap-3">
-                  {reviewItems.map((rev) => {
-                    const revId = rev.id ?? rev.Id;
-                    const isOwner = Boolean(rev.isOwner ?? rev.IsOwner);
-                    const verified = Boolean(rev.verifiedPurchase ?? rev.VerifiedPurchase);
-                    return (
-                      <article key={revId} className="review-card">
-                        <div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
-                          <div>
-                            <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
-                              <span className="fw-bold">{rev.authorName ?? rev.AuthorName ?? "Customer"}</span>
-                              {verified && (
-                                <Badge bg="success" pill className="d-inline-flex align-items-center gap-1 fw-semibold" style={{ fontSize: "0.7rem" }}>
-                                  <BsPatchCheckFill size={11} /> {t("reviews.verifiedPurchase")}
-                                </Badge>
-                              )}
-                            </div>
-                            <div className="d-flex align-items-center gap-2">
-                              <StarDisplay rating={rev.rating ?? rev.Rating} size={13} />
-                              <span className="text-muted small">
-                                {formatDateShort(rev.createdAt ?? rev.CreatedAt, lang)}
-                              </span>
-                            </div>
-                          </div>
-
-                          {isOwner && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline-danger"
-                              className="rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1"
-                              disabled={deletingId === revId}
-                              onClick={() => handleDeleteReview(revId)}
-                            >
-                              <BsTrash size={12} />
-                              {deletingId === revId ? t("reviews.deleting") : t("reviews.delete")}
-                            </Button>
-                          )}
-                        </div>
-
-                        {(rev.title ?? rev.Title) && (
-                          <div className="fw-bold mb-1">{rev.title ?? rev.Title}</div>
-                        )}
-                        {(rev.comment ?? rev.Comment) && (
-                          <p className="text-secondary small mb-0" style={{ lineHeight: 1.6 }}>
-                            {rev.comment ?? rev.Comment}
-                          </p>
-                        )}
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
-            </Col>
-          </Row>
         </div>
       </section>
 

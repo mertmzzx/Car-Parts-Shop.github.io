@@ -21,50 +21,6 @@ public class Wave5FeatureTests
         return new AppDbContext(opts);
     }
 
-    [Theory]
-    [InlineData("WBA3B1C50DF123456", "BMW", 2013)]
-    [InlineData("WAUZZZ8K0FA123456", "Audi", 2015)]
-    [InlineData("WDDWF4KB0GR123456", "Mercedes-Benz", 2016)]
-    [InlineData("WVWZZZAUZJW123456", "Volkswagen", 2018)]
-    [InlineData("JTDKARFU0N3123456", "Toyota", 2022)]
-    [InlineData("3VW2B7AJ0TM123456", "Volkswagen", 2026)]
-    public void VinDecoder_DecodesKnownWmiAndIsoModelYear(string vin, string expectedMake, int expectedYear)
-    {
-        var result = VinDecoderService.Decode(vin);
-
-        Assert.True(result.Valid);
-        Assert.True(result.Simulated);
-        Assert.Equal(expectedMake, result.Make);
-        Assert.Equal(expectedYear, result.Year);
-        Assert.False(string.IsNullOrWhiteSpace(result.Model));
-        Assert.False(string.IsNullOrWhiteSpace(result.Engine));
-    }
-
-    [Theory]
-    [InlineData("SHORT123")]
-    [InlineData("")]
-    [InlineData("WBA3B1C50DI123456")] // forbidden I
-    [InlineData("WBA3B1C50DO123456")] // forbidden O
-    [InlineData("WBA3B1C50DQ123456")] // forbidden Q
-    public void VinDecoder_RejectsInvalidLengthAndForbiddenCharacters(string vin)
-    {
-        var result = VinDecoderService.Decode(vin);
-
-        Assert.False(result.Valid);
-        Assert.True(result.Simulated);
-        Assert.Null(result.Make);
-    }
-
-    [Fact]
-    public void VinDecoder_ValidUnknownWmiStillReturnsValidWithNullMake()
-    {
-        var result = VinDecoderService.Decode("9ZZ123456C1234567");
-
-        Assert.True(result.Valid);
-        Assert.Null(result.Make);
-        Assert.Equal(2012, result.Year);
-    }
-
     [Fact]
     public void OrderEstimate_AppliesShippingThresholdAndPromoDiscount()
     {

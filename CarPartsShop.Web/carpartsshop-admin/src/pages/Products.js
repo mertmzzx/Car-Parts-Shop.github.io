@@ -22,7 +22,6 @@ import {
   FiUploadCloud,
   FiInfo,
   FiDownload,
-  FiStar,
   FiCheck,
 } from "react-icons/fi";
 import { FaCarSide } from "react-icons/fa";
@@ -90,8 +89,6 @@ function mapProduct(p) {
     brand: p.brand ?? p.Brand ?? "",
     oemNumber: p.oemNumber ?? p.OemNumber ?? "",
     warrantyMonths: p.warrantyMonths ?? p.WarrantyMonths ?? null,
-    averageRating: Number(p.averageRating ?? p.AverageRating ?? 0),
-    reviewCount: Number(p.reviewCount ?? p.ReviewCount ?? 0),
   };
 }
 
@@ -621,8 +618,6 @@ export default function Products() {
       format: (_, row) => formatCompatibility(row, t("common.universal")).label,
     },
     { key: "warrantyMonths", label: t("products.fieldWarranty") },
-    { key: "averageRating", label: t("products.colRating"), format: (v) => Number(v || 0).toFixed(2) },
-    { key: "reviewCount", label: t("nav.reviews") },
     { key: "price", label: `${t("products.colPrice")} (EUR)`, format: (v) => Number(v || 0).toFixed(2) },
     { key: "quantityInStock", label: t("products.colStock") },
   ];
@@ -898,7 +893,6 @@ export default function Products() {
                 <th style={{ minWidth: 215 }}>{t("products.colProduct")}</th>
                 <th className="text-nowrap">{t("products.colSku")}</th>
                 <th>{t("products.colCompatibility")}</th>
-                <th className="text-nowrap">{t("products.colRating")}</th>
                 <th className="text-end text-nowrap">{t("products.colPrice")}</th>
                 <th className="text-nowrap">{t("products.colStock")}</th>
                 {(canEdit || isAdmin) && (
@@ -924,7 +918,6 @@ export default function Products() {
                     </td>
                     <td><span className="adm-skeleton" style={{ width: 74, height: 20 }} /></td>
                     <td><span className="adm-skeleton" style={{ width: 100, height: 20, borderRadius: 999 }} /></td>
-                    <td><span className="adm-skeleton" style={{ width: 64, height: 18 }} /></td>
                     <td className="text-end"><span className="adm-skeleton" style={{ width: 58, height: 18 }} /></td>
                     <td><span className="adm-skeleton" style={{ width: 82, height: 24, borderRadius: 999 }} /></td>
                     <td className="text-end"><span className="adm-skeleton" style={{ width: 72, height: 28 }} /></td>
@@ -932,7 +925,7 @@ export default function Products() {
                 ))
               ) : products.length === 0 ? (
                 <tr>
-                  <td colSpan={canEdit || isAdmin ? 8 : 7}>
+                  <td colSpan={canEdit || isAdmin ? 7 : 6}>
                     <div className="adm-empty">
                       <div className="adm-empty-icon"><FiPackage /></div>
                       <div className="adm-empty-title">{t("products.noProductsTitle")}</div>
@@ -1005,21 +998,6 @@ export default function Products() {
                           <FaCarSide size={11} aria-hidden="true" />
                           <span>{compat.label}</span>
                         </span>
-                      </td>
-                      <td className="text-nowrap">
-                        {p.reviewCount > 0 ? (
-                          <span className="adm-rating-compact" title={`${p.averageRating.toFixed(2)} / 5`}>
-                            <FiStar size={13} className="adm-star-filled" aria-hidden="true" />
-                            <span className="fw-semibold tabular-nums">
-                              {p.averageRating.toFixed(1)}
-                            </span>
-                            <span className="text-muted small tabular-nums">
-                              {t("products.reviewsCount", { count: p.reviewCount })}
-                            </span>
-                          </span>
-                        ) : (
-                          <span className="small text-muted">—</span>
-                        )}
                       </td>
                       <td className="text-end fw-bold tabular-nums">
                         {formatCurrency(p.price)}

@@ -48,14 +48,9 @@ namespace CarPartsShop.API.Controllers
                     VehicleYearTo = w.Part.VehicleYearTo,
                     Brand = w.Part.Brand,
                     OemNumber = w.Part.OemNumber,
-                    WarrantyMonths = w.Part.WarrantyMonths,
-                    ReviewCount = w.Part.Reviews.Count,
-                    AverageRating = w.Part.Reviews.Select(r => (double?)r.Rating).Average() ?? 0.0
+                    WarrantyMonths = w.Part.WarrantyMonths
                 })
                 .ToListAsync(ct);
-
-            foreach (var item in items)
-                item.AverageRating = Math.Round(item.AverageRating, 2);
 
             return Ok(items);
         }

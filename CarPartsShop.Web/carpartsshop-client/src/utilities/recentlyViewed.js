@@ -12,8 +12,6 @@ function toSnapshot(part) {
     imageUrl: part.imageUrl ?? part.ImageUrl ?? null,
     sku: part.sku ?? part.Sku ?? null,
     brand: part.brand ?? part.Brand ?? null,
-    averageRating: Number(part.averageRating ?? part.AverageRating ?? 0),
-    reviewCount: Number(part.reviewCount ?? part.ReviewCount ?? 0),
     categoryId: part.categoryId ?? part.CategoryId ?? null,
     categoryName: part.categoryName ?? part.CategoryName ?? null,
     quantityInStock: part.quantityInStock ?? part.QuantityInStock,

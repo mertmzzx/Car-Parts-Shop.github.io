@@ -19,64 +19,6 @@ public class Wave1FeatureTests
     }
 
     [Fact]
-    public void ReviewSummary_ComputesAverageAndDistribution()
-    {
-        var summary = ReviewDomainRules.ComputeSummary(new[] { 5, 5, 4, 3, 5, 2 });
-
-        Assert.Equal(6, summary.ReviewCount);
-        Assert.Equal(4.0, summary.AverageRating);
-        Assert.Equal(0, summary.Distribution["1"]);
-        Assert.Equal(1, summary.Distribution["2"]);
-        Assert.Equal(1, summary.Distribution["3"]);
-        Assert.Equal(1, summary.Distribution["4"]);
-        Assert.Equal(3, summary.Distribution["5"]);
-    }
-
-    [Fact]
-    public void ReviewSummary_EmptyRatingsReturnsZeroes()
-    {
-        var summary = ReviewDomainRules.ComputeSummary(Array.Empty<int>());
-
-        Assert.Equal(0, summary.ReviewCount);
-        Assert.Equal(0.0, summary.AverageRating);
-        Assert.All(summary.Distribution.Values, v => Assert.Equal(0, v));
-    }
-
-    [Fact]
-    public void CanDeleteReview_AllowsOwnerOrAdminOnly()
-    {
-        Assert.True(ReviewDomainRules.CanDeleteReview(isAdmin: true, "admin-1", "user-2"));
-        Assert.True(ReviewDomainRules.CanDeleteReview(isAdmin: false, "user-1", "user-1"));
-        Assert.False(ReviewDomainRules.CanDeleteReview(isAdmin: false, "user-1", "user-2"));
-        Assert.False(ReviewDomainRules.CanDeleteReview(isAdmin: false, null, "user-1"));
-    }
-
-    [Fact]
-    public async Task DuplicateReviewGuard_DetectsExistingUserReviewForPart()
-    {
-        await using var db = CreateDb(nameof(DuplicateReviewGuard_DetectsExistingUserReviewForPart));
-        db.ProductReviews.Add(new ProductReview
-        {
-            PartId = 10,
-            UserId = "user-1",
-            AuthorName = "Alex Mercer",
-            Rating = 5,
-            Title = "Great",
-            Comment = "Worked perfectly",
-            VerifiedPurchase = true
-        });
-        await db.SaveChangesAsync();
-
-        var sameUserSamePart = await db.ProductReviews.AnyAsync(r => r.PartId == 10 && r.UserId == "user-1");
-        var diffUserSamePart = await db.ProductReviews.AnyAsync(r => r.PartId == 10 && r.UserId == "user-2");
-        var sameUserDiffPart = await db.ProductReviews.AnyAsync(r => r.PartId == 11 && r.UserId == "user-1");
-
-        Assert.True(sameUserSamePart);
-        Assert.False(diffUserSamePart);
-        Assert.False(sameUserDiffPart);
-    }
-
-    [Fact]
     public async Task Wishlist_ScopesByUserAndChecksUniqueness()
     {
         await using var db = CreateDb(nameof(Wishlist_ScopesByUserAndChecksUniqueness));

@@ -554,55 +554,6 @@ namespace CarPartsShop.API.Data
                 await db.SaveChangesAsync();
             }
 
-            // Seed ~20 realistic simulated product reviews (only when ProductReviews table is empty)
-            if (!await db.ProductReviews.AnyAsync())
-            {
-                var partsBySku = await db.Parts.AsNoTracking().ToDictionaryAsync(p => p.Sku, p => p.Id, StringComparer.OrdinalIgnoreCase);
-                var now = DateTime.UtcNow;
-
-                var reviewSeeds = new[]
-                {
-                    ("BRK-001", "seed-rev-01", "Marcus Vance", 5, "Silent and strong braking", "Installed on my F30 328i in under an hour. Zero squeal and much less dust than OEM.", true, 26),
-                    ("BRK-001", "seed-rev-02", "Elena Rostova", 5, "Exact OEM fitment", "Clipped right into the factory calipers. Braking feel is progressive and solid.", true, 18),
-                    ("BRK-001", "seed-rev-03", "Daniel Kim", 4, "Great pads for the price", "Very happy after 1,500 miles. Slightly firmer bite once warmed up.", false, 9),
-                    ("BRK-002", "seed-rev-04", "Liam O'Connor", 5, "Smooth rotors, no warping", "Coating kept the hats rust-free and paired seamlessly with ceramic pads.", true, 22),
-                    ("BRK-101", "seed-rev-05", "Sofia Martinez", 5, "Low dust on my C300", "Wheels stay noticeably cleaner and highway stops feel rock solid.", true, 19),
-                    ("BRK-101", "seed-rev-06", "Julian Ross", 4, "Solid daily driver upgrade", "Good stopping power and came with fresh hardware.", true, 4),
-                    ("BRK-102", "seed-rev-07", "Zara Ali", 4, "Reliable rear pads", "Clean packaging and easy swap on the rear axle of my A4.", true, 8),
-                    ("ENG-OF-100", "seed-rev-08", "Hannah Weber", 5, "Top-quality filter media", "Mann-Filter never disappoints. Gasket seals cleanly with no drips.", true, 21),
-                    ("ENG-OF-100", "seed-rev-09", "Chloe Bennett", 5, "Always keep spares on hand", "Bought three for regular Corolla oil changes. Genuine spec.", true, 11),
-                    ("ENG-OF-200", "seed-rev-10", "Owen Brooks", 5, "Clean fit and O-rings included", "Mahle quality matches dealer parts at half the cost.", true, 15),
-                    ("ENG-SP-010", "seed-rev-11", "Mia Tanaka", 5, "Smoother cold starts", "Pre-gapped accurately and engine idles noticeably smoother.", true, 7),
-                    ("ENG-TB-200", "seed-rev-12", "Ryan Cooper", 4, "Good reinforcement", "Teeth profile looks sharp and belt runs quiet after install.", false, 6),
-                    ("ENG-TC-300", "seed-rev-13", "Daniel Kim", 5, "Complete kit saved time", "Every guide and tensioner matched factory torque specs.", true, 14),
-                    ("SUS-003", "seed-rev-14", "Liam O'Connor", 5, "Restored factory ride", "Night and day difference over potholes on my C-Class.", true, 20),
-                    ("SUS-STR-110", "seed-rev-15", "Lucas Fischer", 4, "Quick strut saved hours", "No spring compressor needed. Ride height settled evenly.", true, 13),
-                    ("FLT-AF-001", "seed-rev-16", "Chloe Bennett", 5, "Crisp fit in the airbox", "Direct drop-in replacement. Noticeably cleaner airflow.", true, 16),
-                    ("FLT-CF-050", "seed-rev-17", "Sofia Martinez", 5, "Fresh cabin air immediately", "HEPA pleating is thick and eliminated musty AC smells.", true, 12),
-                    ("ELE-BAT-060", "seed-rev-18", "Amara Okafor", 5, "Strong cold cranking", "Dropped right in and spun the starter instantly at 28F.", true, 10),
-                    ("LGT-H7-055", "seed-rev-19", "Alex Mercer", 4, "Good stock halogen output", "Easy backup bulbs to keep in the glovebox.", true, 5),
-                    ("LGT-H7-LED", "seed-rev-20", "Mia Tanaka", 5, "Clean beam, no canbus errors", "Big visibility boost at night with crisp white color temperature.", true, 3)
-                };
-
-                foreach (var (sku, userId, author, rating, title, comment, verified, daysAgo) in reviewSeeds)
-                {
-                    if (!partsBySku.TryGetValue(sku, out var partId)) continue;
-                    db.ProductReviews.Add(new ProductReview
-                    {
-                        PartId = partId,
-                        UserId = userId,
-                        AuthorName = author,
-                        Rating = rating,
-                        Title = title,
-                        Comment = comment,
-                        VerifiedPurchase = verified,
-                        CreatedAt = now.AddDays(-daysAgo)
-                    });
-                }
-
-                await db.SaveChangesAsync();
-            }
-
             // Seed demo promo codes (only when PromoCodes table is empty)
             if (!await db.PromoCodes.AnyAsync())
             {

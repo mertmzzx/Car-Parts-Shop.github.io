@@ -21,7 +21,6 @@ import {
   FiShoppingBag,
   FiTag,
   FiLayers,
-  FiMessageSquare,
   FiEdit3,
 } from "react-icons/fi";
 import http from "../api/http";
@@ -29,7 +28,7 @@ import { useI18n } from "../i18n/I18nContext";
 import { downloadCsv } from "../utilities/csv";
 import ToastBar, { useToasts } from "../components/ToastBar";
 
-const ACTION_FILTERS = ["All", "Order", "Part", "User", "Promo", "Bundle", "Review"];
+const ACTION_FILTERS = ["All", "Order", "Part", "User", "Promo", "Bundle"];
 
 function readApiError(err) {
   const r = err?.response;
@@ -63,7 +62,6 @@ function detectCategory(action = "") {
   const a = action.toLowerCase();
   if (a.includes("bundle")) return "Bundle";
   if (a.includes("promo") || a.includes("coupon")) return "Promo";
-  if (a.includes("review")) return "Review";
   if (a.includes("order") || a.includes("shipped") || a.includes("delivered") || a.includes("cancel")) return "Order";
   if (a.includes("part") || a.includes("product") || a.includes("stock")) return "Part";
   if (a.includes("user") || a.includes("role") || a.includes("lock")) return "User";
@@ -78,7 +76,6 @@ function getLogStyle(action = "") {
   if (a.includes("role")) return { Icon: FiShield, bg: "var(--adm-primary-soft)", color: "var(--adm-primary)" };
   if (a.includes("bundle")) return { Icon: FiLayers, bg: "var(--adm-primary-soft)", color: "var(--adm-primary)" };
   if (a.includes("promo")) return { Icon: FiTag, bg: "var(--adm-amber-soft)", color: "var(--adm-amber)" };
-  if (a.includes("review")) return { Icon: FiMessageSquare, bg: "var(--adm-sky-soft)", color: "var(--adm-sky)" };
   if (a.includes("product") || a.includes("part") || a.includes("stock"))
     return { Icon: FiPackage, bg: "var(--adm-emerald-soft)", color: "var(--adm-emerald)" };
   if (a.includes("delivered")) return { Icon: FiCheckCircle, bg: "var(--adm-emerald-soft)", color: "var(--adm-emerald)" };

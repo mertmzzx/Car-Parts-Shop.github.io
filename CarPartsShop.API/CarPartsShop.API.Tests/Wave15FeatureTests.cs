@@ -105,11 +105,6 @@ public class Wave15FeatureTests
         db.Parts.AddRange(p1, p2, p3, p4, p5);
         await db.SaveChangesAsync();
 
-        db.ProductReviews.AddRange(
-            new ProductReview { PartId = p1.Id, UserId = "u1", AuthorName = "A", Rating = 5, Title = "T", Comment = "C" },
-            new ProductReview { PartId = p2.Id, UserId = "u2", AuthorName = "B", Rating = 4, Title = "T", Comment = "C" });
-        await db.SaveChangesAsync();
-
         var controller = new PartsController(db, new NoOpStorage(), new NoOpEmail(), NullLogger<PartsController>.Instance);
         var res = Assert.IsType<OkObjectResult>(await controller.GetBrands(CancellationToken.None));
         var list = ((System.Collections.IEnumerable)res.Value!).Cast<object>().ToList();
@@ -118,7 +113,6 @@ public class Wave15FeatureTests
         Assert.Equal("Bosch", list[0].GetType().GetProperty("name")!.GetValue(list[0]));
         Assert.Equal(2, list[0].GetType().GetProperty("partCount")!.GetValue(list[0]));
         Assert.Equal(1, list[0].GetType().GetProperty("inStockCount")!.GetValue(list[0]));
-        Assert.Equal(4.5, list[0].GetType().GetProperty("averageRating")!.GetValue(list[0]));
 
         // Tie on partCount=1 sorted alphabetically: Audi OE before Valeo
         Assert.Equal("Audi OE", list[1].GetType().GetProperty("name")!.GetValue(list[1]));

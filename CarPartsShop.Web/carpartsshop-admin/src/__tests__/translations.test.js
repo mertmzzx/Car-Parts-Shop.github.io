@@ -50,7 +50,6 @@ describe("i18n translations (en / bg)", () => {
       "orders",
       "products",
       "users",
-      "reviews",
       "promos",
       "bundles",
       "logs",
