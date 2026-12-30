@@ -21,6 +21,7 @@ namespace CarPartsShop.API.Data
         public DbSet<WishlistItem> WishlistItems => Set<WishlistItem>();
         public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
         public DbSet<GarageVehicle> GarageVehicles => Set<GarageVehicle>();
+        public DbSet<VehicleServiceLog> VehicleServiceLogs => Set<VehicleServiceLog>();
         public DbSet<PartBundle> PartBundles => Set<PartBundle>();
         public DbSet<PartBundleItem> PartBundleItems => Set<PartBundleItem>();
         public DbSet<StockAlert> StockAlerts => Set<StockAlert>();
@@ -170,6 +171,23 @@ namespace CarPartsShop.API.Data
                 e.Property(x => x.Engine).HasMaxLength(80);
                 e.Property(x => x.Vin).HasMaxLength(17);
                 e.HasIndex(x => x.UserId);
+            });
+
+            // VehicleServiceLog
+            modelBuilder.Entity<VehicleServiceLog>(e =>
+            {
+                e.Property(x => x.UserId).IsRequired();
+                e.Property(x => x.Title).IsRequired().HasMaxLength(120);
+                e.Property(x => x.Category).HasMaxLength(60);
+                e.Property(x => x.Notes).HasMaxLength(600);
+                e.Property(x => x.CostEur).HasColumnType("decimal(18,2)");
+                e.HasIndex(x => x.VehicleId);
+                e.HasIndex(x => x.UserId);
+
+                e.HasOne(s => s.Vehicle)
+                    .WithMany()
+                    .HasForeignKey(s => s.VehicleId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
             // PartBundle & PartBundleItem

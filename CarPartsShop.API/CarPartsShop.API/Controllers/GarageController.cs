@@ -206,5 +206,112 @@ namespace CarPartsShop.API.Controllers
             await _db.SaveChangesAsync(ct);
             return NoContent();
         }
+
+        private static VehicleServiceLogDto MapServiceLog(VehicleServiceLog log) => new()
+        {
+            Id = log.Id,
+            VehicleId = log.VehicleId,
+            ServiceDate = log.ServiceDate,
+            MileageKm = log.MileageKm,
+            Title = log.Title,
+            Category = log.Category,
+            CostEur = log.CostEur,
+            Notes = log.Notes,
+            CreatedAt = log.CreatedAt
+        };
+
+        [HttpGet("{vehicleId:int}/service-logs")]
+        public async Task<IActionResult> GetServiceLogs(int vehicleId, CancellationToken ct)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId))
+                return Unauthorized();
+
+            var vehicleExists = await _db.GarageVehicles
+                .AsNoTracking()
+                .AnyAsync(v => v.Id == vehicleId && v.UserId == userId, ct);
+
+            if (!vehicleExists)
+                return NotFound(new { message = "Vehicle not found." });
+
+            var logs = await _db.VehicleServiceLogs
+                .AsNoTracking()
+                .Where(l => l.VehicleId == vehicleId && l.UserId == userId)
+                .OrderByDescending(l => l.ServiceDate)
+                .ThenByDescending(l => l.Id)
+                .ToListAsync(ct);
+
+            var items = logs.Select(MapServiceLog).ToList();
+            return Ok(new
+            {
+                totalCostEur = GarageDomainRules.ComputeTotalServiceCost(logs),
+                totalRecords = items.Count,
+                items
+            });
+        }
+
+        [HttpPost("{vehicleId:int}/service-logs")]
+        public async Task<IActionResult> CreateServiceLog(
+            int vehicleId,
+            [FromBody] CreateVehicleServiceLogDto dto,
+            CancellationToken ct)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId))
+                return Unauthorized();
+
+            var vehicleExists = await _db.GarageVehicles
+                .AsNoTracking()
+                .AnyAsync(v => v.Id == vehicleId && v.UserId == userId, ct);
+
+            if (!vehicleExists)
+                return NotFound(new { message = "Vehicle not found." });
+
+            if (dto.CostEur < 0)
+                return BadRequest(new { message = "CostEur cannot be negative." });
+
+            var serviceDate = dto.ServiceDate.HasValue
+                ? (dto.ServiceDate.Value.Kind == DateTimeKind.Unspecified
+                    ? DateTime.SpecifyKind(dto.ServiceDate.Value, DateTimeKind.Utc)
+                    : dto.ServiceDate.Value.ToUniversalTime())
+                : DateTime.UtcNow;
+
+            var log = new VehicleServiceLog
+            {
+                VehicleId = vehicleId,
+                UserId = userId,
+                ServiceDate = serviceDate,
+                MileageKm = dto.MileageKm,
+                Title = dto.Title.Trim(),
+                Category = string.IsNullOrWhiteSpace(dto.Category) ? null : dto.Category.Trim(),
+                CostEur = Math.Round(dto.CostEur, 2, MidpointRounding.AwayFromZero),
+                Notes = string.IsNullOrWhiteSpace(dto.Notes) ? null : dto.Notes.Trim(),
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _db.VehicleServiceLogs.Add(log);
+            await _db.SaveChangesAsync(ct);
+
+            return StatusCode(StatusCodes.Status201Created, MapServiceLog(log));
+        }
+
+        [HttpDelete("{vehicleId:int}/service-logs/{logId:int}")]
+        public async Task<IActionResult> DeleteServiceLog(int vehicleId, int logId, CancellationToken ct)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId))
+                return Unauthorized();
+
+            var log = await _db.VehicleServiceLogs
+                .FirstOrDefaultAsync(l => l.Id == logId && l.VehicleId == vehicleId, ct);
+
+            if (log == null || !GarageDomainRules.IsOwner(userId, log.UserId))
+                return NotFound();
+
+            _db.VehicleServiceLogs.Remove(log);
+            await _db.SaveChangesAsync(ct);
+
+            return Ok(new { deleted = true, id = logId });
+        }
     }
 }

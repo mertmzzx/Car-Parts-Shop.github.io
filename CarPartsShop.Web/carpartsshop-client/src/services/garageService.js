@@ -84,3 +84,43 @@ export async function getMaintenanceSchedule({ mileageKm = 60000, make = "" } = 
     })),
   };
 }
+
+/** GET /api/garage/{vehicleId}/service-logs -> { totalCostEur, totalRecords, items: [...] } */
+export async function getServiceLogs(vehicleId) {
+  const { data } = await api.get(`/api/garage/${vehicleId}/service-logs`);
+  const rawItems = Array.isArray(data?.items ?? data?.Items) ? (data.items ?? data.Items) : [];
+  return {
+    totalCostEur: Number(data?.totalCostEur ?? data?.TotalCostEur ?? 0),
+    totalRecords: Number(data?.totalRecords ?? data?.TotalRecords ?? rawItems.length),
+    items: rawItems.map((it) => ({
+      id: it.id ?? it.Id,
+      vehicleId: it.vehicleId ?? it.VehicleId ?? vehicleId,
+      serviceDate: it.serviceDate ?? it.ServiceDate ?? "",
+      mileageKm: Number(it.mileageKm ?? it.MileageKm ?? 0),
+      title: String(it.title ?? it.Title ?? "").trim(),
+      category: String(it.category ?? it.Category ?? "").trim(),
+      costEur: Number(it.costEur ?? it.CostEur ?? 0),
+      notes: String(it.notes ?? it.Notes ?? "").trim(),
+      createdAt: it.createdAt ?? it.CreatedAt ?? null,
+    })),
+  };
+}
+
+/** POST /api/garage/{vehicleId}/service-logs -> 201 */
+export async function addServiceLog(vehicleId, payload) {
+  const { data } = await api.post(`/api/garage/${vehicleId}/service-logs`, {
+    serviceDate: payload.serviceDate,
+    mileageKm: Number(payload.mileageKm) || 0,
+    title: String(payload.title || "").trim(),
+    category: String(payload.category || "Maintenance").trim(),
+    costEur: Number(payload.costEur) || 0,
+    notes: String(payload.notes || "").trim(),
+  });
+  return data;
+}
+
+/** DELETE /api/garage/{vehicleId}/service-logs/{logId} -> 200 */
+export async function deleteServiceLog(vehicleId, logId) {
+  const { data } = await api.delete(`/api/garage/${vehicleId}/service-logs/${logId}`);
+  return data;
+}

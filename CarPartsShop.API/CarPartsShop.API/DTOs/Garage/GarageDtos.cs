@@ -37,4 +37,37 @@ namespace CarPartsShop.API.DTOs.Garage
 
         public bool IsDefault { get; set; }
     }
+
+    public class CreateVehicleServiceLogDto
+    {
+        public DateTime? ServiceDate { get; set; }
+
+        [Range(0, 2_000_000)]
+        public int MileageKm { get; set; }
+
+        [Required, MaxLength(120)]
+        public string Title { get; set; } = string.Empty;
+
+        [MaxLength(60)]
+        public string? Category { get; set; }
+
+        [Range(0, 999999.99)]
+        public decimal CostEur { get; set; }
+
+        [MaxLength(600)]
+        public string? Notes { get; set; }
+    }
+
+    public class VehicleServiceLogDto
+    {
+        public int Id { get; set; }
+        public int VehicleId { get; set; }
+        public DateTime ServiceDate { get; set; }
+        public int MileageKm { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public string? Category { get; set; }
+        public decimal CostEur { get; set; }
+        public string? Notes { get; set; }
+        public DateTime CreatedAt { get; set; }
+    }
 }

@@ -11,10 +11,14 @@ import {
   BsCheckCircleFill,
   BsMagic,
   BsUpcScan,
+  BsJournalText,
+  BsChevronDown,
+  BsChevronUp,
 } from "react-icons/bs";
 import { useGarage } from "../../context/GarageContext";
 import { useToast } from "../../context/ToastContext";
 import { useVehiclesData } from "../../components/VehicleSelector";
+import ServiceLogsPanel from "../../components/ServiceLogsPanel";
 import { useI18n } from "../../context/I18nContext";
 import { decodeVin } from "../../services/garageService";
 
@@ -45,6 +49,7 @@ export default function Garage() {
 
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
+  const [openLogId, setOpenLogId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [decodingVin, setDecodingVin] = useState(false);
   const [vinHint, setVinHint] = useState("");
@@ -280,6 +285,18 @@ export default function Garage() {
                     <Button
                       type="button"
                       size="sm"
+                      variant={openLogId === v.id ? "primary" : "outline-secondary"}
+                      className="rounded-pill px-3 d-inline-flex align-items-center gap-1"
+                      onClick={() => setOpenLogId((cur) => (cur === v.id ? null : v.id))}
+                      aria-expanded={openLogId === v.id}
+                    >
+                      <BsJournalText size={12} />
+                      <span>{t("serviceLog.button")}</span>
+                      {openLogId === v.id ? <BsChevronUp size={10} /> : <BsChevronDown size={10} />}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
                       variant="outline-secondary"
                       className="rounded-circle p-0 d-inline-flex align-items-center justify-content-center"
                       style={{ width: 32, height: 32 }}
@@ -303,6 +320,8 @@ export default function Garage() {
                     </Button>
                   </div>
                 </div>
+
+                {openLogId === v.id && <ServiceLogsPanel vehicle={v} />}
               </div>
             );
           })}

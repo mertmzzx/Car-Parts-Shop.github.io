@@ -89,6 +89,7 @@ export default function Header() {
   const [searching, setSearching] = useState(false);
   const [suggestions, setSuggestions] = useState([]);
   const searchWrapRef = useRef(null);
+  const searchInputRef = useRef(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10);
@@ -141,7 +142,25 @@ export default function Header() {
       }
     }
     function onKeyDown(e) {
-      if (e.key === "Escape") setSearchOpen(false);
+      if (e.key === "Escape") {
+        setSearchOpen(false);
+        return;
+      }
+      // Keyboard `/` quick-search shortcut outside editable fields
+      if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const el = document.activeElement;
+        const tag = el?.tagName?.toUpperCase();
+        const isEditable =
+          tag === "INPUT" ||
+          tag === "TEXTAREA" ||
+          tag === "SELECT" ||
+          el?.isContentEditable;
+        if (!isEditable) {
+          e.preventDefault();
+          searchInputRef.current?.focus();
+          if (query.trim().length >= 2) setSearchOpen(true);
+        }
+      }
     }
     document.addEventListener("mousedown", onDocClick);
     document.addEventListener("keydown", onKeyDown);
@@ -149,7 +168,7 @@ export default function Header() {
       document.removeEventListener("mousedown", onDocClick);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, []);
+  }, [query]);
 
   function handleLogout() {
     logout();
@@ -288,6 +307,7 @@ export default function Header() {
             <Form onSubmit={handleSearchSubmit} className="header-search" role="search">
               <BsSearch className="header-search-icon" aria-hidden="true" />
               <Form.Control
+                ref={searchInputRef}
                 type="search"
                 value={query}
                 onFocus={() => {

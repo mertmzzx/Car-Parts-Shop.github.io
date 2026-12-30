@@ -19,5 +19,8 @@ namespace CarPartsShop.API.Services
                 .Select(v => (int?)v.Id)
                 .FirstOrDefault();
         }
+
+        public static decimal ComputeTotalServiceCost(IEnumerable<VehicleServiceLog> logs) =>
+            Math.Round(logs.Sum(l => Math.Max(0m, l.CostEur)), 2, MidpointRounding.AwayFromZero);
     }
 }

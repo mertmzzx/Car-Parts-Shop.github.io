@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Button,
   Modal,
@@ -98,6 +99,8 @@ export default function Products() {
   const { user } = useAuth();
   const { t, formatCurrency } = useI18n();
   const { toasts, notify, dismiss } = useToasts();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const lowStockOnly = searchParams.get("stock") === "low";
 
   const roles = useMemo(() => (Array.isArray(user?.roles) ? user.roles : []), [user]);
   const isAdmin = roles.includes("Administrator");
@@ -194,35 +197,51 @@ export default function Products() {
     })();
   }, [notify, t]);
 
+  const clearLowStockFilter = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete("stock");
+    setSearchParams(next, { replace: true });
+    setPage(1);
+  };
+
   const loadProducts = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
       const res = await http.get("/api/parts", {
         params: {
-          page,
-          pageSize,
+          page: lowStockOnly ? 1 : page,
+          pageSize: lowStockOnly ? 100 : pageSize,
           q: debouncedSearch || undefined,
           categoryId: categoryFilter || undefined,
           sort: sort || undefined,
         },
       });
 
-      let totalCount = Number(res.headers?.["x-total-count"]);
-      if (!Number.isFinite(totalCount) || totalCount <= 0) {
-        const bodyTotal = res.data?.total ?? res.data?.Total;
-        totalCount = Number(bodyTotal) || 0;
-      }
-      setTotal(totalCount);
-
       const items = Array.isArray(res.data) ? res.data : res.data?.items ?? [];
-      setProducts(items.map(mapProduct));
+      const mapped = items.map(mapProduct);
+
+      if (lowStockOnly) {
+        const filtered = mapped
+          .filter((p) => p.quantityInStock <= 10)
+          .sort((a, b) => a.quantityInStock - b.quantityInStock);
+        setProducts(filtered);
+        setTotal(filtered.length);
+      } else {
+        let totalCount = Number(res.headers?.["x-total-count"]);
+        if (!Number.isFinite(totalCount) || totalCount <= 0) {
+          const bodyTotal = res.data?.total ?? res.data?.Total;
+          totalCount = Number(bodyTotal) || 0;
+        }
+        setTotal(totalCount);
+        setProducts(mapped);
+      }
     } catch (err) {
       setError(t("products.loadError", { error: readApiError(err) }));
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, debouncedSearch, categoryFilter, sort, t]);
+  }, [page, pageSize, debouncedSearch, categoryFilter, sort, lowStockOnly, t]);
 
   useEffect(() => {
     loadProducts();
@@ -724,6 +743,18 @@ export default function Products() {
           </InputGroup>
 
           <div className="adm-toolbar-filters">
+            {lowStockOnly && (
+              <button
+                type="button"
+                className="adm-pill adm-pill-amber border-0 adm-removable-pill"
+                onClick={clearLowStockFilter}
+                title={t("products.clearLowStockFilter")}
+              >
+                <span className="adm-pill-dot" />
+                <span>{t("products.lowStockFilterPill")}</span>
+                <FiX size={12} aria-hidden="true" />
+              </button>
+            )}
             <Form.Select
               size="sm"
               className="adm-filter-select"

@@ -189,6 +189,27 @@ function RevenueAreaChart({ series, days, formatCurrency, locale, t }) {
 
   const hasData = normalized.length > 0 && (totalRevenue > 0 || totalOrders > 0);
 
+  const avgDailyRevenue = totalRevenue / Math.max(Number(days) || 1, normalized.length || 1);
+
+  const bestDay = useMemo(() => {
+    if (!normalized.length) return null;
+    let best = normalized[0];
+    for (const pt of normalized) {
+      if (pt.revenue > best.revenue) best = pt;
+    }
+    return best.revenue > 0 ? best : null;
+  }, [normalized]);
+
+  const ordersDelta = useMemo(() => {
+    if (normalized.length < 2) return null;
+    const mid = Math.floor(normalized.length / 2);
+    const firstHalf = normalized.slice(0, mid).reduce((s, p) => s + p.orders, 0);
+    const secondHalf = normalized.slice(mid).reduce((s, p) => s + p.orders, 0);
+    const diff = secondHalf - firstHalf;
+    const pct = firstHalf > 0 ? Math.round((diff / firstHalf) * 100) : null;
+    return { diff, pct, firstHalf, secondHalf };
+  }, [normalized]);
+
   if (!hasData) {
     return (
       <div className="adm-empty py-5">
@@ -250,8 +271,46 @@ function RevenueAreaChart({ series, days, formatCurrency, locale, t }) {
         </div>
         <div className="adm-chart-stat">
           <span className="adm-chart-stat-label">{t("dashboard.analytics.periodOrders")}</span>
-          <span className="adm-chart-stat-value">{totalOrders}</span>
+          <div className="d-flex align-items-center gap-2">
+            <span className="adm-chart-stat-value">{totalOrders}</span>
+            {ordersDelta && (
+              <span
+                className={`adm-pill tabular-nums ${
+                  ordersDelta.diff > 0
+                    ? "adm-pill-emerald"
+                    : ordersDelta.diff < 0
+                    ? "adm-pill-rose"
+                    : "adm-pill-neutral"
+                }`}
+                style={{ padding: "2px 8px", fontSize: "0.7rem" }}
+                title={t("dashboard.analytics.deltaTooltip", {
+                  prev: ordersDelta.firstHalf,
+                  curr: ordersDelta.secondHalf,
+                })}
+              >
+                {ordersDelta.diff > 0 ? "+" : ""}
+                {ordersDelta.pct !== null ? `${ordersDelta.pct}%` : ordersDelta.diff}
+              </span>
+            )}
+          </div>
         </div>
+        <div className="adm-chart-stat">
+          <span className="adm-chart-stat-label">{t("dashboard.analytics.avgDaily")}</span>
+          <span className="adm-chart-stat-value adm-chart-stat-sm">
+            {t("dashboard.analytics.perDay", { amount: formatCurrency(avgDailyRevenue) })}
+          </span>
+        </div>
+        {bestDay && (
+          <div className="adm-chart-stat ms-auto-md">
+            <span className="adm-chart-stat-label">{t("dashboard.analytics.bestDay")}</span>
+            <span className="small fw-semibold tabular-nums" style={{ color: "var(--adm-text-secondary)" }}>
+              {t("dashboard.analytics.bestDayValue", {
+                amount: formatCurrency(bestDay.revenue),
+                date: String(bestDay.date).slice(0, 10),
+              })}
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="adm-rev-chart-wrap" onMouseLeave={() => setHoverIdx(null)}>
@@ -917,6 +976,7 @@ export default function Dashboard() {
           meta: t("dashboard.kpi.lowStockMeta", { count: catalogTotal }),
           tone: (summary.lowStockCount ?? 0) > 0 ? "rose" : "amber",
           Icon: FiAlertTriangle,
+          onClick: () => navigate("/products?stock=low"),
         },
       ]
     : [
@@ -1053,9 +1113,24 @@ export default function Dashboard() {
 
       {/* KPI Cards */}
       <Row className="g-3 mb-4 adm-stagger">
-        {kpiCards.map(({ key, label, value, meta, tone, Icon }) => (
+        {kpiCards.map(({ key, label, value, meta, tone, Icon, onClick }) => (
           <Col key={key} xs={12} sm={6} xl={3}>
-            <div className={`adm-kpi-card adm-kpi-${tone}`}>
+            <div
+              className={`adm-kpi-card adm-kpi-${tone}${onClick ? " is-clickable" : ""}`}
+              onClick={onClick}
+              role={onClick ? "button" : undefined}
+              tabIndex={onClick ? 0 : undefined}
+              onKeyDown={
+                onClick
+                  ? (e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onClick();
+                      }
+                    }
+                  : undefined
+              }
+            >
               <div className="adm-kpi-top">
                 <div className="adm-kpi-label">{label}</div>
                 <div className="adm-kpi-icon" aria-hidden="true">
@@ -1490,9 +1565,9 @@ export default function Dashboard() {
                   variant="outline-primary"
                   size="sm"
                   className="d-inline-flex align-items-center gap-1"
-                  onClick={() => navigate("/products")}
+                  onClick={() => navigate("/products?stock=low")}
                 >
-                  <span>{t("dashboard.lowStockWidget.viewCatalog")}</span>
+                  <span>{t("dashboard.lowStockWidget.viewAllLow")}</span>
                   <FiArrowRight size={13} aria-hidden="true" />
                 </Button>
               </div>

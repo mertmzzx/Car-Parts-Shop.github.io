@@ -3520,3 +3520,23 @@ select::-ms-expand {
     display: none;
   }
 }
+
+/* ==========================================================================
+   Wave 10: Service History Log Panel
+   ========================================================================== */
+.service-log-form {
+  padding: 0.85rem;
+  border-radius: var(--ssp-radius-sm);
+  background: var(--ssp-surface);
+  border: 1px dashed var(--ssp-border-strong);
+}
+.service-log-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--ssp-radius-sm);
+  background: var(--ssp-surface);
+  border: 1px solid var(--ssp-border);
+}

@@ -3707,3 +3707,38 @@ button:disabled {
   padding: 2px 6px;
   font-size: 0.72rem;
 }
+
+/* =====================================================================
+   Wave 10: Revenue Analytics Metrics, Clickable KPI & Low Stock Pill
+   ===================================================================== */
+.adm-chart-stat-sm {
+  font-size: 1.05rem;
+}
+
+@media (min-width: 768px) {
+  .ms-auto-md {
+    margin-left: auto;
+    text-align: right;
+  }
+}
+
+.adm-kpi-card.is-clickable {
+  cursor: pointer;
+}
+
+.adm-kpi-card.is-clickable:focus-visible {
+  outline: 2px solid var(--adm-primary);
+  outline-offset: 2px;
+}
+
+.adm-removable-pill {
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.adm-removable-pill:hover {
+  opacity: 0.85;
+  transform: translateY(-1px);
+}
