@@ -273,12 +273,29 @@ namespace CarPartsShop.API.Controllers
         [HttpGet("logs")]
         public async Task<ActionResult<IEnumerable<AdminLogDto>>> GetLogs(
             [FromQuery] int take = 10,
+            [FromQuery] string? q = null,
+            [FromQuery] string? action = null,
             CancellationToken ct = default)
         {
-            take = (take <= 0 || take > 50) ? 10 : take;
+            take = StockAlertDomainRules.ClampLogTake(take);
 
-            var logs = await _db.AdminLogs
-                .AsNoTracking()
+            var query = _db.AdminLogs.AsNoTracking();
+
+            if (!string.IsNullOrWhiteSpace(action))
+            {
+                var actionLower = action.Trim().ToLower();
+                query = query.Where(l => l.Action.ToLower().StartsWith(actionLower) || l.Action.ToLower() == actionLower);
+            }
+
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                var term = q.Trim().ToLower();
+                query = query.Where(l =>
+                    l.Action.ToLower().Contains(term) ||
+                    l.PerformedByEmail.ToLower().Contains(term));
+            }
+
+            var logs = await query
                 .OrderByDescending(l => l.Timestamp)
                 .Take(take)
                 .Select(l => new AdminLogDto

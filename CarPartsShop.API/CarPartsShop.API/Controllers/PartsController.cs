@@ -16,11 +16,19 @@ namespace CarPartsShop.API.Controllers
     {
         private readonly AppDbContext _db;
         private readonly IFileStorageService _storage;
+        private readonly IEmailService _emailService;
+        private readonly ILogger<PartsController> _logger;
 
-        public PartsController(AppDbContext db, IFileStorageService storage)
+        public PartsController(
+            AppDbContext db,
+            IFileStorageService storage,
+            IEmailService emailService,
+            ILogger<PartsController> logger)
         {
             _db = db;
             _storage = storage;
+            _emailService = emailService;
+            _logger = logger;
         }
 
         [HttpGet]
@@ -110,6 +118,32 @@ namespace CarPartsShop.API.Controllers
                 pageSize,
                 total,
                 items
+            });
+        }
+
+        [AllowAnonymous]
+        [HttpGet("stats")]
+        public async Task<ActionResult<CatalogStatsDto>> GetCatalogStats(CancellationToken ct)
+        {
+            var totalParts = await _db.Parts.AsNoTracking().CountAsync(ct);
+            var inStockParts = await _db.Parts.AsNoTracking().CountAsync(p => p.QuantityInStock > 0, ct);
+            var totalCategories = await _db.Categories.AsNoTracking().CountAsync(ct);
+            var totalBrands = await _db.Parts.AsNoTracking()
+                .Where(p => p.Brand != null && p.Brand != "")
+                .Select(p => p.Brand!)
+                .Distinct()
+                .CountAsync(ct);
+            var totalBundles = await _db.PartBundles.AsNoTracking().CountAsync(b => b.IsActive, ct);
+            var totalReviews = await _db.ProductReviews.AsNoTracking().CountAsync(ct);
+
+            return Ok(new CatalogStatsDto
+            {
+                TotalParts = totalParts,
+                InStockParts = inStockParts,
+                TotalCategories = totalCategories,
+                TotalBrands = totalBrands,
+                TotalBundles = totalBundles,
+                TotalReviews = totalReviews
             });
         }
 
@@ -364,6 +398,8 @@ namespace CarPartsShop.API.Controllers
             if (!categoryExists)
                 return BadRequest($"Category {dto.CategoryId} does not exist.");
 
+            var previousStock = part.QuantityInStock;
+
             part.Name = dto.Name.Trim();
             part.Description = dto.Description?.Trim();
             part.ImageUrl = dto.ImageUrl?.Trim();
@@ -388,6 +424,39 @@ namespace CarPartsShop.API.Controllers
                     title: "Concurrency conflict",
                     detail: "This part was modified by another request. Please refresh and try again.",
                     statusCode: StatusCodes.Status409Conflict);
+            }
+
+            if (StockAlertDomainRules.IsRestockTransition(previousStock, part.QuantityInStock))
+            {
+                var pendingAlerts = await _db.StockAlerts
+                    .Where(s => s.PartId == part.Id && s.NotifiedAt == null)
+                    .ToListAsync(ct);
+
+                if (pendingAlerts.Count > 0)
+                {
+                    var notifiedAt = DateTime.UtcNow;
+                    foreach (var alert in pendingAlerts)
+                        alert.NotifiedAt = notifiedAt;
+
+                    await _db.SaveChangesAsync(ct);
+
+                    foreach (var alert in pendingAlerts)
+                    {
+                        try
+                        {
+                            await _emailService.SendBackInStockEmailAsync(
+                                alert.Email,
+                                part.Id,
+                                part.Name,
+                                part.Sku,
+                                CancellationToken.None);
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogWarning(ex, "Back-in-stock email failed for Part #{PartId} to {Email}.", part.Id, alert.Email);
+                        }
+                    }
+                }
             }
 
             await LogAdminAction($"Updated product {part.Name} (ID: {part.Id})", ct);

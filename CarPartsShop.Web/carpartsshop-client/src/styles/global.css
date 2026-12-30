@@ -3136,3 +3136,107 @@ select::-ms-expand {
   border-radius: 50%;
   border: 2px solid var(--ssp-surface);
 }
+
+/* ==========================================================================
+   Wave 4: Toast Notifications, Stock Alert Card, FAQ Accordion
+   ========================================================================== */
+
+.ssp-toast-stack {
+  position: fixed;
+  top: calc(var(--header-height) + 12px);
+  right: 16px;
+  z-index: 2050;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  max-width: 340px;
+  width: calc(100vw - 32px);
+  pointer-events: none;
+}
+.ssp-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--ssp-radius-md);
+  background: var(--ssp-surface);
+  color: var(--ssp-text);
+  border: 1px solid var(--ssp-border);
+  box-shadow: var(--ssp-shadow-lg);
+  font-size: 0.85rem;
+  font-weight: 600;
+  animation: fadeSlideUp 0.22s var(--ssp-ease) both;
+}
+.ssp-toast.is-success .ssp-toast-icon { color: #059669; }
+.ssp-toast.is-info .ssp-toast-icon { color: var(--ssp-primary); }
+.ssp-toast.is-warning .ssp-toast-icon { color: #d97706; }
+.ssp-toast.is-error .ssp-toast-icon { color: #dc2626; }
+.ssp-toast.is-success { border-left: 3.5px solid #059669; }
+.ssp-toast.is-info { border-left: 3.5px solid var(--ssp-primary); }
+.ssp-toast.is-warning { border-left: 3.5px solid #d97706; }
+.ssp-toast.is-error { border-left: 3.5px solid #dc2626; }
+.ssp-toast-msg {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+.ssp-toast-close {
+  border: 0;
+  background: transparent;
+  color: var(--ssp-text-muted);
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+.ssp-toast-close:hover {
+  color: var(--ssp-text);
+}
+@media (max-width: 575.98px) {
+  .ssp-toast-stack {
+    top: auto;
+    bottom: 18px;
+    left: 16px;
+    right: 16px;
+    width: auto;
+    max-width: none;
+  }
+}
+
+/* Back-in-Stock Notify Me Card */
+.stock-alert-card {
+  padding: 1.15rem 1.25rem;
+  border-radius: var(--ssp-radius-md);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  background: rgba(245, 158, 11, 0.06);
+}
+[data-theme="dark"] .stock-alert-card {
+  background: rgba(245, 158, 11, 0.1);
+  border-color: rgba(245, 158, 11, 0.32);
+}
+
+/* FAQ Accordion Polish */
+.faq-accordion .accordion-item {
+  background: transparent;
+  border-color: var(--ssp-border);
+}
+.faq-accordion .accordion-button {
+  background: transparent;
+  color: var(--ssp-text);
+  font-weight: 600;
+  font-size: 0.95rem;
+  padding-left: 0;
+  padding-right: 0;
+  box-shadow: none !important;
+}
+.faq-accordion .accordion-button:not(.collapsed) {
+  color: var(--ssp-primary);
+}
+.faq-accordion .accordion-body {
+  padding-left: 0;
+  padding-right: 0;
+}
+[data-theme="dark"] .faq-accordion .accordion-button::after {
+  filter: invert(1) grayscale(100%) brightness(180%);
+}

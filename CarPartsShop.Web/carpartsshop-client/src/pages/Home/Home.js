@@ -17,7 +17,7 @@ import {
   BsCarFront,
   BsArrowRepeat,
 } from "react-icons/bs";
-import { getProducts } from "../../services/productService";
+import { getProducts, getCatalogStats } from "../../services/productService";
 import { getBundles } from "../../services/bundleService";
 import { useCart } from "../../context/CartContext";
 import { useI18n } from "../../context/I18nContext";
@@ -51,6 +51,12 @@ export default function Home() {
   const { data: bundlesData = [] } = useQuery({
     queryKey: ["bundles"],
     queryFn: getBundles,
+    staleTime: 5 * 60_000,
+  });
+
+  const { data: stats } = useQuery({
+    queryKey: ["catalog-stats"],
+    queryFn: getCatalogStats,
     staleTime: 5 * 60_000,
   });
 
@@ -138,16 +144,28 @@ export default function Home() {
 
               <div className="hero-stat-bar">
                 <div>
-                  <div className="hero-stat-value tabular-nums">12k+</div>
+                  <div className="hero-stat-value tabular-nums">
+                    {stats?.totalParts > 0 ? stats.totalParts : "—"}
+                  </div>
                   <div className="hero-stat-label">{t("home.statParts")}</div>
                 </div>
                 <div>
-                  <div className="hero-stat-value tabular-nums">28+</div>
+                  <div className="hero-stat-value tabular-nums">
+                    {stats?.totalBrands > 0 ? stats.totalBrands : "—"}
+                  </div>
                   <div className="hero-stat-label">{t("home.statBrands")}</div>
                 </div>
                 <div>
-                  <div className="hero-stat-value tabular-nums">4.9★</div>
-                  <div className="hero-stat-label">{t("home.statRating")}</div>
+                  <div className="hero-stat-value tabular-nums">
+                    {stats?.totalBundles ?? bundlesData.length}
+                  </div>
+                  <div className="hero-stat-label">{t("home.statBundles")}</div>
+                </div>
+                <div>
+                  <div className="hero-stat-value tabular-nums">
+                    {stats?.totalReviews ?? 0}
+                  </div>
+                  <div className="hero-stat-label">{t("home.statReviews")}</div>
                 </div>
               </div>
             </Col>

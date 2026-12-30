@@ -89,6 +89,23 @@ namespace CarPartsShop.API.Services
             await SendAsync(toEmail, $"CarPartsShop Order Confirmation #{orderId}", html, $"order-{orderId}", ct);
         }
 
+        public async Task SendBackInStockEmailAsync(
+            string toEmail,
+            int partId,
+            string partName,
+            string partSku,
+            CancellationToken ct = default)
+        {
+            var safeName = WebUtility.HtmlEncode(partName);
+            var safeSku = WebUtility.HtmlEncode(partSku);
+            var html =
+                $"<h2>Back in Stock: {safeName}</h2>" +
+                $"<p>Good news! <strong>{safeName}</strong> (SKU: {safeSku}) is back in stock at CarPartsShop.</p>" +
+                "<p>Visit our store to reserve yours while supplies last.</p>";
+
+            await SendAsync(toEmail, $"Back in stock: {partName}", html, $"stock-alert-{partId}", ct);
+        }
+
         private async Task SendAsync(
             string toEmail,
             string subject,

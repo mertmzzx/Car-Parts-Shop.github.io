@@ -30,6 +30,7 @@ import {
   BsPatchCheckFill,
   BsTrash,
   BsArrowLeftRight,
+  BsBell,
 } from "react-icons/bs";
 import {
   getProductById,
@@ -37,12 +38,14 @@ import {
   getPartReviews,
   createPartReview,
   deletePartReview,
+  subscribeStockAlert,
 } from "../../services/productService";
 import { useCart } from "../../context/CartContext";
 import { useAuth } from "../../context/AuthContext";
 import { useWishlist } from "../../context/WishlistContext";
 import { useCompare } from "../../context/CompareContext";
 import { useGarage } from "../../context/GarageContext";
+import { useToast } from "../../context/ToastContext";
 import { useI18n } from "../../context/I18nContext";
 import { translateCategoryName } from "../../i18n/translations";
 import ProductCard from "../../components/ProductCard";
@@ -72,15 +75,26 @@ export default function ProductDetail() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { add } = useCart();
-  const { isAuthenticated } = useAuth() ?? {};
+  const { isAuthenticated, user } = useAuth() ?? {};
   const { has: inWishlist, toggle: toggleWishlist } = useWishlist();
   const { has: inCompare, toggle: toggleCompare, isFull: compareFull, max: compareMax } = useCompare();
   const { activeVehicle, checkFitment } = useGarage();
+  const toast = useToast();
   const { t, lang } = useI18n();
 
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
   const [heartPop, setHeartPop] = useState(false);
+
+  // Back-in-stock alert state
+  const [alertEmail, setAlertEmail] = useState(user?.email || "");
+  const [alertLoading, setAlertLoading] = useState(false);
+  const [alertDone, setAlertDone] = useState("");
+  const [alertErr, setAlertErr] = useState("");
+
+  useEffect(() => {
+    if (user?.email && !alertEmail) setAlertEmail(user.email);
+  }, [user?.email, alertEmail]);
 
   // Review form state
   const [rating, setRating] = useState(5);
@@ -124,6 +138,8 @@ export default function ProductDetail() {
     setQty(1);
     setRevError("");
     setRevOk("");
+    setAlertDone("");
+    setAlertErr("");
   }, [id]);
 
   // Record recently viewed snapshot
@@ -180,6 +196,7 @@ export default function ProductDetail() {
   function handleAddToCart() {
     if (!p || !inStock) return;
     add(p, qty);
+    toast.success(t("toasts.addedToCart", { name: p.name }));
     setAdded(true);
     clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setAdded(false), 1400);
@@ -191,10 +208,32 @@ export default function ProductDetail() {
 
   function handleWishlistToggle() {
     if (!p) return;
-    toggleWishlist(p);
+    const saved = toggleWishlist(p);
+    toast.info(t(saved ? "toasts.wishlistAdded" : "toasts.wishlistRemoved", { name: p.name }));
     setHeartPop(true);
     clearTimeout(popRef.current);
     popRef.current = setTimeout(() => setHeartPop(false), 360);
+  }
+
+  async function handleStockAlert(e) {
+    e.preventDefault();
+    setAlertErr("");
+    setAlertDone("");
+    const email = alertEmail.trim();
+    if (!email || !email.includes("@")) {
+      setAlertErr(t("stockAlert.invalidEmail"));
+      return;
+    }
+    setAlertLoading(true);
+    try {
+      await subscribeStockAlert(id, email);
+      setAlertDone(t("stockAlert.success", { email }));
+      toast.success(t("toasts.stockAlertOk"));
+    } catch {
+      setAlertErr(t("stockAlert.error"));
+    } finally {
+      setAlertLoading(false);
+    }
   }
 
   async function handleSubmitReview(e) {
@@ -427,87 +466,146 @@ export default function ProductDetail() {
               {p.description || t("product.defaultDesc")}
             </p>
 
-            {/* Qty + Add + Wishlist */}
-            <div className="d-flex flex-wrap align-items-center gap-3 mb-4">
-              <div className="qty-stepper" aria-label={t("product.quantity")}>
-                <button
-                  type="button"
-                  disabled={!inStock || qty <= 1}
-                  onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  aria-label={t("product.decreaseQty")}
+            {/* Qty + Add + Wishlist OR Back-in-Stock Notify Me */}
+            {inStock ? (
+              <div className="d-flex flex-wrap align-items-center gap-3 mb-4">
+                <div className="qty-stepper" aria-label={t("product.quantity")}>
+                  <button
+                    type="button"
+                    disabled={qty <= 1}
+                    onClick={() => setQty((q) => Math.max(1, q - 1))}
+                    aria-label={t("product.decreaseQty")}
+                  >
+                    −
+                  </button>
+                  <input
+                    type="number"
+                    min={1}
+                    max={maxQty}
+                    value={qty}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      if (Number.isNaN(v)) return;
+                      setQty(Math.min(Math.max(Math.round(v), 1), maxQty));
+                    }}
+                    aria-label={t("product.quantity")}
+                  />
+                  <button
+                    type="button"
+                    disabled={qty >= maxQty}
+                    onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
+                    aria-label={t("product.increaseQty")}
+                  >
+                    +
+                  </button>
+                </div>
+
+                <Button
+                  size="lg"
+                  onClick={handleAddToCart}
+                  className={`${added ? "btn-success" : "btn-brand"} px-4 d-inline-flex align-items-center gap-2`}
                 >
-                  −
-                </button>
-                <input
-                  type="number"
-                  min={inStock ? 1 : 0}
-                  max={maxQty}
-                  value={qty}
-                  disabled={!inStock}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    if (Number.isNaN(v)) return;
-                    setQty(Math.min(Math.max(Math.round(v), inStock ? 1 : 0), maxQty));
+                  {added ? (
+                    <>
+                      <BsCheck2 size={20} /> {t("product.addedToCart")}
+                    </>
+                  ) : (
+                    <>
+                      <BsCartPlus size={18} /> {t("product.addToCart")}
+                    </>
+                  )}
+                </Button>
+
+                <Button
+                  size="lg"
+                  variant={isSaved ? "danger" : "outline-secondary"}
+                  onClick={handleWishlistToggle}
+                  className={`d-inline-flex align-items-center gap-2${heartPop ? " is-popping" : ""}`}
+                  aria-pressed={isSaved}
+                >
+                  {isSaved ? <BsHeartFill size={17} /> : <BsHeart size={17} />}
+                  <span>{isSaved ? t("wishlist.saved") : t("wishlist.addToWishlist")}</span>
+                </Button>
+
+                <Button
+                  size="lg"
+                  variant={isComparing ? "primary" : "outline-secondary"}
+                  disabled={!isComparing && compareFull}
+                  onClick={() => {
+                    toggleCompare(p);
+                    toast.info(t(isComparing ? "toasts.compareRemoved" : "toasts.compareAdded"));
                   }}
-                  aria-label={t("product.quantity")}
-                />
-                <button
-                  type="button"
-                  disabled={!inStock || qty >= maxQty}
-                  onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
-                  aria-label={t("product.increaseQty")}
+                  className="d-inline-flex align-items-center gap-2"
+                  aria-pressed={isComparing}
+                  title={
+                    !isComparing && compareFull
+                      ? t("compare.maxReached", { max: compareMax })
+                      : undefined
+                  }
                 >
-                  +
-                </button>
+                  <BsArrowLeftRight size={16} />
+                  <span>{isComparing ? t("compare.added") : t("compare.add")}</span>
+                </Button>
               </div>
+            ) : (
+              <div className="stock-alert-card mb-4">
+                <div className="d-flex align-items-center gap-2 fw-bold mb-1">
+                  <BsBell className="text-warning" size={16} />
+                  <span>{t("stockAlert.title")}</span>
+                </div>
+                <p className="small text-muted mb-3">{t("stockAlert.subtitle")}</p>
 
-              <Button
-                size="lg"
-                onClick={handleAddToCart}
-                disabled={!inStock}
-                className={`${added ? "btn-success" : "btn-brand"} px-4 d-inline-flex align-items-center gap-2`}
-              >
-                {added ? (
-                  <>
-                    <BsCheck2 size={20} /> {t("product.addedToCart")}
-                  </>
-                ) : inStock ? (
-                  <>
-                    <BsCartPlus size={18} /> {t("product.addToCart")}
-                  </>
+                {alertDone ? (
+                  <Alert variant="success" className="py-2 small mb-0 d-flex align-items-center gap-2">
+                    <BsCheckCircleFill /> {alertDone}
+                  </Alert>
                 ) : (
-                  t("common.unavailable")
+                  <Form onSubmit={handleStockAlert} className="d-flex flex-wrap gap-2">
+                    <Form.Control
+                      type="email"
+                      value={alertEmail}
+                      onChange={(e) => setAlertEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      required
+                      style={{ maxWidth: 280 }}
+                    />
+                    <Button type="submit" className="btn-brand px-4" disabled={alertLoading}>
+                      {alertLoading ? (
+                        <>
+                          <Spinner as="span" animation="border" size="sm" className="me-2" />
+                          {t("stockAlert.submitting")}
+                        </>
+                      ) : (
+                        t("stockAlert.button")
+                      )}
+                    </Button>
+                  </Form>
                 )}
-              </Button>
+                {alertErr && <div className="small text-danger mt-2">{alertErr}</div>}
 
-              <Button
-                size="lg"
-                variant={isSaved ? "danger" : "outline-secondary"}
-                onClick={handleWishlistToggle}
-                className={`d-inline-flex align-items-center gap-2${heartPop ? " is-popping" : ""}`}
-                aria-pressed={isSaved}
-              >
-                {isSaved ? <BsHeartFill size={17} /> : <BsHeart size={17} />}
-                <span>{isSaved ? t("wishlist.saved") : t("wishlist.addToWishlist")}</span>
-              </Button>
-
-              <Button
-                size="lg"
-                variant={isComparing ? "primary" : "outline-secondary"}
-                disabled={!isComparing && compareFull}
-                onClick={() => toggleCompare(p)}
-                className="d-inline-flex align-items-center gap-2"
-                aria-pressed={isComparing}
-                title={
-                  !isComparing && compareFull
-                    ? t("compare.maxReached", { max: compareMax })
-                    : undefined
-                }
-              >
-                <BsArrowLeftRight size={16} />
-                <span>{isComparing ? t("compare.added") : t("compare.add")}</span>
-              </Button>
-            </div>
+                <div className="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
+                  <Button
+                    size="sm"
+                    variant={isSaved ? "danger" : "outline-secondary"}
+                    onClick={handleWishlistToggle}
+                    className="d-inline-flex align-items-center gap-1"
+                  >
+                    {isSaved ? <BsHeartFill size={13} /> : <BsHeart size={13} />}
+                    <span>{isSaved ? t("wishlist.saved") : t("wishlist.addToWishlist")}</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={isComparing ? "primary" : "outline-secondary"}
+                    disabled={!isComparing && compareFull}
+                    onClick={() => toggleCompare(p)}
+                    className="d-inline-flex align-items-center gap-1"
+                  >
+                    <BsArrowLeftRight size={13} />
+                    <span>{isComparing ? t("compare.added") : t("compare.add")}</span>
+                  </Button>
+                </div>
+              </div>
+            )}
 
             {/* Perks */}
             <div className="pd-perks-grid pt-3 border-top">

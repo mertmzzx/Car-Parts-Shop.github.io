@@ -6,6 +6,7 @@ import { ThemeProvider } from "../context/ThemeContext";
 import { WishlistProvider } from "../context/WishlistContext";
 import { CompareProvider } from "../context/CompareContext";
 import { GarageProvider } from "../context/GarageContext";
+import { ToastProvider } from "../context/ToastContext";
 import ErrorBoundary from "../components/ErrorBoundary";
 
 const queryClient = new QueryClient({
@@ -33,15 +34,17 @@ export default function Providers({ children }) {
       <I18nProvider>
         <ErrorBoundary>
           <QueryClientProvider client={queryClient}>
-            <AuthProvider>
-              <GarageProvider>
-                <WishlistProvider>
-                  <CompareProvider>
-                    <CartProvider>{children}</CartProvider>
-                  </CompareProvider>
-                </WishlistProvider>
-              </GarageProvider>
-            </AuthProvider>
+            <ToastProvider>
+              <AuthProvider>
+                <GarageProvider>
+                  <WishlistProvider>
+                    <CompareProvider>
+                      <CartProvider>{children}</CartProvider>
+                    </CompareProvider>
+                  </WishlistProvider>
+                </GarageProvider>
+              </AuthProvider>
+            </ToastProvider>
           </QueryClientProvider>
         </ErrorBoundary>
       </I18nProvider>

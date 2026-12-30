@@ -26,6 +26,7 @@ import {
   FiCopy,
   FiLink,
   FiTag,
+  FiCheck,
 } from "react-icons/fi";
 import http from "../api/http";
 import { useI18n } from "../i18n/I18nContext";
@@ -56,6 +57,49 @@ function getStatusPillClass(status) {
   if (k === "delivered") return "adm-pill adm-pill-delivered";
   if (k === "cancelled" || k === "canceled") return "adm-pill adm-pill-cancelled";
   return "adm-pill adm-pill-neutral";
+}
+
+const STEPPER_STEPS = ["Pending", "Processing", "Shipped", "Delivered"];
+
+function OrderStatusStepper({ status, t }) {
+  const norm = String(status || "").toLowerCase();
+  const isCancelled = norm === "cancelled" || norm === "canceled";
+
+  if (isCancelled) {
+    return (
+      <div className="adm-stepper-cancelled mb-4" role="status">
+        <FiXCircle size={17} aria-hidden="true" />
+        <span>{t("orders.stepper.cancelledNotice")}</span>
+      </div>
+    );
+  }
+
+  let activeIdx = 0;
+  if (norm === "processing") activeIdx = 1;
+  else if (norm === "shipped") activeIdx = 2;
+  else if (norm === "delivered") activeIdx = 3;
+
+  return (
+    <div className="adm-stepper mb-4" role="list" aria-label={t("orders.stepper.label")}>
+      {STEPPER_STEPS.map((step, idx) => {
+        const done = idx < activeIdx || (norm === "delivered" && idx === 3);
+        const current = idx === activeIdx && norm !== "delivered";
+        return (
+          <div
+            key={step}
+            role="listitem"
+            className={`adm-step${done ? " is-done" : ""}${current ? " is-current" : ""}`}
+          >
+            {idx > 0 && <span className="adm-step-line" aria-hidden="true" />}
+            <span className="adm-step-node" aria-hidden="true">
+              {done ? <FiCheck size={13} /> : idx + 1}
+            </span>
+            <span className="adm-step-label">{t(`orders.stepper.${step}`)}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 function PrintableInvoice({ order, formatCurrency, locale, t }) {
@@ -683,6 +727,9 @@ export default function Orders() {
             </Modal.Header>
 
             <Modal.Body>
+              {/* Visual Status Timeline Stepper */}
+              <OrderStatusStepper status={selectedOrder.status} t={t} />
+
               {/* Quick-Copy Strip */}
               <div className="adm-quick-copy-strip mb-3">
                 <button

@@ -87,3 +87,28 @@ export async function deletePartReview(partId, reviewId) {
   const { data } = await api.delete(`${PRODUCTS_PATH}/${partId}/reviews/${reviewId}`);
   return data;
 }
+
+/** GET /api/parts/stats -> { totalParts, inStockParts, totalCategories, totalBrands, totalBundles, totalReviews } */
+export async function getCatalogStats() {
+  const { data } = await api.get(`${PRODUCTS_PATH}/stats`);
+  return {
+    totalParts: Number(data?.totalParts ?? data?.TotalParts ?? 0),
+    inStockParts: Number(data?.inStockParts ?? data?.InStockParts ?? 0),
+    totalCategories: Number(data?.totalCategories ?? data?.TotalCategories ?? 0),
+    totalBrands: Number(data?.totalBrands ?? data?.TotalBrands ?? 0),
+    totalBundles: Number(data?.totalBundles ?? data?.TotalBundles ?? 0),
+    totalReviews: Number(data?.totalReviews ?? data?.TotalReviews ?? 0),
+  };
+}
+
+/** POST /api/parts/{id}/stock-alert body { email } -> { partId, email, subscribed: true } */
+export async function subscribeStockAlert(partId, email) {
+  const { data } = await api.post(`${PRODUCTS_PATH}/${partId}/stock-alert`, {
+    email: String(email || "").trim(),
+  });
+  return {
+    partId: data?.partId ?? data?.PartId ?? partId,
+    email: data?.email ?? data?.Email ?? email,
+    subscribed: Boolean(data?.subscribed ?? data?.Subscribed ?? true),
+  };
+}

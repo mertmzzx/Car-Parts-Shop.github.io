@@ -8,6 +8,7 @@ import {
   BsHeartFill,
   BsStarFill,
   BsArrowLeftRight,
+  BsEye,
 } from "react-icons/bs";
 import { flyToCart } from "../utilities/flyToCart";
 import { resolveImageUrl, handleImageError } from "../utilities/image";
@@ -16,13 +17,16 @@ import { useI18n } from "../context/I18nContext";
 import { useWishlist } from "../context/WishlistContext";
 import { useCompare } from "../context/CompareContext";
 import { useGarage } from "../context/GarageContext";
+import { useToast } from "../context/ToastContext";
 import { translateCategoryName } from "../i18n/translations";
+import QuickViewModal from "./QuickViewModal";
 
 function ProductCard({ product, onAdd, staggerIndex = 0 }) {
   const { t, lang } = useI18n();
   const { has, toggle } = useWishlist();
   const { has: inCompare, toggle: toggleCompare, isFull: compareFull, max: compareMax } = useCompare();
   const { activeVehicle, checkFitment } = useGarage();
+  const toast = useToast();
 
   const id = product.id ?? product.Id;
   const name = product.name ?? product.Name ?? "Auto Part";
@@ -45,6 +49,7 @@ function ProductCard({ product, onAdd, staggerIndex = 0 }) {
 
   const [added, setAdded] = useState(false);
   const [heartPop, setHeartPop] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
   const timerRef = useRef(null);
   const popTimerRef = useRef(null);
 
@@ -63,6 +68,7 @@ function ProductCard({ product, onAdd, staggerIndex = 0 }) {
     (e) => {
       if (outOfStock) return;
       onAdd?.(product);
+      toast.success(t("toasts.addedToCart", { name }));
       setAdded(true);
       clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => setAdded(false), 1100);
@@ -73,19 +79,22 @@ function ProductCard({ product, onAdd, staggerIndex = 0 }) {
         flyToCart(src, imgEl);
       }
     },
-    [onAdd, outOfStock, product, src]
+    [onAdd, outOfStock, product, src, toast, t, name]
   );
 
   const handleWishlist = useCallback(
     (e) => {
       e.preventDefault();
       e.stopPropagation();
-      toggle(product);
+      const nowSaved = toggle(product);
+      toast.info(
+        t(nowSaved ? "toasts.wishlistAdded" : "toasts.wishlistRemoved", { name })
+      );
       setHeartPop(true);
       clearTimeout(popTimerRef.current);
       popTimerRef.current = setTimeout(() => setHeartPop(false), 360);
     },
-    [product, toggle]
+    [product, toggle, toast, t, name]
   );
 
   return (
@@ -127,18 +136,35 @@ function ProductCard({ product, onAdd, staggerIndex = 0 }) {
           </div>
         </Link>
 
-        {/* Floating Wishlist & Compare Toggles */}
+        {/* Floating Quick View, Compare & Wishlist Toggles */}
         <div className="card-float-actions">
+          <button
+            type="button"
+            className="compare-fab"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setQuickOpen(true);
+            }}
+            aria-label={t("quickView.button")}
+            title={t("quickView.button")}
+          >
+            <BsEye size={13} />
+          </button>
+
           <button
             type="button"
             className={`compare-fab${isComparing ? " is-active" : ""}`}
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              if (!isComparing && compareFull) return;
+              if (!isComparing && compareFull) {
+                toast.warning(t("toasts.compareMax", { max: compareMax }));
+                return;
+              }
               toggleCompare(product);
+              toast.info(t(isComparing ? "toasts.compareRemoved" : "toasts.compareAdded"));
             }}
-            disabled={!isComparing && compareFull}
             aria-label={isComparing ? t("compare.remove") : t("compare.add")}
             aria-pressed={isComparing}
             title={
@@ -239,6 +265,12 @@ function ProductCard({ product, onAdd, staggerIndex = 0 }) {
           </button>
         </div>
       </div>
+
+      <QuickViewModal
+        product={product}
+        show={quickOpen}
+        onHide={() => setQuickOpen(false)}
+      />
     </article>
   );
 }

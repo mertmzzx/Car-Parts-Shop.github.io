@@ -441,32 +441,33 @@ namespace CarPartsShop.API.Data
                 await db.SaveChangesAsync();
             }
 
-            // Seed ~18 realistic simulated orders across the past 30 days (only when Orders table is empty)
-            if (!await db.Orders.AnyAsync() && demoCustomer != null)
+            // Seed ~18 realistic simulated orders across the past 30 days whenever the demo customer has no orders yet
+            // (so live databases that already had 1-2 test orders still receive the rich demo dataset).
+            if (demoCustomer != null && !await db.Orders.AnyAsync(o => o.Customer != null && o.Customer.Email == "customer@demo.shop"))
             {
                 var allParts = await db.Parts.AsNoTracking().ToDictionaryAsync(p => p.Sku, StringComparer.OrdinalIgnoreCase);
                 var now = DateTime.UtcNow;
 
                 var orderTemplates = new[]
                 {
-                    new { DaysAgo = 29, Status = OrderStatus.Delivered, Method = "DemoCard", ShipName = ("Marcus", "Vance"), City = "Denver", State = "CO", Zip = "80202", Items = new[] { ("BRK-001", 2), ("BRK-002", 2) } },
-                    new { DaysAgo = 27, Status = OrderStatus.Delivered, Method = "Cash", ShipName = ("Elena", "Rostova"), City = "Seattle", State = "WA", Zip = "98101", Items = new[] { ("ENG-OF-100", 3), ("ENG-SP-010", 1) } },
-                    new { DaysAgo = 25, Status = OrderStatus.Delivered, Method = "DemoCard", ShipName = ("Liam", "O'Connor"), City = "Chicago", State = "IL", Zip = "60601", Items = new[] { ("SUS-003", 2) } },
-                    new { DaysAgo = 23, Status = OrderStatus.Cancelled, Method = "Cash", ShipName = ("Noah", "Patel"), City = "Miami", State = "FL", Zip = "33101", Items = new[] { ("ELE-ALT-001", 1) } },
-                    new { DaysAgo = 21, Status = OrderStatus.Delivered, Method = "DemoCard", ShipName = ("Sofia", "Martinez"), City = "Phoenix", State = "AZ", Zip = "85001", Items = new[] { ("BRK-101", 1), ("FLT-CF-050", 2) } },
-                    new { DaysAgo = 19, Status = OrderStatus.Delivered, Method = "DemoCard", ShipName = ("Daniel", "Kim"), City = "Boston", State = "MA", Zip = "02108", Items = new[] { ("ENG-TC-300", 1), ("BRK-102", 1) } },
-                    new { DaysAgo = 18, Status = OrderStatus.Delivered, Method = "Cash", ShipName = ("Chloe", "Bennett"), City = "Portland", State = "OR", Zip = "97201", Items = new[] { ("LGT-H7-055", 4), ("FLT-AF-001", 2) } },
-                    new { DaysAgo = 16, Status = OrderStatus.Shipped, Method = "DemoCard", ShipName = ("Lucas", "Fischer"), City = "Atlanta", State = "GA", Zip = "30301", Items = new[] { ("SUS-STR-110", 2), ("ENG-OF-200", 2) } },
-                    new { DaysAgo = 14, Status = OrderStatus.Delivered, Method = "DemoCard", ShipName = ("Amara", "Okafor"), City = "Dallas", State = "TX", Zip = "75201", Items = new[] { ("ELE-BAT-060", 1), ("LGT-H7-LED", 2) } },
-                    new { DaysAgo = 12, Status = OrderStatus.Shipped, Method = "Cash", ShipName = ("Ethan", "Wright"), City = "San Diego", State = "CA", Zip = "92101", Items = new[] { ("BRK-201", 1), ("FLT-FF-070", 2) } },
-                    new { DaysAgo = 10, Status = OrderStatus.Delivered, Method = "DemoCard", ShipName = ("Hannah", "Weber"), City = "Nashville", State = "TN", Zip = "37201", Items = new[] { ("BRK-001", 1), ("ENG-OF-200", 3) } },
-                    new { DaysAgo = 9, Status = OrderStatus.Cancelled, Method = "DemoCard", ShipName = ("Owen", "Brooks"), City = "Detroit", State = "MI", Zip = "48201", Items = new[] { ("LGT-HL-200", 1) } },
-                    new { DaysAgo = 7, Status = OrderStatus.Shipped, Method = "DemoCard", ShipName = ("Zara", "Ali"), City = "Charlotte", State = "NC", Zip = "28201", Items = new[] { ("SUS-CA-210", 1), ("BRK-102", 2) } },
-                    new { DaysAgo = 6, Status = OrderStatus.Processing, Method = "DemoCard", ShipName = ("Ryan", "Cooper"), City = "Minneapolis", State = "MN", Zip = "55401", Items = new[] { ("ENG-TB-200", 2), ("FLT-FF-070", 1) } },
-                    new { DaysAgo = 4, Status = OrderStatus.Shipped, Method = "Cash", ShipName = ("Mia", "Tanaka"), City = "San Jose", State = "CA", Zip = "95101", Items = new[] { ("LGT-H7-LED", 3), ("ENG-SP-010", 2) } },
-                    new { DaysAgo = 3, Status = OrderStatus.Processing, Method = "DemoCard", ShipName = ("Julian", "Ross"), City = "Raleigh", State = "NC", Zip = "27601", Items = new[] { ("BRK-101", 2), ("SUS-003", 1) } },
-                    new { DaysAgo = 1, Status = OrderStatus.Pending, Method = "DemoCard", ShipName = ("Nora", "Lindqvist"), City = "Columbus", State = "OH", Zip = "43004", Items = new[] { ("ELE-STA-040", 1), ("ELE-BAT-060", 1) } },
-                    new { DaysAgo = 0, Status = OrderStatus.Pending, Method = "DemoCard", ShipName = ("Alex", "Mercer"), City = "Austin", State = "TX", Zip = "78701", Items = new[] { ("BRK-001", 1), ("FLT-AF-001", 1), ("LGT-H7-055", 2) } }
+                    new { DaysAgo = 29, Status = OrderStatus.Delivered, Method = "DemoCard", Promo = (string?)"WELCOME10", PromoPct = 10, ShipName = ("Marcus", "Vance"), City = "Denver", State = "CO", Zip = "80202", Items = new[] { ("BRK-001", 2), ("BRK-002", 2) } },
+                    new { DaysAgo = 27, Status = OrderStatus.Delivered, Method = "Cash", Promo = (string?)null, PromoPct = 0, ShipName = ("Elena", "Rostova"), City = "Seattle", State = "WA", Zip = "98101", Items = new[] { ("ENG-OF-100", 3), ("ENG-SP-010", 1) } },
+                    new { DaysAgo = 25, Status = OrderStatus.Delivered, Method = "DemoCard", Promo = (string?)"GARAGE15", PromoPct = 15, ShipName = ("Liam", "O'Connor"), City = "Chicago", State = "IL", Zip = "60601", Items = new[] { ("SUS-003", 2) } },
+                    new { DaysAgo = 23, Status = OrderStatus.Cancelled, Method = "Cash", Promo = (string?)null, PromoPct = 0, ShipName = ("Noah", "Patel"), City = "Miami", State = "FL", Zip = "33101", Items = new[] { ("ELE-ALT-001", 1) } },
+                    new { DaysAgo = 21, Status = OrderStatus.Delivered, Method = "DemoCard", Promo = (string?)null, PromoPct = 0, ShipName = ("Sofia", "Martinez"), City = "Phoenix", State = "AZ", Zip = "85001", Items = new[] { ("BRK-101", 1), ("FLT-CF-050", 2) } },
+                    new { DaysAgo = 19, Status = OrderStatus.Delivered, Method = "DemoCard", Promo = (string?)"GARAGE15", PromoPct = 15, ShipName = ("Daniel", "Kim"), City = "Boston", State = "MA", Zip = "02108", Items = new[] { ("ENG-TC-300", 1), ("BRK-102", 1) } },
+                    new { DaysAgo = 18, Status = OrderStatus.Delivered, Method = "Cash", Promo = (string?)null, PromoPct = 0, ShipName = ("Chloe", "Bennett"), City = "Portland", State = "OR", Zip = "97201", Items = new[] { ("LGT-H7-055", 4), ("FLT-AF-001", 2) } },
+                    new { DaysAgo = 16, Status = OrderStatus.Shipped, Method = "DemoCard", Promo = (string?)"GARAGE15", PromoPct = 15, ShipName = ("Lucas", "Fischer"), City = "Atlanta", State = "GA", Zip = "30301", Items = new[] { ("SUS-STR-110", 2), ("ENG-OF-200", 2) } },
+                    new { DaysAgo = 14, Status = OrderStatus.Delivered, Method = "DemoCard", Promo = (string?)"WELCOME10", PromoPct = 10, ShipName = ("Amara", "Okafor"), City = "Dallas", State = "TX", Zip = "75201", Items = new[] { ("ELE-BAT-060", 1), ("LGT-H7-LED", 2) } },
+                    new { DaysAgo = 12, Status = OrderStatus.Shipped, Method = "Cash", Promo = (string?)null, PromoPct = 0, ShipName = ("Ethan", "Wright"), City = "San Diego", State = "CA", Zip = "92101", Items = new[] { ("BRK-201", 1), ("FLT-FF-070", 2) } },
+                    new { DaysAgo = 10, Status = OrderStatus.Delivered, Method = "DemoCard", Promo = (string?)null, PromoPct = 0, ShipName = ("Hannah", "Weber"), City = "Nashville", State = "TN", Zip = "37201", Items = new[] { ("BRK-001", 1), ("ENG-OF-200", 3) } },
+                    new { DaysAgo = 9, Status = OrderStatus.Cancelled, Method = "DemoCard", Promo = (string?)null, PromoPct = 0, ShipName = ("Owen", "Brooks"), City = "Detroit", State = "MI", Zip = "48201", Items = new[] { ("LGT-HL-200", 1) } },
+                    new { DaysAgo = 7, Status = OrderStatus.Shipped, Method = "DemoCard", Promo = (string?)"WELCOME10", PromoPct = 10, ShipName = ("Zara", "Ali"), City = "Charlotte", State = "NC", Zip = "28201", Items = new[] { ("SUS-CA-210", 1), ("BRK-102", 2) } },
+                    new { DaysAgo = 6, Status = OrderStatus.Processing, Method = "DemoCard", Promo = (string?)null, PromoPct = 0, ShipName = ("Ryan", "Cooper"), City = "Minneapolis", State = "MN", Zip = "55401", Items = new[] { ("ENG-TB-200", 2), ("FLT-FF-070", 1) } },
+                    new { DaysAgo = 4, Status = OrderStatus.Shipped, Method = "Cash", Promo = (string?)null, PromoPct = 0, ShipName = ("Mia", "Tanaka"), City = "San Jose", State = "CA", Zip = "95101", Items = new[] { ("LGT-H7-LED", 3), ("ENG-SP-010", 2) } },
+                    new { DaysAgo = 3, Status = OrderStatus.Processing, Method = "DemoCard", Promo = (string?)"GARAGE15", PromoPct = 15, ShipName = ("Julian", "Ross"), City = "Raleigh", State = "NC", Zip = "27601", Items = new[] { ("BRK-101", 2), ("SUS-003", 1) } },
+                    new { DaysAgo = 1, Status = OrderStatus.Pending, Method = "DemoCard", Promo = (string?)null, PromoPct = 0, ShipName = ("Nora", "Lindqvist"), City = "Columbus", State = "OH", Zip = "43004", Items = new[] { ("ELE-STA-040", 1), ("ELE-BAT-060", 1) } },
+                    new { DaysAgo = 0, Status = OrderStatus.Pending, Method = "DemoCard", Promo = (string?)"WELCOME10", PromoPct = 10, ShipName = ("Alex", "Mercer"), City = "Austin", State = "TX", Zip = "78701", Items = new[] { ("BRK-001", 1), ("FLT-AF-001", 1), ("LGT-H7-055", 2) } }
                 };
 
                 var refIndex = 1001;
@@ -487,8 +488,18 @@ namespace CarPartsShop.API.Data
                     }
                     if (orderItems.Count == 0) continue;
 
-                    var tax = Math.Round(subtotal * 0.20m, 2, MidpointRounding.AwayFromZero);
+                    var discountAmount = tpl.PromoPct > 0
+                        ? Math.Round(subtotal * tpl.PromoPct / 100m, 2, MidpointRounding.AwayFromZero)
+                        : 0m;
+                    var discountedSubtotal = Math.Max(0m, subtotal - discountAmount);
+                    var tax = Math.Round(discountedSubtotal * 0.20m, 2, MidpointRounding.AwayFromZero);
                     var createdAt = now.AddDays(-tpl.DaysAgo).AddMinutes(-(refIndex % 90));
+
+                    var notes = new List<string>();
+                    if (OrderDomainRules.IsDemoCardPayment(tpl.Method))
+                        notes.Add(OrderDomainRules.BuildDemoCardHistoryNote($"DEMO{refIndex}"));
+                    if (!string.IsNullOrEmpty(tpl.Promo))
+                        notes.Add($"Promo code {tpl.Promo} applied (-${discountAmount:0.00}, {tpl.PromoPct}% off).");
 
                     var history = new List<OrderStatusHistory>
                     {
@@ -496,9 +507,7 @@ namespace CarPartsShop.API.Data
                         {
                             Status = OrderStatus.Pending,
                             ChangedAt = createdAt,
-                            Note = OrderDomainRules.IsDemoCardPayment(tpl.Method)
-                                ? OrderDomainRules.BuildDemoCardHistoryNote($"DEMO{refIndex}")
-                                : null
+                            Note = notes.Count > 0 ? string.Join(" ", notes) : null
                         }
                     };
 
@@ -517,7 +526,9 @@ namespace CarPartsShop.API.Data
                         CreatedAt = createdAt,
                         Subtotal = subtotal,
                         Tax = tax,
-                        Total = subtotal + tax,
+                        Total = Math.Max(0m, discountedSubtotal + tax),
+                        PromoCode = tpl.Promo,
+                        DiscountAmount = discountAmount,
                         Status = tpl.Status,
                         Items = orderItems,
                         StatusHistory = history,

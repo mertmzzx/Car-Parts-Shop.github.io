@@ -12,12 +12,14 @@ import {
 } from "react-icons/bs";
 import { getBundles } from "../../services/bundleService";
 import { useCart } from "../../context/CartContext";
+import { useToast } from "../../context/ToastContext";
 import { useI18n } from "../../context/I18nContext";
 import { resolveImageUrl, handleImageError } from "../../utilities/image";
 import { formatMoney, formatVehicleFitment } from "../../utilities/format";
 
 export default function Bundles() {
   const { add } = useCart();
+  const toast = useToast();
   const { t, lang } = useI18n();
   const [addedId, setAddedId] = useState(null);
 
@@ -43,6 +45,7 @@ export default function Bundles() {
       );
     });
     setAddedId(bundle.id);
+    toast.success(t("toasts.bundleAdded", { name: bundle.name }));
     setTimeout(() => setAddedId((cur) => (cur === bundle.id ? null : cur)), 1800);
   }
 

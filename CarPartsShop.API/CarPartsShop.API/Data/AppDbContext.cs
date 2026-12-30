@@ -23,6 +23,7 @@ namespace CarPartsShop.API.Data
         public DbSet<GarageVehicle> GarageVehicles => Set<GarageVehicle>();
         public DbSet<PartBundle> PartBundles => Set<PartBundle>();
         public DbSet<PartBundleItem> PartBundleItems => Set<PartBundleItem>();
+        public DbSet<StockAlert> StockAlerts => Set<StockAlert>();
 
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -192,6 +193,20 @@ namespace CarPartsShop.API.Data
                 e.HasOne(i => i.Part)
                     .WithMany()
                     .HasForeignKey(i => i.PartId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            // StockAlert
+            modelBuilder.Entity<StockAlert>(e =>
+            {
+                e.Property(x => x.Email).IsRequired().HasMaxLength(200);
+                e.Property(x => x.CreatedAt).IsRequired();
+                e.HasIndex(x => new { x.PartId, x.Email }).IsUnique();
+                e.HasIndex(x => x.NotifiedAt);
+
+                e.HasOne(s => s.Part)
+                    .WithMany()
+                    .HasForeignKey(s => s.PartId)
                     .OnDelete(DeleteBehavior.Cascade);
             });
 

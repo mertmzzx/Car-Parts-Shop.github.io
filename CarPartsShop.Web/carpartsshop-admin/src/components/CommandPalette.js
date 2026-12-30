@@ -8,6 +8,7 @@ import {
   FiMessageSquare,
   FiTag,
   FiLayers,
+  FiFileText,
   FiUsers,
   FiSun,
   FiMoon,
@@ -95,15 +96,26 @@ export default function CommandPalette({ open, onClose }) {
     ];
 
     if (isAdmin) {
-      list.push({
-        id: "nav-users",
-        group: navGroup,
-        label: t("nav.users"),
-        hint: "/users",
-        keywords: "users roles permissions accounts потребители роли",
-        Icon: FiUsers,
-        run: () => navigate("/users"),
-      });
+      list.push(
+        {
+          id: "nav-users",
+          group: navGroup,
+          label: t("nav.users"),
+          hint: "/users",
+          keywords: "users roles permissions accounts потребители роли",
+          Icon: FiUsers,
+          run: () => navigate("/users"),
+        },
+        {
+          id: "nav-logs",
+          group: navGroup,
+          label: t("nav.logs"),
+          hint: "/logs",
+          keywords: "audit logs history activity events одит логове история активност",
+          Icon: FiFileText,
+          run: () => navigate("/logs"),
+        }
+      );
     }
 
     list.push(

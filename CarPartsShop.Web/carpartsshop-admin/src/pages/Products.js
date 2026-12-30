@@ -146,6 +146,10 @@ export default function Products() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState({ done: 0, total: 0 });
+
   const getStockMeta = (qty) => {
     const n = Number(qty ?? 0);
     if (n <= 0) return { label: t("products.outOfStock"), cls: "adm-pill adm-pill-rose" };
@@ -217,6 +221,7 @@ export default function Products() {
 
   useEffect(() => {
     loadProducts();
+    setSelectedIds([]);
   }, [loadProducts]);
 
   const categoryMap = useMemo(() => {
@@ -466,35 +471,124 @@ export default function Products() {
     }
   };
 
+  const allVisibleSelected =
+    products.length > 0 && products.every((p) => selectedIds.includes(p.id));
+  const someVisibleSelected =
+    products.some((p) => selectedIds.includes(p.id)) && !allVisibleSelected;
+
+  const toggleSelectAll = () => {
+    if (allVisibleSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(products.map((p) => p.id));
+    }
+  };
+
+  const toggleSelectOne = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const selectedProducts = useMemo(
+    () => products.filter((p) => selectedIds.includes(p.id)),
+    [products, selectedIds]
+  );
+
+  const buildProductCsvColumns = () => [
+    { key: "id", label: t("common.id") },
+    { key: "name", label: t("products.colProduct") },
+    { key: "sku", label: t("products.colSku") },
+    { key: "brand", label: t("products.fieldBrand") },
+    { key: "oemNumber", label: t("products.fieldOem") },
+    {
+      key: "categoryName",
+      label: t("products.colCategory"),
+      format: (v, row) => v || categoryMap[String(row.categoryId)] || "",
+    },
+    {
+      key: "vehicleMake",
+      label: t("products.colCompatibility"),
+      format: (_, row) => formatCompatibility(row, t("common.universal")).label,
+    },
+    { key: "warrantyMonths", label: t("products.fieldWarranty") },
+    { key: "averageRating", label: t("products.colRating"), format: (v) => Number(v || 0).toFixed(2) },
+    { key: "reviewCount", label: t("nav.reviews") },
+    { key: "price", label: `${t("products.colPrice")} (EUR)`, format: (v) => Number(v || 0).toFixed(2) },
+    { key: "quantityInStock", label: t("products.colStock") },
+  ];
+
   const handleExportCsv = () => {
     if (!products.length) {
       notify(t("common.exportEmpty"), "warning");
       return;
     }
-    const columns = [
-      { key: "id", label: t("common.id") },
-      { key: "name", label: t("products.colProduct") },
-      { key: "sku", label: t("products.colSku") },
-      { key: "brand", label: t("products.fieldBrand") },
-      { key: "oemNumber", label: t("products.fieldOem") },
-      {
-        key: "categoryName",
-        label: t("products.colCategory"),
-        format: (v, row) => v || categoryMap[String(row.categoryId)] || "",
-      },
-      {
-        key: "vehicleMake",
-        label: t("products.colCompatibility"),
-        format: (_, row) => formatCompatibility(row, t("common.universal")).label,
-      },
-      { key: "warrantyMonths", label: t("products.fieldWarranty") },
-      { key: "averageRating", label: t("products.colRating"), format: (v) => Number(v || 0).toFixed(2) },
-      { key: "reviewCount", label: t("nav.reviews") },
-      { key: "price", label: `${t("products.colPrice")} (EUR)`, format: (v) => Number(v || 0).toFixed(2) },
-      { key: "quantityInStock", label: t("products.colStock") },
-    ];
-    downloadCsv(`products-${new Date().toISOString().slice(0, 10)}.csv`, columns, products);
+    downloadCsv(`products-${new Date().toISOString().slice(0, 10)}.csv`, buildProductCsvColumns(), products);
     notify(t("common.exportedCsv", { count: products.length }), "success");
+  };
+
+  const handleExportSelectedCsv = () => {
+    if (!selectedProducts.length) return;
+    downloadCsv(
+      `products-selected-${new Date().toISOString().slice(0, 10)}.csv`,
+      buildProductCsvColumns(),
+      selectedProducts
+    );
+    notify(t("common.exportedCsv", { count: selectedProducts.length }), "success");
+  };
+
+  const handleBulkRestock = async () => {
+    if (!isAdmin || !selectedProducts.length || bulkBusy) return;
+    setBulkBusy(true);
+    setBulkProgress({ done: 0, total: selectedProducts.length });
+
+    let succeeded = 0;
+    let failed = 0;
+    const updatedMap = new Map();
+
+    for (let i = 0; i < selectedProducts.length; i += 1) {
+      const part = selectedProducts[i];
+      const nextStock = part.quantityInStock + 10;
+      try {
+        await http.put(`/api/parts/${part.id}`, {
+          name: part.name,
+          description: part.description || "",
+          imageUrl: part.imageUrl || null,
+          price: part.price,
+          quantityInStock: nextStock,
+          categoryId: part.categoryId,
+          vehicleMake: part.vehicleMake || null,
+          vehicleModel: part.vehicleModel || null,
+          vehicleYearFrom: part.vehicleYearFrom ?? null,
+          vehicleYearTo: part.vehicleYearTo ?? null,
+          brand: part.brand || null,
+          oemNumber: part.oemNumber || null,
+          warrantyMonths: part.warrantyMonths ?? null,
+        });
+        updatedMap.set(part.id, nextStock);
+        succeeded += 1;
+      } catch {
+        failed += 1;
+      }
+      setBulkProgress({ done: i + 1, total: selectedProducts.length });
+    }
+
+    if (updatedMap.size > 0) {
+      setProducts((prev) =>
+        prev.map((p) =>
+          updatedMap.has(p.id) ? { ...p, quantityInStock: updatedMap.get(p.id) } : p
+        )
+      );
+    }
+
+    setBulkBusy(false);
+    setSelectedIds([]);
+
+    if (failed === 0) {
+      notify(t("products.bulk.restockSuccess", { count: succeeded }), "success");
+    } else {
+      notify(t("products.bulk.restockPartial", { ok: succeeded, fail: failed }), "warning", 5500);
+    }
   };
 
   return (
@@ -609,11 +703,77 @@ export default function Products() {
           </div>
         </div>
 
+        {/* Bulk Action Bar */}
+        {selectedIds.length > 0 && (
+          <div className="adm-bulk-bar" role="region" aria-label={t("products.bulk.barLabel")}>
+            <div className="d-flex align-items-center gap-2">
+              <span className="adm-pill adm-pill-primary tabular-nums">
+                {t("products.bulk.selectedCount", { count: selectedIds.length })}
+              </span>
+              {bulkBusy && (
+                <span className="small text-muted tabular-nums">
+                  {t("products.bulk.progress", { done: bulkProgress.done, total: bulkProgress.total })}
+                </span>
+              )}
+            </div>
+            <div className="d-flex align-items-center gap-2 flex-wrap">
+              <Button
+                size="sm"
+                variant="outline-secondary"
+                className="d-inline-flex align-items-center gap-1 adm-btn-surface"
+                onClick={handleExportSelectedCsv}
+                disabled={bulkBusy}
+              >
+                <FiDownload size={13} aria-hidden="true" />
+                <span>{t("products.bulk.exportSelected")}</span>
+              </Button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  className="btn btn-adm-primary btn-sm"
+                  onClick={handleBulkRestock}
+                  disabled={bulkBusy}
+                >
+                  {bulkBusy ? (
+                    <>
+                      <Spinner size="sm" animation="border" />
+                      <span>{t("common.working")}</span>
+                    </>
+                  ) : (
+                    <span>{t("products.bulk.restock10")}</span>
+                  )}
+                </button>
+              )}
+              <Button
+                size="sm"
+                variant="outline-secondary"
+                onClick={() => setSelectedIds([])}
+                disabled={bulkBusy}
+                aria-label={t("products.bulk.clear")}
+              >
+                <FiX size={14} />
+              </Button>
+            </div>
+          </div>
+        )}
+
         {/* Table */}
         <div className="table-responsive">
           <table className="adm-table">
             <thead>
               <tr>
+                <th style={{ width: 42 }}>
+                  <input
+                    type="checkbox"
+                    className="form-check-input adm-row-check"
+                    checked={allVisibleSelected}
+                    ref={(el) => {
+                      if (el) el.indeterminate = someVisibleSelected;
+                    }}
+                    onChange={toggleSelectAll}
+                    aria-label={t("products.bulk.selectAll")}
+                  />
+                </th>
                 <th style={{ minWidth: 250 }}>{t("products.colProduct")}</th>
                 <th className="text-nowrap" style={{ minWidth: 112 }}>{t("products.colSku")}</th>
                 <th className="text-nowrap">{t("products.colCategory")}</th>
@@ -632,6 +792,7 @@ export default function Products() {
               {loading ? (
                 Array.from({ length: 6 }).map((_, i) => (
                   <tr key={i}>
+                    <td><span className="adm-skeleton" style={{ width: 16, height: 16 }} /></td>
                     <td>
                       <div className="d-flex align-items-center gap-3">
                         <span className="adm-skeleton" style={{ width: 44, height: 44, borderRadius: 10 }} />
@@ -652,7 +813,7 @@ export default function Products() {
                 ))
               ) : products.length === 0 ? (
                 <tr>
-                  <td colSpan={canEdit || isAdmin ? 8 : 7}>
+                  <td colSpan={canEdit || isAdmin ? 9 : 8}>
                     <div className="adm-empty">
                       <div className="adm-empty-icon"><FiPackage /></div>
                       <div className="adm-empty-title">{t("products.noProductsTitle")}</div>
@@ -668,8 +829,18 @@ export default function Products() {
                 products.map((p) => {
                   const stock = getStockMeta(p.quantityInStock);
                   const compat = formatCompatibility(p, t("common.universal"));
+                  const isSelected = selectedIds.includes(p.id);
                   return (
-                    <tr key={p.id}>
+                    <tr key={p.id} className={isSelected ? "adm-row-selected" : undefined}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          className="form-check-input adm-row-check"
+                          checked={isSelected}
+                          onChange={() => toggleSelectOne(p.id)}
+                          aria-label={`${t("products.bulk.selectRow")} ${p.name}`}
+                        />
+                      </td>
                       <td>
                         <div className="d-flex align-items-center gap-3">
                           <ProductThumb src={p.imageUrl} alt={p.name} size={44} />

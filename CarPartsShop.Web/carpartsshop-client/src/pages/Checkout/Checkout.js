@@ -19,6 +19,7 @@ import { getPaymentConfig, createCheckoutSession } from "../../services/paymentS
 import { validatePromoCode } from "../../services/promoService";
 import { useCart } from "../../context/CartContext";
 import { useAuth } from "../../context/AuthContext";
+import { useToast } from "../../context/ToastContext";
 import { useI18n } from "../../context/I18nContext";
 import { formatMoney } from "../../utilities/format";
 import VirtualCardPreview from "../../components/VirtualCardPreview";
@@ -41,6 +42,7 @@ export default function Checkout() {
   const navigate = useNavigate();
   const { items, total, clearCart } = useCart();
   const { isAuthenticated } = useAuth();
+  const toast = useToast();
   const { t, lang } = useI18n();
 
   const [loading, setLoading] = useState(true);
@@ -146,6 +148,7 @@ export default function Checkout() {
       } else {
         setAppliedPromo(res);
         setPromoInput(res.code);
+        toast.success(t("promo.applied", { code: res.code, percent: res.discountPercent }));
         try {
           sessionStorage.setItem("ssp_promo_code", res.code);
         } catch {}

@@ -14,6 +14,7 @@ import {
   FiMessageSquare,
   FiTag,
   FiLayers,
+  FiFileText,
   FiLogOut,
   FiMenu,
   FiX,
@@ -67,7 +68,12 @@ export default function AdminLayout() {
       { to: "/reviews", label: t("nav.reviews"), icon: <FiMessageSquare /> },
       { to: "/promos", label: t("nav.promos"), icon: <FiTag /> },
       { to: "/bundles", label: t("nav.bundles"), icon: <FiLayers /> },
-      ...(isAdmin ? [{ to: "/users", label: t("nav.users"), icon: <FiUsers /> }] : []),
+      ...(isAdmin
+        ? [
+            { to: "/users", label: t("nav.users"), icon: <FiUsers /> },
+            { to: "/logs", label: t("nav.logs"), icon: <FiFileText /> },
+          ]
+        : []),
     ],
     [isAdmin, t]
   );
@@ -94,6 +100,9 @@ export default function AdminLayout() {
     }
     if (p.startsWith("/users")) {
       return { title: t("nav.users"), section: t("nav.sections.users") };
+    }
+    if (p.startsWith("/logs")) {
+      return { title: t("nav.logs"), section: t("nav.sections.logs") };
     }
     return { title: t("nav.adminPanel"), section: t("nav.workspace") };
   }, [location.pathname, t]);

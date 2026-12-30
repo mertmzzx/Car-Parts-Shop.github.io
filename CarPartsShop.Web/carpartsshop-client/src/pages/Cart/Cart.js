@@ -12,6 +12,7 @@ import {
   BsX,
 } from "react-icons/bs";
 import { useCart } from "../../context/CartContext";
+import { useToast } from "../../context/ToastContext";
 import { useI18n } from "../../context/I18nContext";
 import { validatePromoCode } from "../../services/promoService";
 import { formatMoney } from "../../utilities/format";
@@ -22,6 +23,7 @@ const DEMO_PROMO_CODES = ["WELCOME10", "GARAGE15", "VIP20"];
 export default function Cart() {
   const navigate = useNavigate();
   const { items, remove, clear, setQty, count } = useCart();
+  const toast = useToast();
   const { t, lang } = useI18n();
 
   const subtotal = useMemo(
@@ -60,6 +62,7 @@ export default function Cart() {
       } else {
         setAppliedPromo(res);
         setPromoInput(res.code);
+        toast.success(t("promo.applied", { code: res.code, percent: res.discountPercent }));
         try {
           sessionStorage.setItem("ssp_promo_code", res.code);
         } catch {}

@@ -3225,3 +3225,196 @@ button:disabled {
   border-color: var(--adm-primary);
   color: #ffffff;
 }
+
+/* =====================================================================
+   Wave 4: Audit Logs View Toggle, Stock Alerts, Bulk Bar & Order Stepper
+   ===================================================================== */
+.adm-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: var(--adm-radius-sm);
+  border: 1px solid var(--adm-border);
+  background: var(--adm-surface-muted);
+  gap: 2px;
+}
+
+.adm-view-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--adm-text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all var(--adm-transition);
+}
+
+.adm-view-btn:hover {
+  color: var(--adm-text);
+}
+
+.adm-view-btn.is-active {
+  background: var(--adm-surface);
+  color: var(--adm-primary);
+  box-shadow: var(--adm-shadow-xs);
+}
+
+/* Back-in-Stock Alerts */
+.adm-alerts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.adm-alert-group-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 15px;
+  border-radius: var(--adm-radius);
+  background: var(--adm-surface-muted);
+  border: 1px solid var(--adm-border);
+  flex-wrap: wrap;
+}
+
+.adm-alert-emails {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.adm-alert-email-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--adm-radius-pill);
+  font-size: 0.74rem;
+  font-weight: 500;
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  color: var(--adm-text-secondary);
+}
+
+/* Products Bulk Action Bar & Checkboxes */
+.adm-bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 20px;
+  background: var(--adm-primary-soft);
+  border-bottom: 1px solid var(--adm-primary-border);
+  animation: admFadeUp 0.18s var(--adm-ease) both;
+}
+
+.adm-row-check {
+  cursor: pointer;
+  margin-top: 0;
+}
+
+.adm-table tbody tr.adm-row-selected {
+  background: rgba(79, 70, 229, 0.06);
+}
+
+[data-theme="dark"] .adm-table tbody tr.adm-row-selected {
+  background: rgba(129, 140, 248, 0.14);
+}
+
+/* Order Detail Horizontal Status Stepper */
+.adm-stepper {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  padding: 14px 12px;
+  border-radius: var(--adm-radius);
+  background: var(--adm-surface-muted);
+  border: 1px solid var(--adm-border);
+}
+
+.adm-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+}
+
+.adm-step-line {
+  position: absolute;
+  top: 13px;
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--adm-border);
+  z-index: 0;
+}
+
+.adm-step.is-done .adm-step-line,
+.adm-step.is-current .adm-step-line {
+  background: var(--adm-primary);
+}
+
+.adm-step-node {
+  position: relative;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: var(--adm-surface);
+  border: 2px solid var(--adm-border);
+  color: var(--adm-text-muted);
+  transition: all var(--adm-transition);
+}
+
+.adm-step.is-done .adm-step-node {
+  background: var(--adm-emerald);
+  border-color: var(--adm-emerald);
+  color: #ffffff;
+}
+
+.adm-step.is-current .adm-step-node {
+  background: var(--adm-primary);
+  border-color: var(--adm-primary);
+  color: #ffffff;
+  box-shadow: 0 0 0 4px var(--adm-ring);
+}
+
+.adm-step-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--adm-text-muted);
+}
+
+.adm-step.is-done .adm-step-label {
+  color: var(--adm-emerald);
+}
+
+.adm-step.is-current .adm-step-label {
+  color: var(--adm-text);
+  font-weight: 700;
+}
+
+.adm-stepper-cancelled {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 15px;
+  border-radius: var(--adm-radius);
+  background: var(--adm-rose-soft);
+  border: 1px solid var(--adm-rose-border);
+  color: var(--adm-rose);
+  font-size: 0.85rem;
+  font-weight: 600;
+}

@@ -11,6 +11,7 @@ const Products = lazy(() => import("../pages/Products/Products"));
 const ProductDetail = lazy(() => import("../pages/ProductDetail/ProductDetail"));
 const Bundles = lazy(() => import("../pages/Bundles/Bundles"));
 const TrackOrder = lazy(() => import("../pages/Track/TrackOrder"));
+const Faq = lazy(() => import("../pages/Faq/Faq"));
 const Wishlist = lazy(() => import("../pages/Wishlist/Wishlist"));
 const Cart = lazy(() => import("../pages/Cart/Cart"));
 const Checkout = lazy(() => import("../pages/Checkout/Checkout"));
@@ -62,6 +63,7 @@ export default function RoutesConfig() {
           <Route path="/products/:id" element={<ProductDetail />} />
           <Route path="/bundles" element={<Bundles />} />
           <Route path="/track" element={<TrackOrder />} />
+          <Route path="/faq" element={<Faq />} />
           <Route path="/wishlist" element={<Wishlist />} />
           <Route path="/garage" element={<Container fluid="xl" className="px-3 px-md-4 py-4"><div className="account-content-card"><Garage /></div></Container>} />
           <Route path="/about" element={<About />} />

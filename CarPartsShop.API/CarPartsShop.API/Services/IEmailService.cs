@@ -21,5 +21,12 @@ namespace CarPartsShop.API.Services
             decimal total,
             IReadOnlyList<OrderEmailLineItem> items,
             CancellationToken ct = default);
+
+        Task SendBackInStockEmailAsync(
+            string toEmail,
+            int partId,
+            string partName,
+            string partSku,
+            CancellationToken ct = default);
     }
 }

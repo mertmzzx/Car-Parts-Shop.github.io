@@ -90,6 +90,7 @@ export default function Footer() {
                 <li><Link to="/account/orders" className="footer-nav-link">{t("footer.orderHistory")}</Link></li>
                 <li><Link to="/track" className="footer-nav-link">{t("nav.track")}</Link></li>
                 <li><Link to="/account/garage" className="footer-nav-link">{t("nav.garage")}</Link></li>
+                <li><Link to="/faq" className="footer-nav-link">{t("nav.faq")}</Link></li>
                 <li><Link to="/account/addresses" className="footer-nav-link">{t("footer.deliveryAddress")}</Link></li>
                 <li><Link to="/about" className="footer-nav-link">{t("footer.aboutUs")}</Link></li>
                 <li><Link to="/contact" className="footer-nav-link">{t("footer.contactSupport")}</Link></li>

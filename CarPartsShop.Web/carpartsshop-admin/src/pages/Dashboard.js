@@ -20,6 +20,7 @@ import {
   FiAward,
   FiBarChart2,
   FiLayers,
+  FiBell,
 } from "react-icons/fi";
 import { FaEuroSign } from "react-icons/fa";
 import http from "../api/http";
@@ -460,7 +461,9 @@ export default function Dashboard() {
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
 
   const [catalogTotal, setCatalogTotal] = useState(0);
+  const [allCatalogParts, setAllCatalogParts] = useState([]);
   const [lowStockParts, setLowStockParts] = useState([]);
+  const [stockAlerts, setStockAlerts] = useState([]);
   const [inventoryValue, setInventoryValue] = useState(0);
   const [categoryBreakdown, setCategoryBreakdown] = useState([]);
   const [restockingKey, setRestockingKey] = useState(null);
@@ -526,6 +529,8 @@ export default function Dashboard() {
             warrantyMonths: p.warrantyMonths ?? p.WarrantyMonths ?? null,
           }));
 
+          setAllCatalogParts(mappedAll);
+
           const totalVal = mappedAll.reduce(
             (sum, p) => sum + p.price * Math.max(0, p.quantityInStock),
             0
@@ -556,6 +561,30 @@ export default function Dashboard() {
           setLowStockParts(low);
         })
         .catch(() => failed.push(t("dashboard.itemNames.catalogCount"))),
+      http
+        .get("/api/admin/stock-alerts")
+        .then((res) => {
+          const raw = Array.isArray(res.data)
+            ? res.data
+            : Array.isArray(res.data?.items)
+            ? res.data.items
+            : [];
+          setStockAlerts(
+            raw.map((a) => ({
+              id: a.id ?? a.Id,
+              partId: Number(a.partId ?? a.PartId ?? 0),
+              partName: a.partName ?? a.PartName ?? "—",
+              partSku: a.partSku ?? a.PartSku ?? "",
+              quantityInStock: Number(a.quantityInStock ?? a.QuantityInStock ?? 0),
+              email: a.email ?? a.Email ?? "",
+              createdAt: a.createdAt ?? a.CreatedAt ?? null,
+              notifiedAt: a.notifiedAt ?? a.NotifiedAt ?? null,
+            }))
+          );
+        })
+        .catch(() => {
+          // non-blocking
+        }),
     ];
 
     if (isAdmin) {
@@ -621,6 +650,20 @@ export default function Dashboard() {
           .sort((a, b) => a.quantityInStock - b.quantityInStock)
       );
 
+      setAllCatalogParts((prev) =>
+        prev.map((p) => (p.id === part.id ? { ...p, quantityInStock: nextStock } : p))
+      );
+
+      if (nextStock > 0) {
+        setStockAlerts((prev) =>
+          prev.map((a) =>
+            a.partId === part.id
+              ? { ...a, quantityInStock: nextStock, notifiedAt: a.notifiedAt || new Date().toISOString() }
+              : a
+          )
+        );
+      }
+
       if (isAdmin && part.quantityInStock <= 5 && nextStock > 5) {
         setSummary((prev) => ({
           ...prev,
@@ -668,6 +711,32 @@ export default function Dashboard() {
         return acc + Number(o.total ?? o.Total ?? 0);
       }, 0),
     [recentOrders]
+  );
+
+  const groupedStockAlerts = useMemo(() => {
+    const map = new Map();
+    for (const a of stockAlerts) {
+      if (a.notifiedAt) continue;
+      const existing = map.get(a.partId) || {
+        partId: a.partId,
+        partName: a.partName,
+        partSku: a.partSku,
+        quantityInStock: a.quantityInStock,
+        subscribers: [],
+        latestAt: a.createdAt,
+      };
+      existing.subscribers.push({ id: a.id, email: a.email, createdAt: a.createdAt });
+      if (a.createdAt && (!existing.latestAt || new Date(a.createdAt) > new Date(existing.latestAt))) {
+        existing.latestAt = a.createdAt;
+      }
+      map.set(a.partId, existing);
+    }
+    return Array.from(map.values()).sort((a, b) => b.subscribers.length - a.subscribers.length);
+  }, [stockAlerts]);
+
+  const pendingAlertsCount = useMemo(
+    () => stockAlerts.filter((a) => !a.notifiedAt).length,
+    [stockAlerts]
   );
 
   const displayedOrders = useMemo(() => recentOrders.slice(0, 6), [recentOrders]);
@@ -1261,6 +1330,103 @@ export default function Dashboard() {
                               {busy25 ? <Spinner size="sm" animation="border" /> : "+25"}
                             </button>
                           </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </Col>
+      </Row>
+
+      {/* Back-in-Stock Alerts Subscribers */}
+      <Row className="g-3 mb-4">
+        <Col xs={12}>
+          <div className="adm-card">
+            <div className="adm-card-header flex-wrap">
+              <div>
+                <h2 className="adm-card-title">
+                  <FiBell
+                    size={17}
+                    style={{ color: pendingAlertsCount > 0 ? "var(--adm-amber)" : "var(--adm-emerald)" }}
+                    aria-hidden="true"
+                  />
+                  <span>{t("dashboard.stockAlerts.title")}</span>
+                </h2>
+                <div className="small text-muted mt-1">
+                  {t("dashboard.stockAlerts.subtitle")}
+                </div>
+              </div>
+              <span
+                className={`adm-pill ${
+                  pendingAlertsCount > 0 ? "adm-pill-amber" : "adm-pill-emerald"
+                }`}
+              >
+                <span className="adm-pill-dot" />
+                {t("dashboard.stockAlerts.pendingBadge", { count: pendingAlertsCount })}
+              </span>
+            </div>
+
+            <div className="adm-card-body">
+              {loading ? (
+                <div className="d-flex flex-column gap-2">
+                  {[0, 1].map((idx) => (
+                    <span key={idx} className="adm-skeleton d-block" style={{ width: "100%", height: 54, borderRadius: 10 }} />
+                  ))}
+                </div>
+              ) : groupedStockAlerts.length === 0 ? (
+                <div className="adm-empty py-3">
+                  <div className="adm-empty-icon" style={{ background: "var(--adm-emerald-soft)", color: "var(--adm-emerald)" }}>
+                    <FiCheckCircle />
+                  </div>
+                  <div className="adm-empty-title">{t("dashboard.stockAlerts.emptyTitle")}</div>
+                  <div className="adm-empty-desc">{t("dashboard.stockAlerts.emptyDesc")}</div>
+                </div>
+              ) : (
+                <div className="adm-alerts-list">
+                  {groupedStockAlerts.map((group) => {
+                    const catalogPart = allCatalogParts.find((p) => p.id === group.partId);
+                    const busyKey = `${group.partId}-10`;
+                    const isBusy = restockingKey === busyKey;
+                    return (
+                      <div className="adm-alert-group-row" key={group.partId}>
+                        <div className="adm-min-w-0 flex-grow-1">
+                          <div className="d-flex align-items-center gap-2 flex-wrap">
+                            <span className="fw-semibold" style={{ fontSize: "0.9rem" }}>
+                              {group.partName}
+                            </span>
+                            {group.partSku && <span className="adm-code-chip">{group.partSku}</span>}
+                            <span className="adm-pill adm-pill-rose" style={{ padding: "1px 8px", fontSize: "0.7rem" }}>
+                              {t("dashboard.lowStockWidget.leftCount", { count: group.quantityInStock })}
+                            </span>
+                            <span className="adm-pill adm-pill-amber" style={{ padding: "1px 8px", fontSize: "0.7rem" }}>
+                              {t("dashboard.stockAlerts.waitlistCount", { count: group.subscribers.length })}
+                            </span>
+                          </div>
+                          <div className="adm-alert-emails mt-2">
+                            {group.subscribers.map((sub) => (
+                              <span key={sub.id} className="adm-alert-email-chip" title={sub.createdAt ? new Date(sub.createdAt).toLocaleString(locale) : undefined}>
+                                {sub.email}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+
+                        {isAdmin && catalogPart && (
+                          <button
+                            type="button"
+                            className="adm-restock-btn is-primary flex-shrink-0"
+                            disabled={isBusy}
+                            onClick={() => handleQuickRestock(catalogPart, 10)}
+                          >
+                            {isBusy ? (
+                              <Spinner size="sm" animation="border" />
+                            ) : (
+                              t("dashboard.stockAlerts.restockNotify")
+                            )}
+                          </button>
                         )}
                       </div>
                     );
