@@ -40,3 +40,21 @@ export async function setDefaultGarageVehicle(id) {
   const { data } = await api.patch(`/api/garage/${id}/default`);
   return normalizeVehicle(data);
 }
+
+/** Public simulated VIN decoder: GET /api/garage/decode-vin?vin=... */
+export async function decodeVin(vin) {
+  const { data } = await api.get("/api/garage/decode-vin", {
+    params: { vin: String(vin || "").trim().toUpperCase() },
+  });
+  return {
+    valid: Boolean(data?.valid ?? data?.Valid),
+    vin: String(data?.vin ?? data?.Vin ?? vin ?? "").toUpperCase(),
+    wmi: data?.wmi ?? data?.Wmi ?? "",
+    make: data?.make ?? data?.Make ?? "",
+    model: data?.model ?? data?.Model ?? "",
+    year: data?.year ?? data?.Year ?? null,
+    engine: data?.engine ?? data?.Engine ?? "",
+    simulated: Boolean(data?.simulated ?? data?.Simulated ?? true),
+    message: data?.message ?? data?.Message ?? "",
+  };
+}

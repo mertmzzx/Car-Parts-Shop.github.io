@@ -57,7 +57,15 @@ export default function QuickViewModal({ product, show, onHide }) {
 
   const fitment = useMemo(() => formatVehicleFitment(product), [product]);
   const garageMatch = useMemo(() => checkFitment(product), [checkFitment, product]);
-  const imgSrc = useMemo(() => resolveImageUrl(product?.imageUrl ?? product?.ImageUrl, name), [product, name]);
+  const imgSrc = useMemo(
+    () =>
+      resolveImageUrl(
+        product?.imageUrl ?? product?.ImageUrl,
+        name,
+        product?.categoryName ?? product?.CategoryName
+      ),
+    [product, name]
+  );
   const isSaved = id != null && inWishlist(id);
 
   if (!product) return null;

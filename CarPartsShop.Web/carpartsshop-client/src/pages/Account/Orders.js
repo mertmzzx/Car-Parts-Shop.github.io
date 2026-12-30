@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Badge, Button, Col, Form, Row } from "react-bootstrap";
-import { Link, useLocation } from "react-router-dom";
-import { BsArrowClockwise, BsBoxSeam, BsCheckCircleFill, BsArrowRight } from "react-icons/bs";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { BsArrowClockwise, BsBoxSeam, BsCheckCircleFill, BsArrowRight, BsCartPlus } from "react-icons/bs";
 import { getMyOrders } from "../../services/orderService";
+import { useCart } from "../../context/CartContext";
+import { useToast } from "../../context/ToastContext";
 import { useI18n } from "../../context/I18nContext";
 import { formatMoney, formatDate, getStatusMeta } from "../../utilities/format";
 
 export default function Orders() {
   const { t, lang } = useI18n();
+  const { add } = useCart();
+  const toast = useToast();
+  const navigate = useNavigate();
   const location = useLocation();
   const placedOrderId = location.state?.placedOrderId;
   const flashMsg = location.state?.msg;
@@ -41,6 +46,27 @@ export default function Orders() {
     const set = new Set((orders || []).map((o) => (o.status || "").trim()).filter(Boolean));
     return ["all", ...Array.from(set)];
   }, [orders]);
+
+  function handleReorder(order) {
+    const list = order?.items || [];
+    if (!list.length) return;
+    let totalQty = 0;
+    list.forEach((it) => {
+      const q = Math.max(1, Number(it.quantity) || 1);
+      totalQty += q;
+      add(
+        {
+          id: it.partId,
+          name: it.partName,
+          price: Number(it.unitPrice) || 0,
+          sku: it.sku || null,
+        },
+        q
+      );
+    });
+    toast.success(t("toasts.reordered", { count: totalQty, id: order.id }));
+    navigate("/cart");
+  }
 
   const view = useMemo(() => {
     let arr = [...orders];
@@ -179,15 +205,26 @@ export default function Orders() {
                   <div className="h5 fw-bold mb-0 mb-sm-2 tabular-nums">
                     {formatMoney(o.total, lang)}
                   </div>
-                  <Button
-                    as={Link}
-                    to={`/account/orders/${o.id}`}
-                    state={{ order: o }}
-                    size="sm"
-                    className="btn-brand rounded-pill px-3"
-                  >
-                    {t("account.viewDetails")} <BsArrowRight className="ms-1" />
-                  </Button>
+                  <div className="d-flex flex-wrap gap-2 justify-content-sm-end">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline-primary"
+                      className="rounded-pill px-3 d-inline-flex align-items-center gap-1"
+                      onClick={() => handleReorder(o)}
+                    >
+                      <BsCartPlus size={14} /> {t("account.reorder")}
+                    </Button>
+                    <Button
+                      as={Link}
+                      to={`/account/orders/${o.id}`}
+                      state={{ order: o }}
+                      size="sm"
+                      className="btn-brand rounded-pill px-3"
+                    >
+                      {t("account.viewDetails")} <BsArrowRight className="ms-1" />
+                    </Button>
+                  </div>
                 </div>
               </div>
             );

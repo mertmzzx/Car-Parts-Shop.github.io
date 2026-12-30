@@ -3240,3 +3240,67 @@ select::-ms-expand {
 [data-theme="dark"] .faq-accordion .accordion-button::after {
   filter: invert(1) grayscale(100%) brightness(180%);
 }
+
+/* ==========================================================================
+   Wave 5: Category Photography, VIN Decoder, Free Shipping Progress Bar
+   ========================================================================== */
+
+/* Category Tile Studio Photography */
+.cat-tile-thumb {
+  width: 68px;
+  height: 56px;
+  border-radius: 12px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ssp-surface-muted);
+  border: 1px solid var(--ssp-border);
+  margin-left: auto;
+  margin-right: auto;
+}
+.cat-tile-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--ssp-duration-base) var(--ssp-ease);
+}
+.cat-tile:hover .cat-tile-thumb img {
+  transform: scale(1.08);
+}
+
+/* Free Shipping Progress Bar */
+.free-ship-bar {
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--ssp-radius-md);
+  background: var(--ssp-primary-soft);
+  border: 1px solid rgba(29, 78, 216, 0.18);
+  transition: background var(--ssp-duration-base) ease, border-color var(--ssp-duration-base) ease;
+}
+.free-ship-bar.is-unlocked {
+  background: var(--ssp-success-soft);
+  border-color: rgba(5, 150, 105, 0.28);
+}
+.free-ship-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.28);
+  overflow: hidden;
+}
+.free-ship-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--ssp-primary), #3b82f6);
+  transition: width 0.45s var(--ssp-ease), background var(--ssp-duration-base) ease;
+}
+.free-ship-bar.is-unlocked .free-ship-fill {
+  background: linear-gradient(90deg, #059669, #10b981);
+}
+
+/* Simulated VIN Decoder Box */
+.vin-decoder-box {
+  padding: 0.9rem 1rem;
+  border-radius: var(--ssp-radius-md);
+  border: 1px dashed var(--ssp-border-strong);
+  background: var(--ssp-surface-soft);
+}

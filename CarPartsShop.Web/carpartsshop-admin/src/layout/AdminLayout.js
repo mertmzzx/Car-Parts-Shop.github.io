@@ -6,6 +6,7 @@ import RoleBadge from "../components/RoleBadge";
 import LanguageSwitcher from "../components/LanguageSwitcher";
 import ThemeToggle from "../components/ThemeToggle";
 import CommandPalette from "../components/CommandPalette";
+import ShortcutsModal from "../components/ShortcutsModal";
 import {
   FiGrid,
   FiShoppingBag,
@@ -22,6 +23,7 @@ import {
   FiChevronRight,
   FiStar,
   FiSearch,
+  FiHelpCircle,
 } from "react-icons/fi";
 
 function getInitials(email = "") {
@@ -39,13 +41,30 @@ export default function AdminLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
-  // Global Ctrl+K / Cmd+K shortcut
+  // Global keyboard shortcuts: Ctrl+K / Cmd+K and '?'
   useEffect(() => {
     const onKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
+        setShortcutsOpen(false);
         setPaletteOpen((prev) => !prev);
+        return;
+      }
+
+      const target = e.target;
+      const isEditable =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+
+      if (!isEditable && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === "?") {
+        e.preventDefault();
+        setPaletteOpen(false);
+        setShortcutsOpen((prev) => !prev);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -210,6 +229,15 @@ export default function AdminLayout() {
               <kbd className="adm-kbd d-none d-sm-inline-flex">Ctrl K</kbd>
             </button>
 
+            <button
+              type="button"
+              className="adm-theme-btn"
+              onClick={() => setShortcutsOpen(true)}
+              aria-label={t("shortcuts.openTrigger")}
+              title={t("shortcuts.openTrigger")}
+            >
+              <FiHelpCircle size={16} aria-hidden="true" />
+            </button>
             <ThemeToggle />
             <LanguageSwitcher />
             {user && (
@@ -251,6 +279,9 @@ export default function AdminLayout() {
 
       {/* Global Command Palette */}
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+
+      {/* Keyboard Shortcuts Cheat Sheet */}
+      <ShortcutsModal show={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </div>
   );
 }

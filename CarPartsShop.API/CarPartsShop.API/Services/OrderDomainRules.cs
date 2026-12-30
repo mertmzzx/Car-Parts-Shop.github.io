@@ -6,8 +6,23 @@ namespace CarPartsShop.API.Services
 {
     public sealed record AggregatedOrderItem(int PartId, int Quantity);
 
+    public sealed record OrderEstimateResult(
+        decimal Subtotal,
+        decimal DiscountAmount,
+        string? PromoCode,
+        bool PromoValid,
+        string PromoMessage,
+        decimal ShippingCost,
+        decimal TaxAmount,
+        decimal Total,
+        decimal FreeShippingThreshold,
+        decimal RemainingForFreeShipping);
+
     public static class OrderDomainRules
     {
+        public const decimal TaxRate = 0.20m;
+        public const decimal FreeShippingThreshold = 150m;
+        public const decimal StandardShippingFee = 9.99m;
         public static bool IsValidTransition(OrderStatus current, OrderStatus next)
         {
             if (current == next) return true;
@@ -78,6 +93,50 @@ namespace CarPartsShop.API.Services
                 OrderStatus.Delivered => deliveredAt ?? createdAt.AddDays(3),
                 _ => createdAt.AddDays(5)
             };
+        }
+
+        public static OrderEstimateResult CalculateEstimate(
+            decimal subtotal,
+            string? requestedPromoCode,
+            PromoCode? promo,
+            DateTime? utcNow = null)
+        {
+            var safeSubtotal = Math.Max(0m, Math.Round(subtotal, 2, MidpointRounding.AwayFromZero));
+            decimal discountAmount = 0m;
+            string? appliedCode = null;
+            bool promoValid = false;
+            string promoMessage = string.Empty;
+
+            if (!string.IsNullOrWhiteSpace(requestedPromoCode))
+            {
+                var check = PromoDomainRules.Validate(promo, safeSubtotal, utcNow);
+                promoValid = check.Valid;
+                promoMessage = check.Message;
+                appliedCode = check.Valid ? check.Code : PromoDomainRules.NormalizeCode(requestedPromoCode);
+                discountAmount = check.Valid ? check.DiscountAmount : 0m;
+            }
+
+            var discountedSubtotal = Math.Max(0m, safeSubtotal - discountAmount);
+            var shippingCost = discountedSubtotal <= 0m
+                ? 0m
+                : discountedSubtotal >= FreeShippingThreshold ? 0m : StandardShippingFee;
+            var remainingForFreeShipping = discountedSubtotal >= FreeShippingThreshold
+                ? 0m
+                : Math.Round(FreeShippingThreshold - discountedSubtotal, 2, MidpointRounding.AwayFromZero);
+            var taxAmount = Math.Round(discountedSubtotal * TaxRate, 2, MidpointRounding.AwayFromZero);
+            var total = Math.Max(0m, Math.Round(discountedSubtotal + shippingCost + taxAmount, 2, MidpointRounding.AwayFromZero));
+
+            return new OrderEstimateResult(
+                safeSubtotal,
+                discountAmount,
+                appliedCode,
+                promoValid,
+                promoMessage,
+                shippingCost,
+                taxAmount,
+                total,
+                FreeShippingThreshold,
+                remainingForFreeShipping);
         }
     }
 }

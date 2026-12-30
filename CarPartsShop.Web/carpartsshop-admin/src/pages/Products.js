@@ -22,6 +22,7 @@ import {
   FiInfo,
   FiDownload,
   FiStar,
+  FiCheck,
 } from "react-icons/fi";
 import { FaCarSide } from "react-icons/fa";
 import { useAuth } from "../auth/AuthContext";
@@ -149,6 +150,10 @@ export default function Products() {
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkProgress, setBulkProgress] = useState({ done: 0, total: 0 });
+
+  const [inlineStockId, setInlineStockId] = useState(null);
+  const [inlineStockVal, setInlineStockVal] = useState("");
+  const [inlineSaving, setInlineSaving] = useState(false);
 
   const getStockMeta = (qty) => {
     const n = Number(qty ?? 0);
@@ -452,6 +457,59 @@ export default function Products() {
       setFormError(t("products.saveError", { error: readApiError(err) }));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const startInlineStockEdit = (part) => {
+    if (!isAdmin || inlineSaving) return;
+    setInlineStockId(part.id);
+    setInlineStockVal(String(part.quantityInStock));
+  };
+
+  const cancelInlineStockEdit = () => {
+    setInlineStockId(null);
+    setInlineStockVal("");
+  };
+
+  const saveInlineStock = async (part) => {
+    if (inlineSaving || inlineStockId !== part.id) return;
+    const trimmed = inlineStockVal.trim();
+    const nextStock = Number(trimmed);
+    if (trimmed === "" || !Number.isInteger(nextStock) || nextStock < 0) {
+      notify(t("products.inlineStock.invalid"), "warning");
+      return;
+    }
+    if (nextStock === part.quantityInStock) {
+      cancelInlineStockEdit();
+      return;
+    }
+
+    setInlineSaving(true);
+    try {
+      await http.put(`/api/parts/${part.id}`, {
+        name: part.name,
+        description: part.description || "",
+        imageUrl: part.imageUrl || null,
+        price: part.price,
+        quantityInStock: nextStock,
+        categoryId: part.categoryId,
+        vehicleMake: part.vehicleMake || null,
+        vehicleModel: part.vehicleModel || null,
+        vehicleYearFrom: part.vehicleYearFrom ?? null,
+        vehicleYearTo: part.vehicleYearTo ?? null,
+        brand: part.brand || null,
+        oemNumber: part.oemNumber || null,
+        warrantyMonths: part.warrantyMonths ?? null,
+      });
+      setProducts((prev) =>
+        prev.map((p) => (p.id === part.id ? { ...p, quantityInStock: nextStock } : p))
+      );
+      notify(t("products.inlineStock.updated", { name: part.name, stock: nextStock }), "success");
+      cancelInlineStockEdit();
+    } catch (err) {
+      notify(t("products.saveError", { error: readApiError(err) }), "error");
+    } finally {
+      setInlineSaving(false);
     }
   };
 
@@ -895,10 +953,72 @@ export default function Products() {
                         {formatCurrency(p.price)}
                       </td>
                       <td>
-                        <span className={stock.cls}>
-                          <span className="adm-pill-dot" />
-                          {stock.label}
-                        </span>
+                        {isAdmin && inlineStockId === p.id ? (
+                          <div className="adm-inline-stock">
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              autoFocus
+                              disabled={inlineSaving}
+                              className="form-control adm-inline-stock-input"
+                              value={inlineStockVal}
+                              onFocus={(e) => e.target.select()}
+                              onChange={(e) => setInlineStockVal(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  saveInlineStock(p);
+                                } else if (e.key === "Escape") {
+                                  e.preventDefault();
+                                  cancelInlineStockEdit();
+                                }
+                              }}
+                              aria-label={t("products.fieldStock")}
+                            />
+                            <button
+                              type="button"
+                              className="adm-inline-stock-btn is-save"
+                              disabled={inlineSaving}
+                              title={t("products.inlineStock.save")}
+                              aria-label={t("products.inlineStock.save")}
+                              onClick={() => saveInlineStock(p)}
+                            >
+                              {inlineSaving ? (
+                                <Spinner size="sm" animation="border" />
+                              ) : (
+                                <FiCheck size={13} />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              className="adm-inline-stock-btn is-cancel"
+                              disabled={inlineSaving}
+                              title={t("products.inlineStock.cancel")}
+                              aria-label={t("products.inlineStock.cancel")}
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={cancelInlineStockEdit}
+                            >
+                              <FiX size={13} />
+                            </button>
+                          </div>
+                        ) : isAdmin ? (
+                          <button
+                            type="button"
+                            className={`${stock.cls} adm-stock-clickable border-0`}
+                            style={{ border: "1px solid transparent" }}
+                            title={t("products.inlineStock.editHint")}
+                            onClick={() => startInlineStockEdit(p)}
+                          >
+                            <span className="adm-pill-dot" />
+                            {stock.label}
+                          </button>
+                        ) : (
+                          <span className={stock.cls}>
+                            <span className="adm-pill-dot" />
+                            {stock.label}
+                          </span>
+                        )}
                       </td>
                       {(canEdit || isAdmin) && (
                         <td className="text-end">

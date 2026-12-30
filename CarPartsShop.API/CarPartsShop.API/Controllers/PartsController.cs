@@ -252,6 +252,126 @@ namespace CarPartsShop.API.Controllers
             return Ok(new { url });
         }
 
+        [AllowAnonymous]
+        [HttpGet("{id:int}/recommendations")]
+        public async Task<ActionResult<IEnumerable<PartDto>>> GetRecommendations(
+            int id,
+            [FromQuery] int limit = 4,
+            CancellationToken ct = default)
+        {
+            limit = Math.Clamp(limit, 1, 8);
+
+            var target = await _db.Parts
+                .AsNoTracking()
+                .Where(p => p.Id == id)
+                .Select(p => new { p.Id, p.CategoryId, p.VehicleMake })
+                .FirstOrDefaultAsync(ct);
+
+            if (target == null)
+                return NotFound(new { message = $"Part {id} not found." });
+
+            // 1. Prioritize parts co-ordered with {id} in non-cancelled orders
+            var orderIdsWithPart = await _db.OrderItems
+                .AsNoTracking()
+                .Where(oi => oi.PartId == id &&
+                             oi.Order != null &&
+                             oi.Order.Status != CarPartsShop.API.Enums.OrderStatus.Cancelled)
+                .Select(oi => oi.OrderId)
+                .Distinct()
+                .ToListAsync(ct);
+
+            var coOrderedIds = new List<int>();
+            if (orderIdsWithPart.Count > 0)
+            {
+                coOrderedIds = await _db.OrderItems
+                    .AsNoTracking()
+                    .Where(oi => orderIdsWithPart.Contains(oi.OrderId) && oi.PartId != id)
+                    .GroupBy(oi => oi.PartId)
+                    .OrderByDescending(g => g.Count())
+                    .ThenBy(g => g.Key)
+                    .Select(g => g.Key)
+                    .Take(limit)
+                    .ToListAsync(ct);
+            }
+
+            var selectedIds = new List<int>(coOrderedIds);
+
+            // 2. Fill remaining slots with compatible vehicle make or same category, ordered by rating/stock
+            if (selectedIds.Count < limit)
+            {
+                var remainingNeeded = limit - selectedIds.Count;
+                var candidates = await _db.Parts
+                    .AsNoTracking()
+                    .Where(p => p.Id != id && !selectedIds.Contains(p.Id))
+                    .Select(p => new
+                    {
+                        p.Id,
+                        p.CategoryId,
+                        p.VehicleMake,
+                        p.QuantityInStock,
+                        AvgRating = p.Reviews.Select(r => (double?)r.Rating).Average() ?? 0.0
+                    })
+                    .ToListAsync(ct);
+
+                var fallbackIds = candidates
+                    .Select(c => new
+                    {
+                        c.Id,
+                        VehicleMatch = !string.IsNullOrWhiteSpace(target.VehicleMake) &&
+                                       string.Equals(c.VehicleMake, target.VehicleMake, StringComparison.OrdinalIgnoreCase) ? 1 : 0,
+                        CategoryMatch = c.CategoryId == target.CategoryId ? 1 : 0,
+                        c.AvgRating,
+                        c.QuantityInStock
+                    })
+                    .OrderByDescending(x => x.VehicleMatch)
+                    .ThenByDescending(x => x.CategoryMatch)
+                    .ThenByDescending(x => x.AvgRating)
+                    .ThenByDescending(x => x.QuantityInStock)
+                    .ThenBy(x => x.Id)
+                    .Take(remainingNeeded)
+                    .Select(x => x.Id)
+                    .ToList();
+
+                selectedIds.AddRange(fallbackIds);
+            }
+
+            if (selectedIds.Count == 0)
+                return Ok(new List<PartDto>());
+
+            var dtos = await _db.Parts
+                .AsNoTracking()
+                .Where(p => selectedIds.Contains(p.Id))
+                .Select(p => new PartDto
+                {
+                    Id = p.Id,
+                    Name = p.Name,
+                    Sku = p.Sku,
+                    Description = p.Description,
+                    ImageUrl = p.ImageUrl,
+                    Price = p.Price,
+                    QuantityInStock = p.QuantityInStock,
+                    CategoryId = p.CategoryId,
+                    CategoryName = p.Category != null ? p.Category.Name : string.Empty,
+                    VehicleMake = p.VehicleMake,
+                    VehicleModel = p.VehicleModel,
+                    VehicleYearFrom = p.VehicleYearFrom,
+                    VehicleYearTo = p.VehicleYearTo,
+                    Brand = p.Brand,
+                    OemNumber = p.OemNumber,
+                    WarrantyMonths = p.WarrantyMonths,
+                    ReviewCount = p.Reviews.Count,
+                    AverageRating = p.Reviews.Select(r => (double?)r.Rating).Average() ?? 0.0
+                })
+                .ToListAsync(ct);
+
+            foreach (var d in dtos)
+                d.AverageRating = Math.Round(d.AverageRating, 2);
+
+            var byId = dtos.ToDictionary(d => d.Id);
+            var ordered = selectedIds.Where(byId.ContainsKey).Select(k => byId[k]).ToList();
+            return Ok(ordered);
+        }
+
         [HttpGet("{id:int}")]
         public async Task<ActionResult<PartDto>> GetPartById(int id, CancellationToken ct)
         {

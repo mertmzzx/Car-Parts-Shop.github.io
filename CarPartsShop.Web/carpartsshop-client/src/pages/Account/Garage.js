@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Row, Col, Form, Button, Badge, Alert, Spinner } from "react-bootstrap";
+import { useMemo, useRef, useState } from "react";
+import { Row, Col, Form, Button, Badge, Alert, Spinner, InputGroup } from "react-bootstrap";
 import { Link } from "react-router-dom";
 import {
   BsCarFront,
@@ -9,10 +9,22 @@ import {
   BsPencil,
   BsSearch,
   BsCheckCircleFill,
+  BsMagic,
+  BsUpcScan,
 } from "react-icons/bs";
 import { useGarage } from "../../context/GarageContext";
+import { useToast } from "../../context/ToastContext";
 import { useVehiclesData } from "../../components/VehicleSelector";
 import { useI18n } from "../../context/I18nContext";
+import { decodeVin } from "../../services/garageService";
+
+const DEMO_VINS = [
+  "WBA3B1C50DF441234", // BMW
+  "WAUZZZ8V4FA098765", // Audi
+  "WDD2050401F554321", // Mercedes-Benz
+  "WVWZZZAUZJW112233", // VW
+  "JTDKN3DU9E0334455", // Toyota
+];
 
 const emptyForm = {
   nickname: "",
@@ -26,6 +38,7 @@ const emptyForm = {
 
 export default function Garage() {
   const { t } = useI18n();
+  const toast = useToast();
   const { vehicles, loading, addVehicle, updateVehicle, removeVehicle, setDefaultVehicle } =
     useGarage();
   const { data: vehicleOptions } = useVehiclesData();
@@ -33,6 +46,9 @@ export default function Garage() {
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [decodingVin, setDecodingVin] = useState(false);
+  const [vinHint, setVinHint] = useState("");
+  const demoVinIdxRef = useRef(0);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -74,6 +90,57 @@ export default function Garage() {
     setEditingId(null);
     setForm(emptyForm);
     setError("");
+    setVinHint("");
+  }
+
+  async function runVinDecode(vinValue) {
+    const clean = String(vinValue ?? form.vin).trim().toUpperCase();
+    setError("");
+    setVinHint("");
+    if (clean.length < 3) {
+      setError(t("garage.vinInvalid"));
+      return;
+    }
+    setDecodingVin(true);
+    try {
+      const res = await decodeVin(clean);
+      if (!res.valid || !res.make) {
+        setError(res.message || t("garage.vinInvalid"));
+        return;
+      }
+      setForm((f) => ({
+        ...f,
+        vin: res.vin || clean,
+        make: res.make || f.make,
+        model: res.model || f.model,
+        year: res.year ? String(res.year) : f.year,
+        engine: res.engine || f.engine,
+      }));
+      const msg = t("garage.vinDecoded", {
+        make: res.make,
+        model: res.model,
+        year: res.year || "—",
+      });
+      setVinHint(msg);
+      toast.success(
+        t("toasts.vinFilled", {
+          make: res.make,
+          model: res.model,
+          year: res.year || "—",
+        })
+      );
+    } catch {
+      setError(t("garage.vinInvalid"));
+    } finally {
+      setDecodingVin(false);
+    }
+  }
+
+  function handleDemoVin() {
+    const vin = DEMO_VINS[demoVinIdxRef.current % DEMO_VINS.length];
+    demoVinIdxRef.current += 1;
+    setForm((f) => ({ ...f, vin }));
+    runVinDecode(vin);
   }
 
   async function handleSubmit(e) {
@@ -239,6 +306,58 @@ export default function Garage() {
         </h2>
 
         <Form onSubmit={handleSubmit} noValidate>
+          {/* Interactive Simulated VIN Decoder Bar */}
+          <div className="vin-decoder-box mb-3">
+            <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+              <div className="d-inline-flex align-items-center gap-2 small fw-bold">
+                <BsUpcScan className="text-primary" size={15} />
+                <span>{t("garage.vinDecode")}</span>
+                <span className="text-muted fw-normal" style={{ fontSize: "0.74rem" }}>
+                  · {t("garage.vinSimNote")}
+                </span>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline-primary"
+                className="rounded-pill px-3 d-inline-flex align-items-center gap-1 fw-semibold"
+                onClick={handleDemoVin}
+                disabled={decodingVin}
+              >
+                <BsMagic size={12} /> {t("garage.demoVin")}
+              </Button>
+            </div>
+            <InputGroup size="sm">
+              <Form.Control
+                value={form.vin}
+                onChange={(e) => setForm((f) => ({ ...f, vin: e.target.value.toUpperCase() }))}
+                placeholder="WBA3B1C50DF441234"
+                maxLength={17}
+                className="text-uppercase tabular-nums"
+              />
+              <Button
+                type="button"
+                className="btn-brand px-3"
+                onClick={() => runVinDecode()}
+                disabled={decodingVin}
+              >
+                {decodingVin ? (
+                  <>
+                    <Spinner as="span" animation="border" size="sm" className="me-1" />
+                    {t("garage.vinDecoding")}
+                  </>
+                ) : (
+                  t("garage.vinDecode")
+                )}
+              </Button>
+            </InputGroup>
+            {vinHint && (
+              <div className="small text-success fw-semibold mt-2 d-flex align-items-center gap-1">
+                <BsCheckCircleFill size={13} /> {vinHint}
+              </div>
+            )}
+          </div>
+
           <Row className="g-3">
             <Col md={4}>
               <Form.Label>{t("garage.nickname")}</Form.Label>

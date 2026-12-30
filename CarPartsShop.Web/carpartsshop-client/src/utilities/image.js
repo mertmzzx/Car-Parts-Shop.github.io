@@ -1,5 +1,26 @@
 import api from "../services/http";
 
+const CATEGORY_IMAGE_MAP = {
+  brakes: "brakes.png",
+  "brakes & rotors": "brakes.png",
+  engine: "engine.png",
+  "engine parts": "engine.png",
+  lighting: "lighting.png",
+  suspension: "suspension.png",
+  electrical: "electrical.png",
+  filters: "filters.png",
+};
+
+/** Resolve a studio category thumbnail URL under `${BASE_URL}images/categories/<slug>.png` */
+export function getCategoryImageUrl(categoryName) {
+  if (!categoryName || typeof categoryName !== "string") return null;
+  const key = categoryName.trim().toLowerCase();
+  const file = CATEGORY_IMAGE_MAP[key];
+  if (!file) return null;
+  const base = (import.meta.env.BASE_URL || "/").replace(/\/?$/, "/");
+  return `${base}images/categories/${file}`;
+}
+
 /** Offline-safe inline SVG placeholder matching Silver Star Parts palette (all `#` encoded as `%23`) */
 export function svgPlaceholder(text = "Auto Part") {
   const safe = String(text || "Auto Part")
@@ -23,21 +44,32 @@ export function svgPlaceholder(text = "Auto Part") {
   );
 }
 
-/** Auto-sanitize legacy data:image/svg+xml URIs that contain unencoded `#` characters */
 function sanitizeDataUri(uri) {
   if (!uri.startsWith("data:image/svg+xml")) return uri;
   if (!uri.includes("#")) return uri;
-  // Don't double-encode existing %23; only encode raw `#`
   return uri.replace(/#/g, "%23");
 }
 
-/** Resolve relative, absolute, or data URLs safely */
-export function resolveImageUrl(imageUrl, name) {
-  if (!imageUrl || typeof imageUrl !== "string") {
-    return svgPlaceholder(name);
+function isGenericPlaceholder(uri) {
+  return !uri || uri.startsWith("data:image/svg+xml");
+}
+
+/**
+ * Resolve product image URL safely:
+ * - Custom http/https or relative API URLs stay untouched
+ * - When missing or a generic SVG placeholder, uses studio category photography if available
+ * - Falls back to URL-encoded SVG placeholder
+ */
+export function resolveImageUrl(imageUrl, name, categoryName) {
+  const catImg = getCategoryImageUrl(categoryName);
+
+  if (!imageUrl || typeof imageUrl !== "string" || !imageUrl.trim()) {
+    return catImg || svgPlaceholder(name);
   }
   const trimmed = imageUrl.trim();
-  if (!trimmed) return svgPlaceholder(name);
+  if (isGenericPlaceholder(trimmed)) {
+    return catImg || sanitizeDataUri(trimmed);
+  }
   if (trimmed.startsWith("data:")) return sanitizeDataUri(trimmed);
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
   if (trimmed.startsWith("/")) {
@@ -45,10 +77,10 @@ export function resolveImageUrl(imageUrl, name) {
     const origin = rawBase.replace(/\/api$/i, "");
     return `${origin}${trimmed}`;
   }
-  return svgPlaceholder(name);
+  return catImg || svgPlaceholder(name);
 }
 
-/** Safe image error handler that prevents infinite loops */
+/** Safe image error handler that falls back cleanly to URL-encoded SVG placeholder */
 export function handleImageError(name) {
   return (e) => {
     const img = e.currentTarget;

@@ -115,3 +115,31 @@ export async function trackOrder({ orderId, email }) {
     ),
   };
 }
+
+/**
+ * POST /api/orders/estimate
+ * body: { items: [{ partId, quantity }], promoCode? }
+ */
+export async function estimateOrder({ items, promoCode }) {
+  const orderItems = toOrderItems(items);
+  const { data } = await api.post("/api/orders/estimate", {
+    items: orderItems,
+    promoCode: promoCode ? String(promoCode).trim().toUpperCase() : null,
+  });
+  return {
+    subtotal: Number(data?.subtotal ?? data?.Subtotal ?? 0),
+    discountAmount: Number(data?.discountAmount ?? data?.DiscountAmount ?? 0),
+    promoCode: data?.promoCode ?? data?.PromoCode ?? null,
+    promoValid: Boolean(data?.promoValid ?? data?.PromoValid),
+    promoMessage: data?.promoMessage ?? data?.PromoMessage ?? "",
+    shippingCost: Number(data?.shippingCost ?? data?.ShippingCost ?? 0),
+    taxAmount: Number(data?.taxAmount ?? data?.TaxAmount ?? 0),
+    total: Number(data?.total ?? data?.Total ?? 0),
+    freeShippingThreshold: Number(
+      data?.freeShippingThreshold ?? data?.FreeShippingThreshold ?? 150
+    ),
+    remainingForFreeShipping: Number(
+      data?.remainingForFreeShipping ?? data?.RemainingForFreeShipping ?? 0
+    ),
+  };
+}

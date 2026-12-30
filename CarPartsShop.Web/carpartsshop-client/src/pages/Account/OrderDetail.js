@@ -11,8 +11,11 @@ import {
   BsStarFill,
   BsCreditCard2Front,
   BsCheckCircleFill,
+  BsCartPlus,
 } from "react-icons/bs";
 import { getOrderById } from "../../services/orderService";
+import { useCart } from "../../context/CartContext";
+import { useToast } from "../../context/ToastContext";
 import { useI18n } from "../../context/I18nContext";
 import {
   formatMoney,
@@ -27,6 +30,8 @@ export default function OrderDetail() {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { add } = useCart();
+  const toast = useToast();
   const { t, lang } = useI18n();
 
   const paymentQuery = searchParams.get("payment");
@@ -52,7 +57,7 @@ export default function OrderDetail() {
       setOrder(stateOrder);
       setLoading(false);
       setErr("");
-      return;
+      return undefined;
     }
 
     (async () => {
@@ -93,6 +98,26 @@ export default function OrderDetail() {
     return { subtotal, tax, shipping, total };
   }, [order]);
 
+  function handleReorder() {
+    if (!items.length || !order) return;
+    let totalQty = 0;
+    items.forEach((it) => {
+      const q = Math.max(1, Number(it.quantity ?? it.qty ?? 1));
+      totalQty += q;
+      add(
+        {
+          id: it.partId ?? it.productId,
+          name: it.partName ?? it.name ?? "Item",
+          price: Number(it.unitPrice ?? it.price ?? 0),
+          sku: it.sku || null,
+        },
+        q
+      );
+    });
+    toast.success(t("toasts.reordered", { count: totalQty, id: order.id }));
+    navigate("/cart");
+  }
+
   if (loading) {
     return (
       <div className="vstack gap-3">
@@ -122,7 +147,7 @@ export default function OrderDetail() {
               <span className="fs-4 fw-bold">Silver Star Parts</span>
             </div>
             <div className="small">Technical University of Sofia, Sofia, Bulgaria</div>
-            <div className="small">support@silverstarparts.com · +359 7777</div>
+            <div className="small">support@silverstarparts.com · +359 2 800 0000 (Demo)</div>
           </div>
           <div className="text-end">
             <div className="fs-3 fw-bold" style={{ letterSpacing: "0.08em" }}>
@@ -170,6 +195,15 @@ export default function OrderDetail() {
         </div>
 
         <div className="d-flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline-primary"
+            size="sm"
+            className="rounded-pill px-3 d-inline-flex align-items-center gap-2"
+            onClick={handleReorder}
+          >
+            <BsCartPlus size={14} /> {t("account.reorder")}
+          </Button>
           <Button
             variant="primary"
             size="sm"

@@ -34,6 +34,14 @@ namespace CarPartsShop.API.Controllers
             CreatedAt = v.CreatedAt
         };
 
+        [AllowAnonymous]
+        [HttpGet("decode-vin")]
+        public IActionResult DecodeVin([FromQuery] string? vin)
+        {
+            var result = VinDecoderService.Decode(vin);
+            return Ok(result);
+        }
+
         [HttpGet]
         public async Task<ActionResult<IEnumerable<GarageVehicleDto>>> GetMyVehicles(CancellationToken ct)
         {

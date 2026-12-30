@@ -37,7 +37,7 @@ export default function CompareBar() {
               {items.map((it) => (
                 <div key={it.id} className="compare-chip">
                   <img
-                    src={resolveImageUrl(it.imageUrl, it.name)}
+                    src={resolveImageUrl(it.imageUrl, it.name, it.categoryName)}
                     alt={it.name}
                     onError={handleImageError(it.name)}
                   />
@@ -109,7 +109,7 @@ export default function CompareBar() {
                       </button>
                       <Link to={`/products/${it.id}`} onClick={closeModal} className="d-inline-block mb-2">
                         <img
-                          src={resolveImageUrl(it.imageUrl, it.name)}
+                          src={resolveImageUrl(it.imageUrl, it.name, it.categoryName)}
                           alt={it.name}
                           onError={handleImageError(it.name)}
                           className="compare-thumb"

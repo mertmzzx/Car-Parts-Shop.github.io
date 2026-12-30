@@ -23,6 +23,8 @@ import { useToast } from "../../context/ToastContext";
 import { useI18n } from "../../context/I18nContext";
 import { formatMoney } from "../../utilities/format";
 import VirtualCardPreview from "../../components/VirtualCardPreview";
+import FreeShippingBar from "../../components/FreeShippingBar";
+import { estimateOrder } from "../../services/orderService";
 
 const DEMO_PROMO_CODES = ["WELCOME10", "GARAGE15", "VIP20"];
 
@@ -130,6 +132,22 @@ export default function Checkout() {
   };
 
   const discountAmount = appliedPromo?.discountAmount ?? 0;
+
+  const { data: estimate } = useQuery({
+    queryKey: [
+      "order-estimate",
+      cartRows.map((i) => `${i.partId}:${i.quantity}`).join(","),
+      appliedPromo?.code || "",
+    ],
+    queryFn: () =>
+      estimateOrder({
+        items: cartRows,
+        promoCode: appliedPromo?.code || null,
+      }),
+    enabled: cartRows.length > 0,
+    staleTime: 15_000,
+  });
+
   const finalTotal = Math.max(0, Number(total) - discountAmount);
 
   const applyPromo = async (codeOverride) => {
@@ -659,6 +677,13 @@ export default function Checkout() {
             <div className="summary-sticky">
               <div className="surface-card p-4">
                 <h2 className="h5 fw-bold mb-3">{t("checkout.summaryTitle")}</h2>
+
+                <FreeShippingBar
+                  subtotal={total}
+                  threshold={estimate?.freeShippingThreshold ?? 150}
+                  remaining={estimate?.remainingForFreeShipping}
+                  className="mb-3"
+                />
 
                 <ul className="list-unstyled vstack gap-2 mb-3">
                   {(items || []).map((it) => {

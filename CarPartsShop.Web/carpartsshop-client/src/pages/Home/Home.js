@@ -22,6 +22,7 @@ import { getBundles } from "../../services/bundleService";
 import { useCart } from "../../context/CartContext";
 import { useI18n } from "../../context/I18nContext";
 import { formatMoney, formatVehicleFitment } from "../../utilities/format";
+import { getCategoryImageUrl } from "../../utilities/image";
 import ProductCard from "../../components/ProductCard";
 import VehicleSelectorBar from "../../components/VehicleSelector";
 import RecentlyViewedStrip from "../../components/RecentlyViewedStrip";
@@ -62,12 +63,12 @@ export default function Home() {
 
   const categories = useMemo(
     () => [
-      { key: "brakes", label: t("home.catBrakes"), Icon: BsDisc, color: "#dc2626", bg: "rgba(220,38,38,0.1)" },
-      { key: "filters", label: t("home.catFilters"), Icon: BsFunnel, color: "#d97706", bg: "rgba(217,119,6,0.1)" },
-      { key: "suspension", label: t("home.catSuspension"), Icon: BsWrenchAdjustable, color: "#059669", bg: "rgba(5,150,105,0.1)" },
-      { key: "lighting", label: t("home.catLighting"), Icon: BsLightbulb, color: "#0284c7", bg: "rgba(2,132,199,0.1)" },
-      { key: "engine", label: t("home.catEngine"), Icon: BsGearWideConnected, color: "#1d4ed8", bg: "rgba(29,78,216,0.1)" },
-      { key: "interior", label: t("home.catInterior"), Icon: BsCarFront, color: "#475569", bg: "rgba(71,85,105,0.12)" },
+      { key: "brakes", label: t("home.catBrakes"), Icon: BsDisc, color: "#dc2626", bg: "rgba(220,38,38,0.1)", img: getCategoryImageUrl("brakes") },
+      { key: "filters", label: t("home.catFilters"), Icon: BsFunnel, color: "#d97706", bg: "rgba(217,119,6,0.1)", img: getCategoryImageUrl("filters") },
+      { key: "suspension", label: t("home.catSuspension"), Icon: BsWrenchAdjustable, color: "#059669", bg: "rgba(5,150,105,0.1)", img: getCategoryImageUrl("suspension") },
+      { key: "lighting", label: t("home.catLighting"), Icon: BsLightbulb, color: "#0284c7", bg: "rgba(2,132,199,0.1)", img: getCategoryImageUrl("lighting") },
+      { key: "engine", label: t("home.catEngine"), Icon: BsGearWideConnected, color: "#1d4ed8", bg: "rgba(29,78,216,0.1)", img: getCategoryImageUrl("engine") },
+      { key: "electrical", label: t("home.catInterior") === "Интериор" ? "Електрооборудване" : "Electrical", Icon: BsCarFront, color: "#475569", bg: "rgba(71,85,105,0.12)", img: getCategoryImageUrl("electrical") },
     ],
     [t]
   );
@@ -279,16 +280,38 @@ export default function Home() {
           </div>
 
           <div className="popular-cats-grid">
-            {categories.map(({ key, label, Icon, color, bg }) => (
+            {categories.map(({ key, label, Icon, color, bg, img }) => (
               <Link
                 key={key}
                 to={`/products?category=${encodeURIComponent(key)}`}
                 className="text-decoration-none d-block h-100"
               >
                 <div className="cat-tile">
-                  <div className="cat-tile-icon" style={{ background: bg, color }}>
-                    <Icon size={23} />
-                  </div>
+                  {img ? (
+                    <div className="cat-tile-thumb mb-2">
+                      <img
+                        src={img}
+                        alt={label}
+                        loading="lazy"
+                        decoding="async"
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                          const fallback = e.currentTarget.nextSibling;
+                          if (fallback) fallback.style.display = "inline-flex";
+                        }}
+                      />
+                      <span
+                        className="cat-tile-icon"
+                        style={{ background: bg, color, display: "none" }}
+                      >
+                        <Icon size={23} />
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="cat-tile-icon" style={{ background: bg, color }}>
+                      <Icon size={23} />
+                    </div>
+                  )}
                   <div className="fw-bold small mb-1 text-truncate-2">{label}</div>
                   <div className="small text-muted mt-auto cat-tile-arrow">
                     {t("home.shopNow")} <BsArrowRight size={13} />

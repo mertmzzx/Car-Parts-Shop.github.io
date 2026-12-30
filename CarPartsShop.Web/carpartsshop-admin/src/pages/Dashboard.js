@@ -21,6 +21,8 @@ import {
   FiBarChart2,
   FiLayers,
   FiBell,
+  FiPlay,
+  FiFilter,
 } from "react-icons/fi";
 import { FaEuroSign } from "react-icons/fa";
 import http from "../api/http";
@@ -467,6 +469,7 @@ export default function Dashboard() {
   const [inventoryValue, setInventoryValue] = useState(0);
   const [categoryBreakdown, setCategoryBreakdown] = useState([]);
   const [restockingKey, setRestockingKey] = useState(null);
+  const [simulating, setSimulating] = useState(false);
   const [recentOrders, setRecentOrders] = useState([]);
   const [adminLogs, setAdminLogs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -622,6 +625,78 @@ export default function Dashboard() {
     loadAnalytics(analyticsDays);
   };
 
+  const handleSimulateOrder = async () => {
+    if (!isAdmin || simulating) return;
+    const inStock = allCatalogParts.filter((p) => p.quantityInStock >= 1);
+    if (inStock.length === 0) {
+      notify(t("dashboard.simulate.noStock"), "warning");
+      return;
+    }
+
+    const shuffled = [...inStock].sort(() => Math.random() - 0.5);
+    const pickCount = Math.min(shuffled.length, 1 + Math.floor(Math.random() * 3));
+    const chosen = shuffled.slice(0, pickCount);
+    const items = chosen.map((p) => ({
+      partId: p.id,
+      quantity: Math.min(p.quantityInStock, 1 + Math.floor(Math.random() * 2)),
+    }));
+
+    const streetNum = 10 + Math.floor(Math.random() * 80);
+    const cities = ["Sofia", "Plovdiv", "Varna", "Burgas"];
+    const city = cities[Math.floor(Math.random() * cities.length)];
+    const usePromo = Math.random() < 0.45;
+
+    const basePayload = {
+      customerName: "Demo Simulation Buyer",
+      customerEmail: user?.email || "demo@silverstarparts.example",
+      customerPhone: "+359 88 000 0000",
+      addressLine1: `Demo Test St ${streetNum}`,
+      shippingAddress: `Demo Test St ${streetNum}, ${city}`,
+      deliveryAddress: `Demo Test St ${streetNum}, ${city}, Bulgaria`,
+      city,
+      postalCode: "1000",
+      country: "Bulgaria",
+      paymentMethod: "DemoCard",
+      items,
+    };
+
+    setSimulating(true);
+    try {
+      let res;
+      let appliedPromo = null;
+      if (usePromo) {
+        try {
+          res = await http.post("/api/orders", { ...basePayload, promoCode: "WELCOME10" });
+          appliedPromo = "WELCOME10";
+        } catch {
+          res = await http.post("/api/orders", basePayload);
+        }
+      } else {
+        res = await http.post("/api/orders", basePayload);
+      }
+
+      const newId = res?.data?.id ?? res?.data?.Id ?? "?";
+      notify(
+        appliedPromo
+          ? t("dashboard.simulate.successPromo", { id: newId, code: appliedPromo })
+          : t("dashboard.simulate.success", { id: newId, count: items.length }),
+        "success",
+        5000
+      );
+      loadDashboard();
+      loadAnalytics(analyticsDays);
+    } catch (err) {
+      const msg =
+        err?.response?.data?.detail ||
+        err?.response?.data?.message ||
+        err?.message ||
+        "Network error";
+      notify(t("dashboard.simulate.failed", { error: msg }), "error");
+    } finally {
+      setSimulating(false);
+    }
+  };
+
   const handleQuickRestock = async (part, delta) => {
     const busyKey = `${part.id}-${delta}`;
     const nextStock = part.quantityInStock + delta;
@@ -692,10 +767,11 @@ export default function Dashboard() {
   };
 
   const statusCounts = useMemo(() => {
-    const counts = { Pending: 0, Shipped: 0, Delivered: 0, Cancelled: 0 };
+    const counts = { Pending: 0, Processing: 0, Shipped: 0, Delivered: 0, Cancelled: 0 };
     for (const o of recentOrders) {
       const s = String(o.status ?? o.Status ?? "");
       if (s === "Pending") counts.Pending += 1;
+      else if (s === "Processing") counts.Processing += 1;
       else if (s === "Shipped") counts.Shipped += 1;
       else if (s === "Delivered") counts.Delivered += 1;
       else if (s === "Cancelled" || s === "Canceled") counts.Cancelled += 1;
@@ -867,20 +943,39 @@ export default function Dashboard() {
               : t("dashboard.loadingSnapshot")}
           </p>
         </div>
-        <Button
-          variant="outline-secondary"
-          size="sm"
-          className="d-inline-flex align-items-center gap-2 adm-btn-surface"
-          onClick={handleRefresh}
-          disabled={loading || analyticsLoading}
-        >
-          <FiRefreshCw
-            size={14}
-            className={loading || analyticsLoading ? "spin-slow" : ""}
-            aria-hidden="true"
-          />
-          <span>{loading ? t("common.refreshing") : t("common.refresh")}</span>
-        </Button>
+        <div className="d-flex align-items-center gap-2 flex-wrap">
+          {isAdmin && (
+            <button
+              type="button"
+              className="adm-sim-btn"
+              onClick={handleSimulateOrder}
+              disabled={simulating || loading}
+              title={t("dashboard.simulate.tooltip")}
+            >
+              {simulating ? (
+                <Spinner size="sm" animation="border" />
+              ) : (
+                <FiPlay size={13} aria-hidden="true" />
+              )}
+              <span>{simulating ? t("dashboard.simulate.running") : t("dashboard.simulate.button")}</span>
+              <span className="adm-sim-badge">{t("dashboard.simulate.badge")}</span>
+            </button>
+          )}
+          <Button
+            variant="outline-secondary"
+            size="sm"
+            className="d-inline-flex align-items-center gap-2 adm-btn-surface"
+            onClick={handleRefresh}
+            disabled={loading || analyticsLoading}
+          >
+            <FiRefreshCw
+              size={14}
+              className={loading || analyticsLoading ? "spin-slow" : ""}
+              aria-hidden="true"
+            />
+            <span>{loading ? t("common.refreshing") : t("common.refresh")}</span>
+          </Button>
+        </div>
       </div>
 
       {error && (
@@ -1047,9 +1142,9 @@ export default function Dashboard() {
         </Row>
       )}
 
-      {/* Distribution Chart + Quick Actions */}
+      {/* Distribution Chart + Order Funnel + Quick Actions */}
       <Row className="g-3 mb-4">
-        <Col lg={7}>
+        <Col lg={5}>
           <div className="adm-card h-100">
             <div className="adm-card-header flex-wrap">
               <h2 className="adm-card-title">
@@ -1094,7 +1189,76 @@ export default function Dashboard() {
           </div>
         </Col>
 
-        <Col lg={5}>
+        <Col lg={4}>
+          <div className="adm-card h-100">
+            <div className="adm-card-header">
+              <div>
+                <h2 className="adm-card-title">
+                  <FiFilter size={16} style={{ color: "var(--adm-primary)" }} aria-hidden="true" />
+                  <span>{t("dashboard.funnel.title")}</span>
+                </h2>
+                <div className="small text-muted mt-1">{t("dashboard.funnel.subtitle")}</div>
+              </div>
+            </div>
+            <div className="adm-card-body">
+              {(() => {
+                const denom = recentOrders.length || 0;
+                const cancelDenom = isAdmin && summary.totalOrders > 0 ? Number(summary.totalOrders) : denom;
+                const cancelVal = isAdmin && summary.totalOrders > 0 ? cancelledTotal : statusCounts.Cancelled;
+                const cancelRate = cancelDenom > 0 ? (cancelVal / cancelDenom) * 100 : 0;
+                const delivRate = denom > 0 ? (statusCounts.Delivered / denom) * 100 : 0;
+                const stages = [
+                  { key: "Pending", count: statusCounts.Pending, color: "#d97706" },
+                  { key: "Processing", count: statusCounts.Processing, color: "#6366f1" },
+                  { key: "Shipped", count: statusCounts.Shipped, color: "#0284c7" },
+                  { key: "Delivered", count: statusCounts.Delivered, color: "#059669" },
+                ];
+
+                return (
+                  <>
+                    <div className="adm-funnel-grid">
+                      {stages.map((st) => {
+                        const pct = denom > 0 ? Math.round((st.count / denom) * 100) : 0;
+                        return (
+                          <div className="adm-funnel-row" key={st.key}>
+                            <div className="adm-funnel-top">
+                              <span className="fw-semibold">{t(`dashboard.funnel.${st.key}`)}</span>
+                              <span className="small tabular-nums">
+                                <strong>{pct}%</strong>{" "}
+                                <span className="text-muted">
+                                  ({t("dashboard.funnel.ofOrders", { count: st.count, total: denom })})
+                                </span>
+                              </span>
+                            </div>
+                            <div className="adm-funnel-track">
+                              <div
+                                className="adm-funnel-fill"
+                                style={{ width: `${pct}%`, background: st.color }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="adm-funnel-summary">
+                      <div className="adm-funnel-stat">
+                        <span className="adm-funnel-stat-label">{t("dashboard.funnel.deliveredRate")}</span>
+                        <span className="adm-funnel-stat-val text-success">{delivRate.toFixed(1)}%</span>
+                      </div>
+                      <div className="adm-funnel-stat">
+                        <span className="adm-funnel-stat-label">{t("dashboard.funnel.cancellationRate")}</span>
+                        <span className="adm-funnel-stat-val text-danger">{cancelRate.toFixed(1)}%</span>
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
+          </div>
+        </Col>
+
+        <Col lg={3}>
           <div className="adm-card h-100">
             <div className="adm-card-header">
               <h2 className="adm-card-title">{t("dashboard.quickActions")}</h2>

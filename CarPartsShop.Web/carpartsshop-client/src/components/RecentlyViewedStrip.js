@@ -56,7 +56,7 @@ export default function RecentlyViewedStrip({ excludeId = null, className = "" }
           >
             <div className="rv-card-media">
               <img
-                src={resolveImageUrl(item.imageUrl, item.name)}
+                src={resolveImageUrl(item.imageUrl, item.name, item.categoryName)}
                 alt={item.name}
                 loading="lazy"
                 decoding="async"

@@ -17,6 +17,9 @@ import { useI18n } from "../../context/I18nContext";
 import { validatePromoCode } from "../../services/promoService";
 import { formatMoney } from "../../utilities/format";
 import { resolveImageUrl, handleImageError } from "../../utilities/image";
+import FreeShippingBar from "../../components/FreeShippingBar";
+import { estimateOrder } from "../../services/orderService";
+import { useQuery } from "@tanstack/react-query";
 
 const DEMO_PROMO_CODES = ["WELCOME10", "GARAGE15", "VIP20"];
 
@@ -41,10 +44,26 @@ export default function Cart() {
   const [promoError, setPromoError] = useState("");
 
   const discountAmount = appliedPromo?.discountAmount ?? 0;
+
+  const { data: estimate } = useQuery({
+    queryKey: [
+      "order-estimate",
+      (items || []).map((i) => `${i.id}:${i.qty}`).join(","),
+      appliedPromo?.code || "",
+    ],
+    queryFn: () =>
+      estimateOrder({
+        items: (items || []).map((i) => ({ partId: i.id, quantity: i.qty })),
+        promoCode: appliedPromo?.code || null,
+      }),
+    enabled: (items || []).length > 0,
+    staleTime: 15_000,
+  });
+
   const taxRate = 0.0;
-  const shipping = 0;
+  const shipping = estimate?.shippingCost ?? 0;
   const tax = subtotal * taxRate;
-  const total = Math.max(0, subtotal + tax + shipping - discountAmount);
+  const total = Math.max(0, subtotal + tax - discountAmount);
 
   async function applyPromo(codeOverride) {
     const code = String(codeOverride ?? promoInput).trim().toUpperCase();
@@ -156,7 +175,7 @@ export default function Cart() {
             <div>
               {items.map((it) => {
                 const lineTotal = (Number(it.price) || 0) * (Number(it.qty) || 0);
-                const src = resolveImageUrl(it.imageUrl, it.name);
+                const src = resolveImageUrl(it.imageUrl, it.name, it.categoryName);
 
                 return (
                   <div key={it.id} className="cart-item-row">
@@ -250,6 +269,13 @@ export default function Cart() {
           <div className="summary-sticky">
             <div className="surface-card p-4">
               <h2 className="h5 fw-bold mb-3">{t("cart.summaryTitle")}</h2>
+
+              <FreeShippingBar
+                subtotal={subtotal}
+                threshold={estimate?.freeShippingThreshold ?? 150}
+                remaining={estimate?.remainingForFreeShipping}
+                className="mb-3"
+              />
 
               <div className="vstack gap-2 small">
                 <div className="d-flex justify-content-between">

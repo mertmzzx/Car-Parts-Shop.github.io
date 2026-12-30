@@ -112,3 +112,11 @@ export async function subscribeStockAlert(partId, email) {
     subscribed: Boolean(data?.subscribed ?? data?.Subscribed ?? true),
   };
 }
+
+/** GET /api/parts/{id}/recommendations?limit=4 -> PartDto[] */
+export async function getPartRecommendations(partId, limit = 4) {
+  const { data } = await api.get(`${PRODUCTS_PATH}/${partId}/recommendations`, {
+    params: { limit },
+  });
+  return Array.isArray(data) ? data : (data?.items ?? []);
+}

@@ -36,6 +36,7 @@ import {
   getProductById,
   getProducts,
   getPartReviews,
+  getPartRecommendations,
   createPartReview,
   deletePartReview,
   subscribeStockAlert,
@@ -166,6 +167,13 @@ export default function ProductDetail() {
     [relatedData?.items, p?.id]
   );
 
+  const { data: recommendations = [] } = useQuery({
+    queryKey: ["part-recommendations", id],
+    queryFn: () => getPartRecommendations(id, 4),
+    enabled: !!id,
+    staleTime: 2 * 60_000,
+  });
+
   useEffect(() => {
     if (p?.name) {
       document.title = `${p.name} • Silver Star Parts`;
@@ -175,7 +183,10 @@ export default function ProductDetail() {
     };
   }, [p?.name]);
 
-  const imageUrl = useMemo(() => resolveImageUrl(p?.imageUrl, p?.name), [p?.imageUrl, p?.name]);
+  const imageUrl = useMemo(
+    () => resolveImageUrl(p?.imageUrl, p?.name, p?.categoryName),
+    [p?.imageUrl, p?.name, p?.categoryName]
+  );
   const onError = useMemo(() => handleImageError(p?.name), [p?.name]);
   const fitment = useMemo(() => formatVehicleFitment(p), [p]);
   const garageMatch = useMemo(() => checkFitment(p), [checkFitment, p]);
@@ -863,6 +874,23 @@ export default function ProductDetail() {
           </Row>
         </div>
       </section>
+
+      {/* Frequently Bought Together Recommendations */}
+      {recommendations.length > 0 && (
+        <section className="mt-5 pt-3">
+          <div className="mb-3">
+            <div className="section-eyebrow">{t("product.frequentlyBoughtEyebrow")}</div>
+            <h2 className="h4 fw-bold mb-0">{t("product.frequentlyBought")}</h2>
+          </div>
+          <Row xs={1} sm={2} md={3} lg={4} className="g-3 g-md-4">
+            {recommendations.slice(0, 4).map((rec, idx) => (
+              <Col key={rec.id ?? rec.Id ?? idx}>
+                <ProductCard product={rec} onAdd={add} staggerIndex={idx} />
+              </Col>
+            ))}
+          </Row>
+        </section>
+      )}
 
       {/* Related products */}
       {related.length > 0 && (

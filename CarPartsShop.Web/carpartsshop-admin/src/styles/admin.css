@@ -3418,3 +3418,211 @@ button:disabled {
   font-size: 0.85rem;
   font-weight: 600;
 }
+
+/* =====================================================================
+   Wave 5: Simulate Order Button, Funnel Card, Inline Stock & Shortcuts
+   ===================================================================== */
+.adm-sim-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: var(--adm-radius-sm);
+  border: 1px solid var(--adm-primary-border);
+  background: var(--adm-primary-soft);
+  color: var(--adm-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--adm-transition);
+}
+
+.adm-sim-btn:hover:not(:disabled) {
+  background: var(--adm-primary);
+  border-color: var(--adm-primary);
+  color: #ffffff;
+}
+
+.adm-sim-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.adm-sim-badge {
+  font-size: 0.62rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(79, 70, 229, 0.14);
+  color: inherit;
+}
+
+.adm-sim-btn:hover:not(:disabled) .adm-sim-badge {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+/* Order Funnel Card */
+.adm-funnel-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.adm-funnel-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.adm-funnel-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.82rem;
+}
+
+.adm-funnel-track {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--adm-surface-hover);
+  overflow: hidden;
+}
+
+.adm-funnel-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.45s var(--adm-ease);
+}
+
+.adm-funnel-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--adm-border-subtle);
+}
+
+.adm-funnel-stat {
+  padding: 9px 12px;
+  border-radius: var(--adm-radius-sm);
+  background: var(--adm-surface-muted);
+  border: 1px solid var(--adm-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.adm-funnel-stat-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--adm-text-muted);
+}
+
+.adm-funnel-stat-val {
+  font-size: 1.08rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Inline Stock Quick-Edit */
+.adm-stock-clickable {
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.adm-stock-clickable:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+}
+
+.adm-inline-stock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.adm-inline-stock-input {
+  width: 68px;
+  height: 28px;
+  padding: 2px 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.adm-inline-stock-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid var(--adm-border);
+  background: var(--adm-surface);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  color: var(--adm-text-secondary);
+  transition: all var(--adm-transition);
+}
+
+.adm-inline-stock-btn.is-save {
+  color: var(--adm-emerald);
+  border-color: var(--adm-emerald-border);
+  background: var(--adm-emerald-soft);
+}
+
+.adm-inline-stock-btn.is-cancel:hover {
+  color: var(--adm-rose);
+  border-color: var(--adm-rose-border);
+  background: var(--adm-rose-soft);
+}
+
+/* Keyboard Shortcuts Cheat Sheet Modal */
+.adm-shortcuts-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--adm-primary-soft);
+  color: var(--adm-primary);
+}
+
+.adm-shortcuts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.adm-shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: var(--adm-radius-sm);
+  background: var(--adm-surface-muted);
+  border: 1px solid var(--adm-border-subtle);
+}
+
+.adm-shortcut-desc {
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--adm-text);
+}
+
+.adm-shortcut-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.adm-kbd-lg {
+  font-size: 0.74rem;
+  padding: 2px 8px;
+}

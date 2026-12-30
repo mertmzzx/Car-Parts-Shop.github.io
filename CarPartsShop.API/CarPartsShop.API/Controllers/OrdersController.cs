@@ -206,6 +206,54 @@ namespace CarPartsShop.API.Controllers
 
         // --- endpoints ---
 
+        public sealed class OrderEstimateRequestDto
+        {
+            public List<CreateOrderItemDto> Items { get; set; } = new();
+            public string? PromoCode { get; set; }
+        }
+
+        [AllowAnonymous]
+        [HttpPost("estimate")]
+        public async Task<IActionResult> EstimateOrder(
+            [FromBody] OrderEstimateRequestDto dto,
+            CancellationToken ct = default)
+        {
+            var validItems = (dto.Items ?? new List<CreateOrderItemDto>())
+                .Where(i => i.PartId > 0 && i.Quantity > 0)
+                .ToList();
+
+            var grouped = OrderDomainRules.AggregateItems(validItems);
+            var partIds = grouped.Select(g => g.PartId).ToList();
+
+            decimal subtotal = 0m;
+            if (partIds.Count > 0)
+            {
+                var prices = await _db.Parts
+                    .AsNoTracking()
+                    .Where(p => partIds.Contains(p.Id))
+                    .Select(p => new { p.Id, p.Price })
+                    .ToDictionaryAsync(p => p.Id, p => p.Price, ct);
+
+                foreach (var item in grouped)
+                {
+                    if (prices.TryGetValue(item.PartId, out var price))
+                        subtotal += price * item.Quantity;
+                }
+            }
+
+            PromoCode? promo = null;
+            if (!string.IsNullOrWhiteSpace(dto.PromoCode))
+            {
+                var normalized = PromoDomainRules.NormalizeCode(dto.PromoCode);
+                promo = await _db.PromoCodes
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(p => p.Code == normalized, ct);
+            }
+
+            var estimate = OrderDomainRules.CalculateEstimate(subtotal, dto.PromoCode, promo);
+            return Ok(estimate);
+        }
+
         [AllowAnonymous]
         [HttpGet("track")]
         public async Task<IActionResult> TrackOrder(

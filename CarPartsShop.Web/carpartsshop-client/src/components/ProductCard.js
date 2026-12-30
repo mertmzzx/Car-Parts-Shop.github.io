@@ -61,7 +61,10 @@ function ProductCard({ product, onAdd, staggerIndex = 0 }) {
     []
   );
 
-  const src = useMemo(() => resolveImageUrl(imageUrl, name), [imageUrl, name]);
+  const src = useMemo(
+    () => resolveImageUrl(imageUrl, name, rawCategoryName),
+    [imageUrl, name, rawCategoryName]
+  );
   const onError = useMemo(() => handleImageError(name), [name]);
 
   const handleAdd = useCallback(
