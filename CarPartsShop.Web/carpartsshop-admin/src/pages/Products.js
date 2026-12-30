@@ -851,7 +851,7 @@ export default function Products() {
           <table className="adm-table adm-table-products">
             <thead>
               <tr>
-                <th style={{ width: 38 }}>
+                <th style={{ width: 34 }}>
                   <input
                     type="checkbox"
                     className="form-check-input adm-row-check"
@@ -863,15 +863,14 @@ export default function Products() {
                     aria-label={t("products.bulk.selectAll")}
                   />
                 </th>
-                <th style={{ minWidth: 205 }}>{t("products.colProduct")}</th>
+                <th style={{ minWidth: 215 }}>{t("products.colProduct")}</th>
                 <th className="text-nowrap">{t("products.colSku")}</th>
-                <th className="text-nowrap">{t("products.colCategory")}</th>
                 <th>{t("products.colCompatibility")}</th>
                 <th className="text-nowrap">{t("products.colRating")}</th>
                 <th className="text-end text-nowrap">{t("products.colPrice")}</th>
                 <th className="text-nowrap">{t("products.colStock")}</th>
                 {(canEdit || isAdmin) && (
-                  <th className="text-end text-nowrap" style={{ width: 88 }}>
+                  <th className="text-end text-nowrap" style={{ width: 82 }}>
                     {t("products.colActions")}
                   </th>
                 )}
@@ -887,22 +886,21 @@ export default function Products() {
                         <span className="adm-skeleton" style={{ width: 44, height: 44, borderRadius: 10 }} />
                         <div>
                           <div className="adm-skeleton mb-1" style={{ width: 150, height: 15 }} />
-                          <div className="adm-skeleton" style={{ width: 90, height: 12 }} />
+                          <div className="adm-skeleton" style={{ width: 110, height: 12 }} />
                         </div>
                       </div>
                     </td>
-                    <td><span className="adm-skeleton" style={{ width: 80, height: 20 }} /></td>
-                    <td><span className="adm-skeleton" style={{ width: 100, height: 20 }} /></td>
-                    <td><span className="adm-skeleton" style={{ width: 110, height: 20, borderRadius: 999 }} /></td>
-                    <td><span className="adm-skeleton" style={{ width: 68, height: 18 }} /></td>
-                    <td className="text-end"><span className="adm-skeleton" style={{ width: 62, height: 18 }} /></td>
-                    <td><span className="adm-skeleton" style={{ width: 92, height: 24, borderRadius: 999 }} /></td>
-                    <td className="text-end"><span className="adm-skeleton" style={{ width: 84, height: 28 }} /></td>
+                    <td><span className="adm-skeleton" style={{ width: 74, height: 20 }} /></td>
+                    <td><span className="adm-skeleton" style={{ width: 100, height: 20, borderRadius: 999 }} /></td>
+                    <td><span className="adm-skeleton" style={{ width: 64, height: 18 }} /></td>
+                    <td className="text-end"><span className="adm-skeleton" style={{ width: 58, height: 18 }} /></td>
+                    <td><span className="adm-skeleton" style={{ width: 82, height: 24, borderRadius: 999 }} /></td>
+                    <td className="text-end"><span className="adm-skeleton" style={{ width: 72, height: 28 }} /></td>
                   </tr>
                 ))
               ) : products.length === 0 ? (
                 <tr>
-                  <td colSpan={canEdit || isAdmin ? 9 : 8}>
+                  <td colSpan={canEdit || isAdmin ? 8 : 7}>
                     <div className="adm-empty">
                       <div className="adm-empty-icon"><FiPackage /></div>
                       <div className="adm-empty-title">{t("products.noProductsTitle")}</div>
@@ -939,25 +937,31 @@ export default function Products() {
                             size={44}
                           />
                           <div className="adm-min-w-0">
-                            <div className="fw-semibold text-truncate" style={{ maxWidth: 205 }} title={p.name}>
+                            <div className="fw-semibold text-truncate" style={{ maxWidth: 225 }} title={p.name}>
                               {p.name}
                             </div>
-                            <div className="small text-muted text-truncate" style={{ maxWidth: 205 }}>
-                              #{p.id}
-                              {p.brand ? ` · ${p.brand}` : ""}
-                              {p.oemNumber ? ` · OEM: ${p.oemNumber}` : ""}
-                              {!p.brand && !p.oemNumber && p.description ? ` · ${p.description}` : ""}
+                            <div className="d-flex align-items-center gap-1 flex-wrap mt-1">
+                              <span
+                                className="adm-pill adm-pill-neutral"
+                                style={{ padding: "1px 6px", fontSize: "0.66rem" }}
+                              >
+                                {p.categoryName || categoryMap[String(p.categoryId)] || "—"}
+                              </span>
+                              {(p.brand || p.oemNumber) && (
+                                <span
+                                  className="text-muted text-truncate"
+                                  style={{ fontSize: "0.7rem", maxWidth: 165 }}
+                                  title={[p.brand, p.oemNumber ? `OEM: ${p.oemNumber}` : ""].filter(Boolean).join(" · ")}
+                                >
+                                  {[p.brand, p.oemNumber ? `OEM: ${p.oemNumber}` : ""].filter(Boolean).join(" · ")}
+                                </span>
+                              )}
                             </div>
                           </div>
                         </div>
                       </td>
                       <td className="text-nowrap">
                         <span className="adm-code-chip">{p.sku}</span>
-                      </td>
-                      <td>
-                        <span className="adm-pill adm-pill-neutral">
-                          {p.categoryName || categoryMap[String(p.categoryId)] || "—"}
-                        </span>
                       </td>
                       <td>
                         <span

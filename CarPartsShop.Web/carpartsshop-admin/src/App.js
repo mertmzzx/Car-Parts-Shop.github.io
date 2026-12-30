@@ -2,6 +2,7 @@ import { Suspense, lazy } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import RequireRole from "./auth/RequireRole";
 import AdminLayout from "./layout/AdminLayout";
+import Login from "./pages/Login";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Orders = lazy(() => import("./pages/Orders"));
@@ -12,7 +13,6 @@ const Promos = lazy(() => import("./pages/Promos"));
 const Bundles = lazy(() => import("./pages/Bundles"));
 const Returns = lazy(() => import("./pages/Returns"));
 const Logs = lazy(() => import("./pages/Logs"));
-const Login = lazy(() => import("./pages/Login"));
 const Register = lazy(() => import("./pages/Register"));
 
 function RouteFallback() {
