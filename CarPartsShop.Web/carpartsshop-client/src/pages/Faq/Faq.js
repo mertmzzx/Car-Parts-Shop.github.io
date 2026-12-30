@@ -27,7 +27,7 @@ const FAQ_DATA = {
         },
         {
           q: "How do I track my order after checkout?",
-          a: "Visit the Track Order page (/track) and enter your Order ID and email address. Registered customers can also inspect full history, timelines, and printable invoices under Account → Orders.",
+          a: "Registered customers can inspect full order history, live status timelines, and printable PDF invoices under Account → Orders.",
         },
         {
           q: "Can I print or save a PDF invoice?",
@@ -67,16 +67,16 @@ const FAQ_DATA = {
     },
     {
       id: "fitment",
-      title: "Vehicle Fitment & My Garage",
+      title: "Vehicle Fitment & Search",
       Icon: BsCarFront,
       items: [
         {
-          q: "How does 'My Garage' work?",
-          a: "Save your car’s make, model, year, and engine in My Garage. Every product card and detail page will automatically display whether a part fits your active vehicle, is universal, or is for a different model.",
+          q: "How do I find parts that fit my car?",
+          a: "Open the Catalog (/products), pick your Make, Model, and Year in Step 1, then choose a part category in Step 2 to see matching parts with live counts.",
         },
         {
-          q: "Do I need an account to save a vehicle or wishlist?",
-          a: "Guests can save vehicles and wishlist items in their browser right away. When you sign in, saved items merge automatically with your account.",
+          q: "Do I need an account to save a wishlist?",
+          a: "Guests can save wishlist items in their browser right away. When you sign in, saved items merge automatically with your account.",
         },
         {
           q: "What if a part is out of stock?",
@@ -112,7 +112,7 @@ const FAQ_DATA = {
         },
         {
           q: "Как да проследя поръчката си?",
-          a: "Отворете страницата Проследи поръчка (/track) и въведете номера на поръчката и имейл адреса си. Регистрираните клиенти виждат пълна история и фактури в Профил → Поръчки.",
+          a: "Регистрираните клиенти виждат пълна история, статус на живо и PDF фактури в Профил → Поръчки.",
         },
         {
           q: "Мога ли да разпечатам или запазя PDF фактура?",
@@ -152,16 +152,16 @@ const FAQ_DATA = {
     },
     {
       id: "fitment",
-      title: "Съвместимост и Моят гараж",
+      title: "Съвместимост с автомобил",
       Icon: BsCarFront,
       items: [
         {
-          q: "Как работи 'Моят гараж'?",
-          a: "Запазете марка, модел, година и двигател на автомобила си в Моят гараж. Всяка карта и продуктова страница автоматично ще показва дали частта пасва на активната ви кола.",
+          q: "Как да намеря части за моя автомобил?",
+          a: "Отворете Каталога (/products), изберете марка, модел и година в Стъпка 1, а след това категория в Стъпка 2, за да видите точния брой съвместими части.",
         },
         {
-          q: "Трябва ли ми акаунт за любими и гараж?",
-          a: "Гостите могат да запазват автомобили и любими части директно в браузъра. При вход те се обединяват автоматично с профила ви.",
+          q: "Трябва ли ми акаунт за любими части?",
+          a: "Гостите могат да запазват любими части директно в браузъра. При вход те се обединяват автоматично с профила ви.",
         },
         {
           q: "Какво да направя, ако частта е изчерпана?",

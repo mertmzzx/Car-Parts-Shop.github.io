@@ -55,9 +55,38 @@ export async function getVehicles() {
     makes: Array.isArray(data?.makes) ? data.makes : [],
     modelsByMake:
       data?.modelsByMake && typeof data.modelsByMake === "object" ? data.modelsByMake : {},
+    yearRanges:
+      data?.yearRanges && typeof data.yearRanges === "object"
+        ? data.yearRanges
+        : data?.yearsByModel && typeof data.yearsByModel === "object"
+        ? data.yearsByModel
+        : null,
     minYear: Number(data?.minYear) || 1995,
     maxYear: Number(data?.maxYear) || new Date().getFullYear(),
   };
+}
+
+/**
+ * GET /api/categories?make=&model=&year=
+ * Returns categories with optional live matching part count for the selected vehicle.
+ */
+export async function getCategories({ make = "", model = "", year = null } = {}) {
+  const params = {};
+  if (make && make.trim()) params.make = make.trim();
+  if (model && model.trim()) params.model = model.trim();
+  if (year != null && year !== "") params.year = Number(year);
+
+  const { data } = await api.get("/api/categories", { params });
+  const list = Array.isArray(data) ? data : (data?.items ?? []);
+  return list.map((c) => {
+    const rawCount = c?.partCount ?? c?.PartCount ?? c?.count ?? c?.Count;
+    return {
+      id: c?.id ?? c?.Id,
+      name: String(c?.name ?? c?.Name ?? "").trim(),
+      description: c?.description ?? c?.Description ?? "",
+      partCount: typeof rawCount === "number" ? rawCount : null,
+    };
+  });
 }
 
 /**

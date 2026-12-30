@@ -59,6 +59,7 @@ describe("i18n translations (en / bg)", () => {
       "questions",
       "palette",
       "shortcuts",
+      "attention",
     ];
 
     for (const section of coreSections) {

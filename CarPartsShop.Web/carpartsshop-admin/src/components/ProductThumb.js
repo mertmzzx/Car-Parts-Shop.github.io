@@ -29,6 +29,10 @@ export function resolveCategoryImage(categoryName = "", alt = "") {
   else if (/electr|електр|battery|акумул|alternator|starter|sensor|spark|ignition|свещ/.test(hay))
     slug = "electrical";
   else if (/engine|двигател|motor|belt|piston|gasket|timing|oil|масл|ремък/.test(hay)) slug = "engine";
+  else if (/чистач|консуматив|wiper|washer|coolant|fluid/.test(hay)) slug = "filters";
+  else if (/охлажд|климат|radiator|cool|compressor|thermostat|water pump/.test(hay)) slug = "engine";
+  else if (/изпуск|exhaust|egr|dpf|muffler|catalytic|lambda/.test(hay)) slug = "engine";
+  else if (/каросер|огледал|mirror|bumper|grille|handle|body/.test(hay)) slug = "lighting";
 
   return slug ? `${BASE_URL}images/categories/${slug}.jpg` : null;
 }

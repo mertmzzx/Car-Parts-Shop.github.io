@@ -1,5 +1,6 @@
 ﻿using CarPartsShop.API.Data;
 using CarPartsShop.API.DTOs.Categories;
+using CarPartsShop.API.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,8 +14,19 @@ namespace CarPartsShop.API.Controllers
         public CategoriesController(AppDbContext db) => _db = db;
 
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<CategoryDto>>> GetCategories(CancellationToken ct)
+        public async Task<ActionResult<IEnumerable<CategoryDto>>> GetCategories(
+            [FromQuery] string? make = null,
+            [FromQuery] string? model = null,
+            [FromQuery] int? year = null,
+            CancellationToken ct = default)
         {
+            var filteredParts = PartQueryHelper.ApplyVehicleFilter(_db.Parts.AsNoTracking(), make, model, year);
+
+            var countsByCategory = await filteredParts
+                .GroupBy(p => p.CategoryId)
+                .Select(g => new { CategoryId = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.CategoryId, x => x.Count, ct);
+
             var items = await _db.Categories
                 .AsNoTracking()
                 .OrderBy(c => c.Name)
@@ -26,7 +38,15 @@ namespace CarPartsShop.API.Controllers
                 })
                 .ToListAsync(ct);
 
-            return Ok(items);
+            foreach (var item in items)
+                item.PartCount = countsByCategory.TryGetValue(item.Id, out var count) ? count : 0;
+
+            var ordered = items
+                .OrderByDescending(c => c.PartCount > 0)
+                .ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            return Ok(ordered);
         }
 
         [HttpGet("{id:int}")]
@@ -39,7 +59,8 @@ namespace CarPartsShop.API.Controllers
                 {
                     Id = c.Id,
                     Name = c.Name,
-                    Description = c.Description
+                    Description = c.Description,
+                    PartCount = c.Parts.Count
                 })
                 .FirstOrDefaultAsync(ct);
 

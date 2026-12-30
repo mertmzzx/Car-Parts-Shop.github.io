@@ -17,7 +17,6 @@ import { resolveImageUrl, handleImageError } from "../utilities/image";
 import { formatMoney, formatVehicleFitment } from "../utilities/format";
 import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
-import { useGarage } from "../context/GarageContext";
 import { useToast } from "../context/ToastContext";
 import { useI18n } from "../context/I18nContext";
 import { translateCategoryName } from "../i18n/translations";
@@ -25,7 +24,6 @@ import { translateCategoryName } from "../i18n/translations";
 export default function QuickViewModal({ product, show, onHide }) {
   const { add } = useCart();
   const { has: inWishlist, toggle: toggleWishlist } = useWishlist();
-  const { activeVehicle, checkFitment } = useGarage();
   const toast = useToast();
   const { t, lang } = useI18n();
 
@@ -56,15 +54,15 @@ export default function QuickViewModal({ product, show, onHide }) {
   const maxQty = hasStockField ? Math.max(1, Math.min(99, stockRaw)) : 99;
 
   const fitment = useMemo(() => formatVehicleFitment(product), [product]);
-  const garageMatch = useMemo(() => checkFitment(product), [checkFitment, product]);
   const imgSrc = useMemo(
     () =>
       resolveImageUrl(
         product?.imageUrl ?? product?.ImageUrl,
         name,
-        product?.categoryName ?? product?.CategoryName
+        product?.categoryName ?? product?.CategoryName,
+        sku
       ),
-    [product, name]
+    [product, name, sku]
   );
   const isSaved = id != null && inWishlist(id);
 
@@ -155,27 +153,13 @@ export default function QuickViewModal({ product, show, onHide }) {
               </div>
             )}
 
-            {/* Garage-aware Fitment Badge */}
+            {/* Fitment Badge */}
             <div>
               <span
-                className={`vehicle-fit-badge${
-                  activeVehicle && garageMatch === "fits"
-                    ? " is-garage-fit"
-                    : activeVehicle && garageMatch === "mismatch"
-                    ? " is-garage-mismatch"
-                    : fitment
-                    ? " is-specific"
-                    : " is-universal"
-                }`}
+                className={`vehicle-fit-badge${fitment ? " is-specific" : " is-universal"}`}
               >
                 <BsCarFront size={12} className="flex-shrink-0" />
-                <span>
-                  {activeVehicle && garageMatch === "fits"
-                    ? t("garage.fitsYour", { make: activeVehicle.make, model: activeVehicle.model })
-                    : activeVehicle && garageMatch === "mismatch"
-                    ? `${t("garage.differentModel")}${fitment ? ` · ${fitment}` : ""}`
-                    : fitment || t("vehicle.universalFit")}
-                </span>
+                <span>{fitment || t("vehicle.universalFit")}</span>
               </span>
             </div>
 

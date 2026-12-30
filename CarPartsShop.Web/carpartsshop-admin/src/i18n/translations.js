@@ -354,10 +354,8 @@ export const translations = {
       quickCopy: {
         copyId: "Copy Order ID",
         copyEmail: "Copy Email",
-        copyTrackingUrl: "Copy Tracking URL",
         copiedId: "Copied Order #{{id}}.",
         copiedEmail: "Copied customer email.",
-        copiedTrackingUrl: "Copied shareable tracking link.",
       },
       stepper: {
         label: "Order progress",
@@ -392,8 +390,9 @@ export const translations = {
       subtitle:
         "Manage automotive parts inventory, pricing, categories, vehicle compatibility, and imagery.",
       newProduct: "New Product",
-      searchPlaceholder: "Search name, SKU, or description…",
+      searchPlaceholder: "Search name, SKU, brand, or OEM number…",
       searchAria: "Search products",
+      perPageAria: "Products per page",
       allCategories: "All Categories",
       lowStockFilterPill: "Low stock (≤ 10)",
       clearLowStockFilter: "Clear low stock filter",
@@ -735,6 +734,19 @@ export const translations = {
       closeModal: "Close modal or cancel inline edit",
       navigatePalette: "Navigate Command Palette results",
       openSelected: "Open selected command",
+    },
+    attention: {
+      title: "Action Center",
+      allCaughtUp: "All caught up!",
+      emptyDesc: "No pending queues require attention right now.",
+      items: {
+        pendingOrders: "Pending orders",
+        lowStockParts: "Low stock parts",
+        pendingStockAlerts: "Back-in-stock signups",
+        pendingReturns: "Pending returns",
+        newContactMessages: "New inbox messages",
+        unansweredQuestions: "Unanswered questions",
+      },
     },
     returns: {
       title: "Returns & RMA",
@@ -1265,10 +1277,8 @@ export const translations = {
       quickCopy: {
         copyId: "Копирай №",
         copyEmail: "Копирай имейл",
-        copyTrackingUrl: "Копирай линк за проследяване",
         copiedId: "Копиран № #{{id}}.",
         copiedEmail: "Имейлът на клиента е копиран.",
-        copiedTrackingUrl: "Линкът за проследяване е копиран.",
       },
       stepper: {
         label: "Напредък на поръчката",
@@ -1303,8 +1313,9 @@ export const translations = {
       subtitle:
         "Управлявайте авточасти, цени, категории, съвместимост с автомобили и изображения.",
       newProduct: "Нов продукт",
-      searchPlaceholder: "Търсене по име, SKU или описание…",
+      searchPlaceholder: "Търсене по име, SKU, марка или OEM номер…",
       searchAria: "Търсене на продукти",
+      perPageAria: "Продукти на страница",
       allCategories: "Всички категории",
       lowStockFilterPill: "Ниска наличност (≤ 10)",
       clearLowStockFilter: "Премахни филтъра за ниска наличност",
@@ -1646,6 +1657,19 @@ export const translations = {
       closeModal: "Затваряне на прозорец или отказ на редакция",
       navigatePalette: "Навигация в командната палитра",
       openSelected: "Отваряне на избраната команда",
+    },
+    attention: {
+      title: "Център за известия",
+      allCaughtUp: "Всичко е обработено!",
+      emptyDesc: "В момента няма чакащи задачи за внимание.",
+      items: {
+        pendingOrders: "Чакащи поръчки",
+        lowStockParts: "Части с ниска наличност",
+        pendingStockAlerts: "Заявки при наличност",
+        pendingReturns: "Чакащи рекламации",
+        newContactMessages: "Нови съобщения",
+        unansweredQuestions: "Въпроси без отговор",
+      },
     },
     returns: {
       title: "Рекламации и RMA",

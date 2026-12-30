@@ -5,7 +5,6 @@ import { I18nProvider } from "../context/I18nContext";
 import { ThemeProvider } from "../context/ThemeContext";
 import { WishlistProvider } from "../context/WishlistContext";
 import { CompareProvider } from "../context/CompareContext";
-import { GarageProvider } from "../context/GarageContext";
 import { ToastProvider } from "../context/ToastContext";
 import ErrorBoundary from "../components/ErrorBoundary";
 
@@ -36,13 +35,11 @@ export default function Providers({ children }) {
           <QueryClientProvider client={queryClient}>
             <ToastProvider>
               <AuthProvider>
-                <GarageProvider>
-                  <WishlistProvider>
-                    <CompareProvider>
-                      <CartProvider>{children}</CartProvider>
-                    </CompareProvider>
-                  </WishlistProvider>
-                </GarageProvider>
+                <WishlistProvider>
+                  <CompareProvider>
+                    <CartProvider>{children}</CartProvider>
+                  </CompareProvider>
+                </WishlistProvider>
               </AuthProvider>
             </ToastProvider>
           </QueryClientProvider>

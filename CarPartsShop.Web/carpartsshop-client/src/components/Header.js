@@ -13,14 +13,10 @@ import {
   BsGeoAlt,
   BsGrid,
   BsBoxArrowRight,
-  BsCarFront,
-  BsTruck,
-  BsWrenchAdjustable,
 } from "react-icons/bs";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
-import { useGarage } from "../context/GarageContext";
 import { useTheme } from "../context/ThemeContext";
 import { useI18n } from "../context/I18nContext";
 import { getProducts } from "../services/productService";
@@ -74,7 +70,6 @@ export default function Header() {
   const { isAuthenticated, user, logout } = useAuth();
   const { count } = useCart();
   const { count: wishlistCount } = useWishlist();
-  const { activeVehicle } = useGarage();
   const { isDark, toggleTheme } = useTheme();
   const { lang, setLang, t } = useI18n();
   const navigate = useNavigate();
@@ -195,7 +190,6 @@ export default function Header() {
     wishlistCount === 1 ? "nav.wishlistLabelOne" : "nav.wishlistLabel",
     { count: wishlistCount }
   );
-  const garageTarget = isAuthenticated ? "/account/garage" : "/garage";
 
   return (
     <Navbar
@@ -271,20 +265,6 @@ export default function Header() {
               className={({ isActive }) => `nav-pill text-nowrap${isActive ? " active" : ""}`}
             >
               {t("nav.bundles")}
-            </Nav.Link>
-            <Nav.Link
-              as={NavLink}
-              to="/maintenance"
-              className={({ isActive }) => `nav-pill text-nowrap d-lg-none d-xl-inline-flex${isActive ? " active" : ""}`}
-            >
-              {t("nav.maintenance")}
-            </Nav.Link>
-            <Nav.Link
-              as={NavLink}
-              to="/track"
-              className={({ isActive }) => `nav-pill text-nowrap d-lg-none d-xl-inline-flex${isActive ? " active" : ""}`}
-            >
-              {t("nav.track")}
             </Nav.Link>
             <Nav.Link
               as={NavLink}
@@ -386,20 +366,6 @@ export default function Header() {
 
           {/* Right controls */}
           <Nav className="align-items-lg-center gap-2 mt-2 mt-lg-0">
-            {/* Active Garage Vehicle Pill (shown when user has saved vehicle) */}
-            {activeVehicle && (
-              <Link
-                to={garageTarget}
-                className="garage-header-pill text-decoration-none text-nowrap"
-                title={t("nav.garage")}
-              >
-                <BsCarFront size={13} className="flex-shrink-0" />
-                <span className="text-truncate" style={{ maxWidth: 112 }}>
-                  {activeVehicle.make} {activeVehicle.model}
-                </span>
-              </Link>
-            )}
-
             {/* Mobile Language Switcher inside menu */}
             <div className="d-flex align-items-center justify-content-between d-lg-none pb-2 mb-1 border-bottom">
               <span className="small text-muted">{t("nav.languageToggle")}</span>
@@ -504,20 +470,11 @@ export default function Header() {
                   <Dropdown.Item as={Link} to="/account">
                     <BsGrid size={15} /> {t("nav.overview")}
                   </Dropdown.Item>
-                  <Dropdown.Item as={Link} to="/account/garage">
-                    <BsCarFront size={15} /> {t("nav.garage")}
-                  </Dropdown.Item>
-                  <Dropdown.Item as={Link} to="/maintenance">
-                    <BsWrenchAdjustable size={15} /> {t("nav.maintenance")}
-                  </Dropdown.Item>
                   <Dropdown.Item as={Link} to="/account/orders">
                     <BsBoxSeam size={15} /> {t("nav.myOrders")}
                   </Dropdown.Item>
                   <Dropdown.Item as={Link} to="/account/wishlist">
                     <BsHeart size={15} /> {t("nav.wishlist")}
-                  </Dropdown.Item>
-                  <Dropdown.Item as={Link} to="/track">
-                    <BsTruck size={15} /> {t("nav.track")}
                   </Dropdown.Item>
                   <Dropdown.Item as={Link} to="/account/addresses">
                     <BsGeoAlt size={15} /> {t("nav.addresses")}

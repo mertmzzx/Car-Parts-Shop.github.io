@@ -49,7 +49,6 @@ import { useCart } from "../../context/CartContext";
 import { useAuth } from "../../context/AuthContext";
 import { useWishlist } from "../../context/WishlistContext";
 import { useCompare } from "../../context/CompareContext";
-import { useGarage } from "../../context/GarageContext";
 import { useToast } from "../../context/ToastContext";
 import { useI18n } from "../../context/I18nContext";
 import { translateCategoryName } from "../../i18n/translations";
@@ -83,7 +82,6 @@ export default function ProductDetail() {
   const { isAuthenticated, user } = useAuth() ?? {};
   const { has: inWishlist, toggle: toggleWishlist } = useWishlist();
   const { has: inCompare, toggle: toggleCompare, isFull: compareFull, max: compareMax } = useCompare();
-  const { activeVehicle, checkFitment } = useGarage();
   const toast = useToast();
   const { t, lang } = useI18n();
 
@@ -215,7 +213,6 @@ export default function ProductDetail() {
   );
   const onError = useMemo(() => handleImageError(p?.name), [p?.name]);
   const fitment = useMemo(() => formatVehicleFitment(p), [p]);
-  const garageMatch = useMemo(() => checkFitment(p), [checkFitment, p]);
 
   const stockCount = p?.quantityInStock ?? 0;
   const inStock = stockCount > 0;
@@ -489,28 +486,14 @@ export default function ProductDetail() {
               )}
             </div>
 
-            {/* Compatibility Row (garage-aware when active vehicle is set) */}
+            {/* Compatibility Row */}
             <div
-              className={`pd-compat-row mb-3${
-                activeVehicle && garageMatch === "fits"
-                  ? " is-garage-fit"
-                  : activeVehicle && garageMatch === "mismatch"
-                  ? " is-garage-mismatch"
-                  : fitment
-                  ? " is-specific"
-                  : " is-universal"
-              }`}
+              className={`pd-compat-row mb-3${fitment ? " is-specific" : " is-universal"}`}
             >
               <BsCarFront size={16} className="flex-shrink-0" />
               <div className="small">
                 <span className="text-muted fw-medium me-1">{t("vehicle.compatibility")}:</span>
-                <span className="fw-bold">
-                  {activeVehicle && garageMatch === "fits"
-                    ? t("garage.fitsYour", { make: activeVehicle.make, model: activeVehicle.model })
-                    : activeVehicle && garageMatch === "mismatch"
-                    ? `${t("garage.differentModel")}${fitment ? ` · ${fitment}` : ""}`
-                    : fitment || t("vehicle.universalFit")}
-                </span>
+                <span className="fw-bold">{fitment || t("vehicle.universalFit")}</span>
               </div>
             </div>
 

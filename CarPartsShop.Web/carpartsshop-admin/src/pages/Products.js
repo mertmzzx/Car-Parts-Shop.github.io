@@ -120,7 +120,7 @@ export default function Products() {
   const [sort, setSort] = useState("");
 
   const [page, setPage] = useState(1);
-  const [pageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(10);
   const [total, setTotal] = useState(0);
 
   const [loading, setLoading] = useState(true);
@@ -208,26 +208,58 @@ export default function Products() {
     setLoading(true);
     setError("");
     try {
-      const res = await http.get("/api/parts", {
-        params: {
-          page: lowStockOnly ? 1 : page,
-          pageSize: lowStockOnly ? 100 : pageSize,
-          q: debouncedSearch || undefined,
-          categoryId: categoryFilter || undefined,
-          sort: sort || undefined,
-        },
-      });
-
-      const items = Array.isArray(res.data) ? res.data : res.data?.items ?? [];
-      const mapped = items.map(mapProduct);
-
       if (lowStockOnly) {
-        const filtered = mapped
-          .filter((p) => p.quantityInStock <= 10)
+        const batchSize = 100;
+        const maxPages = 20;
+        const allItems = [];
+        let fetchedTotal = 0;
+
+        for (let p = 1; p <= maxPages; p += 1) {
+          const res = await http.get("/api/parts", {
+            params: {
+              page: p,
+              pageSize: batchSize,
+              q: debouncedSearch || undefined,
+              categoryId: categoryFilter || undefined,
+              sort: sort || undefined,
+            },
+          });
+
+          const batch = Array.isArray(res.data) ? res.data : res.data?.items ?? [];
+          allItems.push(...batch.map(mapProduct));
+
+          let headerTotal = Number(res.headers?.["x-total-count"]);
+          if (!Number.isFinite(headerTotal) || headerTotal <= 0) {
+            const bodyTotal = res.data?.total ?? res.data?.Total;
+            headerTotal = Number(bodyTotal) || 0;
+          }
+          fetchedTotal = Math.max(fetchedTotal, headerTotal);
+
+          if (batch.length < batchSize || (fetchedTotal > 0 && allItems.length >= fetchedTotal)) {
+            break;
+          }
+        }
+
+        const filtered = allItems
+          .filter((item) => item.quantityInStock <= 10)
           .sort((a, b) => a.quantityInStock - b.quantityInStock);
-        setProducts(filtered);
+        const start = (page - 1) * pageSize;
+        setProducts(filtered.slice(start, start + pageSize));
         setTotal(filtered.length);
       } else {
+        const res = await http.get("/api/parts", {
+          params: {
+            page,
+            pageSize,
+            q: debouncedSearch || undefined,
+            categoryId: categoryFilter || undefined,
+            sort: sort || undefined,
+          },
+        });
+
+        const items = Array.isArray(res.data) ? res.data : res.data?.items ?? [];
+        const mapped = items.map(mapProduct);
+
         let totalCount = Number(res.headers?.["x-total-count"]);
         if (!Number.isFinite(totalCount) || totalCount <= 0) {
           const bodyTotal = res.data?.total ?? res.data?.Total;
@@ -1098,10 +1130,31 @@ export default function Products() {
 
         {/* Footer Pagination */}
         <div className="adm-card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <small className="text-muted">
-            {t("common.showing")} <strong>{firstItem}</strong>–<strong>{lastItem}</strong>{" "}
-            {t("common.of")} <strong>{total}</strong> {t("products.showingSummary")}
-          </small>
+          <div className="d-flex align-items-center gap-3 flex-wrap">
+            <small className="text-muted">
+              {t("common.showing")} <strong>{firstItem}</strong>–<strong>{lastItem}</strong>{" "}
+              {t("common.of")} <strong>{total}</strong> {t("products.showingSummary")}
+            </small>
+            <div className="d-flex align-items-center gap-2">
+              <span className="small text-muted">{t("common.rows")}</span>
+              <Form.Select
+                size="sm"
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(1);
+                }}
+                style={{ width: 82 }}
+                aria-label={t("products.perPageAria")}
+              >
+                {[10, 20, 50, 100].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </Form.Select>
+            </div>
+          </div>
 
           <Pagination className="mb-0" size="sm">
             <Pagination.First disabled={page === 1} onClick={() => setPage(1)} />

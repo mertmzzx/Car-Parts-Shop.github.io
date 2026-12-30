@@ -14,7 +14,11 @@ import {
   BsWrenchAdjustable,
   BsLightbulb,
   BsGearWideConnected,
-  BsCarFront,
+  BsLightningCharge,
+  BsSnow,
+  BsWind,
+  BsShield,
+  BsDroplet,
   BsArrowRepeat,
 } from "react-icons/bs";
 import { getProducts, getCatalogStats } from "../../services/productService";
@@ -66,12 +70,16 @@ export default function Home() {
 
   const categories = useMemo(
     () => [
-      { key: "brakes", label: t("home.catBrakes"), Icon: BsDisc, color: "#dc2626", bg: "rgba(220,38,38,0.1)", img: getCategoryImageUrl("brakes") },
-      { key: "filters", label: t("home.catFilters"), Icon: BsFunnel, color: "#d97706", bg: "rgba(217,119,6,0.1)", img: getCategoryImageUrl("filters") },
-      { key: "suspension", label: t("home.catSuspension"), Icon: BsWrenchAdjustable, color: "#059669", bg: "rgba(5,150,105,0.1)", img: getCategoryImageUrl("suspension") },
-      { key: "lighting", label: t("home.catLighting"), Icon: BsLightbulb, color: "#0284c7", bg: "rgba(2,132,199,0.1)", img: getCategoryImageUrl("lighting") },
-      { key: "engine", label: t("home.catEngine"), Icon: BsGearWideConnected, color: "#1d4ed8", bg: "rgba(29,78,216,0.1)", img: getCategoryImageUrl("engine") },
-      { key: "electrical", label: t("home.catInterior") === "Интериор" ? "Електрооборудване" : "Electrical", Icon: BsCarFront, color: "#475569", bg: "rgba(71,85,105,0.12)", img: getCategoryImageUrl("electrical") },
+      { key: "Brakes", label: t("home.catBrakes"), Icon: BsDisc, color: "#dc2626", bg: "rgba(220,38,38,0.1)", img: getCategoryImageUrl("Brakes") },
+      { key: "Engine", label: t("home.catEngine"), Icon: BsGearWideConnected, color: "#1d4ed8", bg: "rgba(29,78,216,0.1)", img: getCategoryImageUrl("Engine") },
+      { key: "Lighting", label: t("home.catLighting"), Icon: BsLightbulb, color: "#0284c7", bg: "rgba(2,132,199,0.1)", img: getCategoryImageUrl("Lighting") },
+      { key: "Suspension", label: t("home.catSuspension"), Icon: BsWrenchAdjustable, color: "#059669", bg: "rgba(5,150,105,0.1)", img: getCategoryImageUrl("Suspension") },
+      { key: "Electrical", label: t("home.catElectrical"), Icon: BsLightningCharge, color: "#475569", bg: "rgba(71,85,105,0.12)", img: getCategoryImageUrl("Electrical") },
+      { key: "Filters", label: t("home.catFilters"), Icon: BsFunnel, color: "#d97706", bg: "rgba(217,119,6,0.1)", img: getCategoryImageUrl("Filters") },
+      { key: "Cooling & AC", label: t("home.catCooling"), Icon: BsSnow, color: "#0891b2", bg: "rgba(8,145,178,0.1)", img: getCategoryImageUrl("Cooling & AC") },
+      { key: "Exhaust", label: t("home.catExhaust"), Icon: BsWind, color: "#64748b", bg: "rgba(100,116,139,0.12)", img: getCategoryImageUrl("Exhaust") },
+      { key: "Body & Mirrors", label: t("home.catBody"), Icon: BsShield, color: "#7c3aed", bg: "rgba(124,58,237,0.1)", img: getCategoryImageUrl("Body & Mirrors") },
+      { key: "Wipers & Consumables", label: t("home.catWipers"), Icon: BsDroplet, color: "#0f766e", bg: "rgba(15,118,110,0.1)", img: getCategoryImageUrl("Wipers & Consumables") },
     ],
     [t]
   );

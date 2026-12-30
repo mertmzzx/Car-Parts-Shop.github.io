@@ -24,7 +24,6 @@ import {
   FiStar,
   FiDownload,
   FiCopy,
-  FiLink,
   FiTag,
   FiCheck,
 } from "react-icons/fi";
@@ -759,35 +758,19 @@ export default function Orders() {
                 </button>
 
                 {selectedOrder.customerEmail && selectedOrder.customerEmail !== "—" && (
-                  <>
-                    <button
-                      type="button"
-                      className="adm-copy-pill"
-                      onClick={() =>
-                        handleCopyText(
-                          selectedOrder.customerEmail,
-                          t("orders.quickCopy.copiedEmail")
-                        )
-                      }
-                    >
-                      <FiCopy size={12} aria-hidden="true" />
-                      <span>{t("orders.quickCopy.copyEmail")}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      className="adm-copy-pill is-primary"
-                      onClick={() => {
-                        const trackingUrl = `https://mertmzzx.github.io/Car-Parts-Shop.github.io/track?orderId=${encodeURIComponent(
-                          selectedOrder.id
-                        )}&email=${encodeURIComponent(selectedOrder.customerEmail)}`;
-                        handleCopyText(trackingUrl, t("orders.quickCopy.copiedTrackingUrl"));
-                      }}
-                    >
-                      <FiLink size={12} aria-hidden="true" />
-                      <span>{t("orders.quickCopy.copyTrackingUrl")}</span>
-                    </button>
-                  </>
+                  <button
+                    type="button"
+                    className="adm-copy-pill"
+                    onClick={() =>
+                      handleCopyText(
+                        selectedOrder.customerEmail,
+                        t("orders.quickCopy.copiedEmail")
+                      )
+                    }
+                  >
+                    <FiCopy size={12} aria-hidden="true" />
+                    <span>{t("orders.quickCopy.copyEmail")}</span>
+                  </button>
                 )}
               </div>
 

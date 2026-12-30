@@ -1,6 +1,7 @@
 using CarPartsShop.API.Auth;
 using CarPartsShop.API.Data;
 using CarPartsShop.API.DTOs.Admin;
+using CarPartsShop.API.Enums;
 using CarPartsShop.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -8,6 +9,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CarPartsShop.API.Controllers
 {
+    public sealed class AdminAttentionCountsDto
+    {
+        public int PendingOrders { get; set; }
+        public int LowStockParts { get; set; }
+        public int PendingStockAlerts { get; set; }
+        public int PendingReturns { get; set; }
+        public int NewContactMessages { get; set; }
+        public int UnansweredQuestions { get; set; }
+        public int Total { get; set; }
+    }
+
     [ApiController]
     [Route("api/admin")]
     [Authorize(Roles = $"{Roles.Administrator},{Roles.SalesAssistant}")]
@@ -18,6 +30,41 @@ namespace CarPartsShop.API.Controllers
         public AdminAnalyticsController(AppDbContext db)
         {
             _db = db;
+        }
+
+        [HttpGet("attention-counts")]
+        public async Task<ActionResult<AdminAttentionCountsDto>> GetAttentionCounts(
+            [FromQuery] int lowStockThreshold = 10,
+            CancellationToken ct = default)
+        {
+            if (lowStockThreshold < 0) lowStockThreshold = 10;
+
+            var pendingOrders = await _db.Orders.AsNoTracking()
+                .CountAsync(o => o.Status == OrderStatus.Pending, ct);
+            var lowStockParts = await _db.Parts.AsNoTracking()
+                .CountAsync(p => p.QuantityInStock <= lowStockThreshold, ct);
+            var pendingStockAlerts = await _db.StockAlerts.AsNoTracking()
+                .CountAsync(s => s.NotifiedAt == null, ct);
+            var pendingReturns = await _db.ReturnRequests.AsNoTracking()
+                .CountAsync(r => r.Status == ReturnDomainRules.Pending, ct);
+            var newContactMessages = await _db.ContactMessages.AsNoTracking()
+                .CountAsync(c => c.Status == ContactDomainRules.New, ct);
+            var unansweredQuestions = await _db.PartQuestions.AsNoTracking()
+                .CountAsync(q => q.AnsweredAt == null, ct);
+
+            var total = pendingOrders + lowStockParts + pendingStockAlerts +
+                        pendingReturns + newContactMessages + unansweredQuestions;
+
+            return Ok(new AdminAttentionCountsDto
+            {
+                PendingOrders = pendingOrders,
+                LowStockParts = lowStockParts,
+                PendingStockAlerts = pendingStockAlerts,
+                PendingReturns = pendingReturns,
+                NewContactMessages = newContactMessages,
+                UnansweredQuestions = unansweredQuestions,
+                Total = total
+            });
         }
 
         [HttpGet("analytics")]

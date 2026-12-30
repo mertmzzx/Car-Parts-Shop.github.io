@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Outlet, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { Dropdown } from "react-bootstrap";
 import http from "../api/http";
 import { useAuth } from "../auth/AuthContext";
 import { useI18n } from "../i18n/I18nContext";
@@ -28,6 +29,8 @@ import {
   FiSearch,
   FiHelpCircle,
   FiExternalLink,
+  FiBell,
+  FiCheckCircle,
 } from "react-icons/fi";
 
 function getInitials(email = "") {
@@ -47,6 +50,51 @@ export default function AdminLayout() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [apiHealth, setApiHealth] = useState("checking"); // "checking" | "ok" | "down"
+  const [attention, setAttention] = useState({
+    pendingOrders: 0,
+    lowStockParts: 0,
+    pendingStockAlerts: 0,
+    pendingReturns: 0,
+    newContactMessages: 0,
+    unansweredQuestions: 0,
+    total: 0,
+  });
+
+  // Fetch attention counts on mount and route changes (no polling loop)
+  useEffect(() => {
+    let cancelled = false;
+    http
+      .get("/api/admin/attention-counts")
+      .then((res) => {
+        if (cancelled || !res?.data) return;
+        const d = res.data;
+        const next = {
+          pendingOrders: Number(d.pendingOrders ?? d.PendingOrders ?? 0),
+          lowStockParts: Number(d.lowStockParts ?? d.LowStockParts ?? 0),
+          pendingStockAlerts: Number(d.pendingStockAlerts ?? d.PendingStockAlerts ?? 0),
+          pendingReturns: Number(d.pendingReturns ?? d.PendingReturns ?? 0),
+          newContactMessages: Number(d.newContactMessages ?? d.NewContactMessages ?? 0),
+          unansweredQuestions: Number(d.unansweredQuestions ?? d.UnansweredQuestions ?? 0),
+        };
+        const total = Number(
+          d.total ??
+            d.Total ??
+            next.pendingOrders +
+              next.lowStockParts +
+              next.pendingStockAlerts +
+              next.pendingReturns +
+              next.newContactMessages +
+              next.unansweredQuestions
+        );
+        setAttention({ ...next, total });
+      })
+      .catch(() => {
+        // non-blocking
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [location.pathname]);
 
   // Single lightweight GET /health check on mount (no polling, no banner)
   useEffect(() => {
@@ -104,23 +152,36 @@ export default function AdminLayout() {
 
   const navItems = useMemo(
     () => [
-      { to: "/dashboard", label: t("nav.dashboard"), icon: <FiGrid /> },
-      { to: "/orders", label: t("nav.orders"), icon: <FiShoppingBag /> },
-      { to: "/products", label: t("nav.products"), icon: <FiPackage /> },
-      { to: "/reviews", label: t("nav.reviews"), icon: <FiMessageSquare /> },
-      { to: "/promos", label: t("nav.promos"), icon: <FiTag /> },
-      { to: "/bundles", label: t("nav.bundles"), icon: <FiLayers /> },
-      { to: "/returns", label: t("nav.returns"), icon: <FiRotateCcw /> },
-      { to: "/inbox", label: t("nav.inbox"), icon: <FiMail /> },
-      { to: "/questions", label: t("nav.questions"), icon: <FiHelpCircle /> },
+      { to: "/dashboard", label: t("nav.dashboard"), icon: <FiGrid />, badge: 0 },
+      { to: "/orders", label: t("nav.orders"), icon: <FiShoppingBag />, badge: attention.pendingOrders, tone: "amber" },
+      { to: "/products", label: t("nav.products"), icon: <FiPackage />, badge: attention.lowStockParts, tone: "rose" },
+      { to: "/reviews", label: t("nav.reviews"), icon: <FiMessageSquare />, badge: 0 },
+      { to: "/promos", label: t("nav.promos"), icon: <FiTag />, badge: 0 },
+      { to: "/bundles", label: t("nav.bundles"), icon: <FiLayers />, badge: 0 },
+      { to: "/returns", label: t("nav.returns"), icon: <FiRotateCcw />, badge: attention.pendingReturns, tone: "amber" },
+      { to: "/inbox", label: t("nav.inbox"), icon: <FiMail />, badge: attention.newContactMessages, tone: "sky" },
+      { to: "/questions", label: t("nav.questions"), icon: <FiHelpCircle />, badge: attention.unansweredQuestions, tone: "primary" },
       ...(isAdmin
         ? [
-            { to: "/users", label: t("nav.users"), icon: <FiUsers /> },
-            { to: "/logs", label: t("nav.logs"), icon: <FiFileText /> },
+            { to: "/users", label: t("nav.users"), icon: <FiUsers />, badge: 0 },
+            { to: "/logs", label: t("nav.logs"), icon: <FiFileText />, badge: 0 },
           ]
         : []),
     ],
-    [isAdmin, t]
+    [isAdmin, t, attention]
+  );
+
+  const attentionQueues = useMemo(
+    () =>
+      [
+        { key: "pendingOrders", count: attention.pendingOrders, to: "/orders", Icon: FiShoppingBag, tone: "amber" },
+        { key: "lowStockParts", count: attention.lowStockParts, to: "/products?stock=low", Icon: FiPackage, tone: "rose" },
+        { key: "pendingStockAlerts", count: attention.pendingStockAlerts, to: "/dashboard", Icon: FiBell, tone: "amber" },
+        { key: "pendingReturns", count: attention.pendingReturns, to: "/returns", Icon: FiRotateCcw, tone: "amber" },
+        { key: "newContactMessages", count: attention.newContactMessages, to: "/inbox", Icon: FiMail, tone: "sky" },
+        { key: "unansweredQuestions", count: attention.unansweredQuestions, to: "/questions", Icon: FiHelpCircle, tone: "primary" },
+      ].filter((q) => q.count > 0),
+    [attention]
   );
 
   const pageMeta = useMemo(() => {
@@ -230,6 +291,11 @@ export default function AdminLayout() {
                 {it.icon}
               </span>
               <span className="label">{it.label}</span>
+              {it.badge > 0 && (
+                <span className={`adm-nav-badge is-${it.tone || "primary"} tabular-nums`}>
+                  {it.badge > 99 ? "99+" : it.badge}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -283,6 +349,55 @@ export default function AdminLayout() {
               <kbd className="adm-kbd d-none d-md-inline-flex">Ctrl K</kbd>
             </button>
 
+            <Dropdown align="end" className="adm-bell-dropdown">
+              <Dropdown.Toggle
+                as="button"
+                type="button"
+                className="adm-theme-btn adm-bell-btn"
+                aria-label={t("attention.title")}
+                title={t("attention.title")}
+              >
+                <FiBell size={15} aria-hidden="true" />
+                {attention.total > 0 && (
+                  <span className="adm-bell-count tabular-nums">
+                    {attention.total > 99 ? "99+" : attention.total}
+                  </span>
+                )}
+              </Dropdown.Toggle>
+
+              <Dropdown.Menu className="adm-bell-menu">
+                <div className="adm-bell-header">
+                  <span className="fw-bold">{t("attention.title")}</span>
+                  <span className={`adm-pill ${attention.total > 0 ? "adm-pill-amber" : "adm-pill-emerald"}`} style={{ padding: "1px 8px", fontSize: "0.7rem" }}>
+                    {attention.total}
+                  </span>
+                </div>
+
+                {attentionQueues.length === 0 ? (
+                  <div className="adm-bell-empty">
+                    <FiCheckCircle size={20} style={{ color: "var(--adm-emerald)" }} aria-hidden="true" />
+                    <div className="fw-semibold mt-1">{t("attention.allCaughtUp")}</div>
+                    <div className="small text-muted">{t("attention.emptyDesc")}</div>
+                  </div>
+                ) : (
+                  <div className="adm-bell-list">
+                    {attentionQueues.map(({ key, count, to, Icon, tone }) => (
+                      <Dropdown.Item
+                        key={key}
+                        className="adm-bell-item"
+                        onClick={() => navigate(to)}
+                      >
+                        <span className={`adm-bell-item-icon is-${tone}`} aria-hidden="true">
+                          <Icon size={14} />
+                        </span>
+                        <span className="adm-bell-item-label">{t(`attention.items.${key}`)}</span>
+                        <span className={`adm-nav-badge is-${tone} tabular-nums`}>{count}</span>
+                      </Dropdown.Item>
+                    ))}
+                  </div>
+                )}
+              </Dropdown.Menu>
+            </Dropdown>
             <a
               href="https://mertmzzx.github.io/Car-Parts-Shop.github.io/"
               target="_blank"

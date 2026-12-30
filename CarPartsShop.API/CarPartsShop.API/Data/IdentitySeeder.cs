@@ -1,4 +1,5 @@
 ﻿using CarPartsShop.API.Auth;
+using CarPartsShop.API.Data.Seed;
 using CarPartsShop.API.Enums;
 using CarPartsShop.API.Models;
 using CarPartsShop.API.Models.Identity;
@@ -373,6 +374,10 @@ namespace CarPartsShop.API.Data
 
             if (updatedSpecs)
                 await db.SaveChangesAsync();
+
+            // Seed expanded MegaParts / BestAuto-style real catalog (4 extra categories + 130+ authentic parts)
+            // Idempotent by category name and unique SKU; keeps ImageUrl = null so category photos render cleanly.
+            await RealCatalogSeeder.SeedAsync(db, logger);
 
             // Helper to generate a strong random password for non-privileged demo accounts
             static string GenerateDemoPassword(string? configured)
@@ -759,6 +764,83 @@ namespace CarPartsShop.API.Data
                 }
 
                 await db.SaveChangesAsync();
+            }
+
+            // Seed 3 realistic simulated contact inquiries (only when ContactMessages table is empty)
+            if (!await db.ContactMessages.AnyAsync())
+            {
+                var now = DateTime.UtcNow;
+                db.ContactMessages.AddRange(
+                    new ContactMessage
+                    {
+                        Name = "Stefan Nikolov",
+                        Email = "stefan.n@demo.shop",
+                        Subject = "Bulk brake kit quote",
+                        Message = "Hello! Do you offer fleet pricing if we order five BMW 3 Series Brake Service Kits for our independent workshop?",
+                        Status = ContactDomainRules.New,
+                        CreatedAt = now.AddHours(-6)
+                    },
+                    new ContactMessage
+                    {
+                        Name = "Raya Georgieva",
+                        Email = "raya.g@demo.shop",
+                        Subject = "Express shipping availability",
+                        Message = "Could you confirm whether the Audi A4 Timing Chain Kit can ship out today via courier?",
+                        Status = ContactDomainRules.New,
+                        CreatedAt = now.AddDays(-1)
+                    },
+                    new ContactMessage
+                    {
+                        Name = "Peter Stoyanov",
+                        Email = "peter.s@demo.shop",
+                        Subject = "Warranty claim question",
+                        Message = "Thanks for confirming the 24-month warranty coverage on the Bosch brake discs!",
+                        Status = ContactDomainRules.Replied,
+                        CreatedAt = now.AddDays(-4),
+                        UpdatedAt = now.AddDays(-3)
+                    });
+
+                await db.SaveChangesAsync();
+            }
+
+            // Seed 4 simulated newsletter subscribers (only when NewsletterSubscribers table is empty)
+            if (!await db.NewsletterSubscribers.AnyAsync())
+            {
+                var now = DateTime.UtcNow;
+                db.NewsletterSubscribers.AddRange(
+                    new NewsletterSubscriber { Email = "garage.club@demo.shop", SubscribedAt = now.AddDays(-12) },
+                    new NewsletterSubscriber { Email = "diy.wrench@demo.shop", SubscribedAt = now.AddDays(-7) },
+                    new NewsletterSubscriber { Email = "touring.fan@demo.shop", SubscribedAt = now.AddDays(-3) },
+                    new NewsletterSubscriber { Email = "trackday.bg@demo.shop", SubscribedAt = now.AddHours(-10) });
+
+                await db.SaveChangesAsync();
+            }
+
+            // Seed 1 simulated pending return request (only when ReturnRequests table is empty and an eligible order exists)
+            if (!await db.ReturnRequests.AnyAsync())
+            {
+                var eligibleOrder = await db.Orders
+                    .AsNoTracking()
+                    .Include(o => o.Customer)
+                    .Where(o => (o.Status == OrderStatus.Delivered || o.Status == OrderStatus.Shipped) &&
+                                o.Customer != null)
+                    .OrderByDescending(o => o.CreatedAt)
+                    .FirstOrDefaultAsync();
+
+                if (eligibleOrder?.Customer != null)
+                {
+                    db.ReturnRequests.Add(new ReturnRequest
+                    {
+                        OrderId = eligibleOrder.Id,
+                        UserId = eligibleOrder.Customer.UserId,
+                        Reason = "Ordered wrong fitment",
+                        Details = "Simulated demo RMA: ordered for sedan trim, need wagon variant instead.",
+                        Status = ReturnDomainRules.Pending,
+                        CreatedAt = DateTime.UtcNow.AddHours(-14)
+                    });
+
+                    await db.SaveChangesAsync();
+                }
             }
         }
     }

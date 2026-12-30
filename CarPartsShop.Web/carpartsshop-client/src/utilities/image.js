@@ -9,11 +9,19 @@ const CATEGORY_IMAGE_MAP = {
   suspension: "suspension.jpg",
   electrical: "electrical.jpg",
   filters: "filters.jpg",
+  "cooling & ac": "engine.jpg",
+  cooling: "engine.jpg",
+  exhaust: "engine.jpg",
+  "body & mirrors": "lighting.jpg",
+  body: "lighting.jpg",
+  "wipers & consumables": "filters.jpg",
+  wipers: "filters.jpg",
 };
 
 /**
  * Infer studio category image slug from categoryName, SKU prefix, or part name.
- * Handles BRK->brakes, ENG->engine, FLT/FIL->filters, LGT->lighting, SUS->suspension, ELE->electrical.
+ * Handles BRK->brakes, ENG->engine, FLT/FIL->filters, LGT->lighting, SUS->suspension,
+ * ELE->electrical, COL/AC->engine, EXH->engine, BDY->lighting, WIP->filters.
  */
 function inferCategorySlug(categoryName, name, sku) {
   if (categoryName && typeof categoryName === "string") {
@@ -24,18 +32,19 @@ function inferCategorySlug(categoryName, name, sku) {
   const skuUpper = String(sku || "").trim().toUpperCase();
   if (/^BRK\b|[-_]BRK[-_]/i.test(skuUpper)) return "brakes.jpg";
   if (/^ENG\b|[-_]ENG[-_]/i.test(skuUpper)) return "engine.jpg";
-  if (/^(FLT|FIL)\b|[-_](FLT|FIL)[-_]/i.test(skuUpper)) return "filters.jpg";
-  if (/^LGT\b|[-_]LGT[-_]/i.test(skuUpper)) return "lighting.jpg";
+  if (/^(FLT|FIL|WIP)\b|[-_](FLT|FIL|WIP)[-_]/i.test(skuUpper)) return "filters.jpg";
+  if (/^(LGT|BDY)\b|[-_](LGT|BDY)[-_]/i.test(skuUpper)) return "lighting.jpg";
   if (/^SUS\b|[-_]SUS[-_]/i.test(skuUpper)) return "suspension.jpg";
   if (/^ELE\b|[-_]ELE[-_]/i.test(skuUpper)) return "electrical.jpg";
+  if (/^(COL|EXH)\b|[-_](COL|EXH)[-_]/i.test(skuUpper)) return "engine.jpg";
 
   const text = `${categoryName || ""} ${name || ""} ${sku || ""}`.toLowerCase();
   if (/(brake|rotor|caliper|disc|pad)/.test(text)) return "brakes.jpg";
-  if (/(filter|cabin|intake|oil filter|air filter|fuel filter)/.test(text)) return "filters.jpg";
-  if (/(headlight|taillight|tail light|lamp|bulb|led|xenon|fog light|lighting)/.test(text)) return "lighting.jpg";
+  if (/(wiper|blade|washer|consumable|fluid|oil|filter|cabin|intake)/.test(text)) return "filters.jpg";
+  if (/(mirror|bumper|fender|grille|hood|body|headlight|taillight|tail light|lamp|bulb|led|xenon|fog light|lighting)/.test(text)) return "lighting.jpg";
   if (/(shock|strut|spring|suspension|control arm|bushing|sway bar|tie rod|ball joint)/.test(text)) return "suspension.jpg";
   if (/(battery|alternator|starter|sensor|relay|ignition|coil|ecu|fuse|wire|electrical)/.test(text)) return "electrical.jpg";
-  if (/(engine|spark|timing|gasket|piston|belt|thermostat|turbo|injector|manifold|oil pump|coolant)/.test(text)) return "engine.jpg";
+  if (/(radiator|cooling|ac |a\/c|compressor|condenser|exhaust|muffler|catalytic|dpf|egr|engine|spark|timing|gasket|piston|belt|thermostat|turbo|injector|manifold|oil pump|coolant)/.test(text)) return "engine.jpg";
 
   return null;
 }

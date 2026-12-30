@@ -6,11 +6,9 @@ import {
   BsBoxSeam,
   BsGeoAlt,
   BsHeart,
-  BsCarFront,
   BsBoxArrowRight,
 } from "react-icons/bs";
 import { useAuth } from "../../context/AuthContext";
-import { useGarage } from "../../context/GarageContext";
 import { useI18n } from "../../context/I18nContext";
 
 function getInitials(user) {
@@ -24,7 +22,6 @@ function getInitials(user) {
 
 export default function AccountLayout() {
   const { user, logout } = useAuth();
-  const { activeVehicle } = useGarage();
   const { t } = useI18n();
   const navigate = useNavigate();
 
@@ -55,16 +52,6 @@ export default function AccountLayout() {
               </Nav.Link>
               <Nav.Link as={NavLink} to="/account/orders" className="text-nowrap">
                 <BsBoxSeam size={16} /> {t("account.orders")}
-              </Nav.Link>
-              <Nav.Link as={NavLink} to="/account/garage" className="text-nowrap d-flex align-items-center justify-content-between gap-2">
-                <span className="d-inline-flex align-items-center gap-2">
-                  <BsCarFront size={16} /> {t("nav.garage")}
-                </span>
-                {activeVehicle && (
-                  <span className="badge bg-primary-subtle text-primary text-truncate" style={{ maxWidth: 84, fontSize: "0.66rem" }}>
-                    {activeVehicle.make}
-                  </span>
-                )}
               </Nav.Link>
               <Nav.Link as={NavLink} to="/account/wishlist" className="text-nowrap">
                 <BsHeart size={16} /> {t("nav.wishlist")}

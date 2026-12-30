@@ -57,7 +57,9 @@ namespace CarPartsShop.API.Controllers
                 query = query.Where(p =>
                     p.Name.ToLower().Contains(term) ||
                     p.Sku.ToLower().Contains(term) ||
-                    (p.Description != null && p.Description.ToLower().Contains(term)));
+                    (p.Description != null && p.Description.ToLower().Contains(term)) ||
+                    (p.Brand != null && p.Brand.ToLower().Contains(term)) ||
+                    (p.OemNumber != null && p.OemNumber.ToLower().Contains(term)));
             }
 
             if (categoryId.HasValue)

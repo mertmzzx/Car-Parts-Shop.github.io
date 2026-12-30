@@ -16,12 +16,16 @@ function flattenKeys(obj, prefix = "") {
 
 describe("translateCategoryName", () => {
   it("translates known categories into Bulgarian", () => {
-    expect(translateCategoryName("Brakes", "bg")).toBe("Спирачки");
-    expect(translateCategoryName("Engine", "bg")).toBe("Двигател");
-    expect(translateCategoryName("Lighting", "bg")).toBe("Осветление");
-    expect(translateCategoryName("Suspension", "bg")).toBe("Окачване");
+    expect(translateCategoryName("Brakes", "bg")).toBe("Спирачки и дискове");
+    expect(translateCategoryName("Engine", "bg")).toBe("Двигател и трансмисия");
+    expect(translateCategoryName("Lighting", "bg")).toBe("Осветление и фарове");
+    expect(translateCategoryName("Suspension", "bg")).toBe("Окачване и ходова част");
     expect(translateCategoryName("Electrical", "bg")).toBe("Електрооборудване");
-    expect(translateCategoryName("Filters", "bg")).toBe("Филтри");
+    expect(translateCategoryName("Filters", "bg")).toBe("Филтри и масла");
+    expect(translateCategoryName("Cooling & AC", "bg")).toBe("Охлаждане и климатизация");
+    expect(translateCategoryName("Exhaust", "bg")).toBe("Изпускателна система");
+    expect(translateCategoryName("Body & Mirrors", "bg")).toBe("Каросерия и огледала");
+    expect(translateCategoryName("Wipers & Consumables", "bg")).toBe("Чистачки и консумативи");
   });
 
   it("keeps original category names in English or for unknown categories", () => {

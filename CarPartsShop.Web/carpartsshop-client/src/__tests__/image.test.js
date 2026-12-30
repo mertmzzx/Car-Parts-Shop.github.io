@@ -13,6 +13,10 @@ describe("getCategoryImageUrl", () => {
     expect(getCategoryImageUrl("Suspension")).toMatch(/images\/categories\/suspension\.jpg$/);
     expect(getCategoryImageUrl("Electrical")).toMatch(/images\/categories\/electrical\.jpg$/);
     expect(getCategoryImageUrl("Filters")).toMatch(/images\/categories\/filters\.jpg$/);
+    expect(getCategoryImageUrl("Cooling & AC")).toMatch(/images\/categories\/engine\.jpg$/);
+    expect(getCategoryImageUrl("Exhaust")).toMatch(/images\/categories\/engine\.jpg$/);
+    expect(getCategoryImageUrl("Body & Mirrors")).toMatch(/images\/categories\/lighting\.jpg$/);
+    expect(getCategoryImageUrl("Wipers & Consumables")).toMatch(/images\/categories\/filters\.jpg$/);
   });
 
   it("infers category images from SKU prefixes", () => {

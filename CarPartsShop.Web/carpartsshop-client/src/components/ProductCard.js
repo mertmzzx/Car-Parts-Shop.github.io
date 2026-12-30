@@ -16,7 +16,6 @@ import { formatMoney, formatVehicleFitment } from "../utilities/format";
 import { useI18n } from "../context/I18nContext";
 import { useWishlist } from "../context/WishlistContext";
 import { useCompare } from "../context/CompareContext";
-import { useGarage } from "../context/GarageContext";
 import { useToast } from "../context/ToastContext";
 import { translateCategoryName } from "../i18n/translations";
 import QuickViewModal from "./QuickViewModal";
@@ -25,7 +24,6 @@ function ProductCard({ product, onAdd, staggerIndex = 0 }) {
   const { t, lang } = useI18n();
   const { has, toggle } = useWishlist();
   const { has: inCompare, toggle: toggleCompare, isFull: compareFull, max: compareMax } = useCompare();
-  const { activeVehicle, checkFitment } = useGarage();
   const toast = useToast();
 
   const id = product.id ?? product.Id;
@@ -33,6 +31,7 @@ function ProductCard({ product, onAdd, staggerIndex = 0 }) {
   const price = Number(product.price ?? product.Price ?? 0);
   const imageUrl = product.imageUrl ?? product.ImageUrl;
   const sku = product.sku ?? product.Sku;
+  const oemNumber = product.oemNumber ?? product.OemNumber;
   const brand = product.brand ?? product.Brand;
   const averageRating = Number(product.averageRating ?? product.AverageRating ?? 0);
   const reviewCount = Number(product.reviewCount ?? product.ReviewCount ?? 0);
@@ -43,7 +42,6 @@ function ProductCard({ product, onAdd, staggerIndex = 0 }) {
   const outOfStock = hasStockField && stockRaw <= 0;
   const lowStock = hasStockField && stockRaw > 0 && stockRaw <= 5;
   const fitment = useMemo(() => formatVehicleFitment(product), [product]);
-  const garageMatch = useMemo(() => checkFitment(product), [checkFitment, product]);
   const isSaved = has(id);
   const isComparing = inCompare(id);
 
@@ -62,8 +60,8 @@ function ProductCard({ product, onAdd, staggerIndex = 0 }) {
   );
 
   const src = useMemo(
-    () => resolveImageUrl(imageUrl, name, rawCategoryName),
-    [imageUrl, name, rawCategoryName]
+    () => resolveImageUrl(imageUrl, name, rawCategoryName, sku),
+    [imageUrl, name, rawCategoryName, sku]
   );
   const onError = useMemo(() => handleImageError(name), [name]);
 
@@ -219,30 +217,21 @@ function ProductCard({ product, onAdd, staggerIndex = 0 }) {
           {name}
         </Link>
 
-        {/* Vehicle Compatibility Badge (smart garage-aware when active vehicle is set) */}
+        {oemNumber && (
+          <div className="product-card-sku text-truncate mb-1">
+            {t("specs.oemNumber")}: <span className="tabular-nums">{oemNumber}</span>
+          </div>
+        )}
+
+        {/* Vehicle Compatibility Badge */}
         <div className="mt-1 mb-2">
-          {activeVehicle && garageMatch === "fits" ? (
-            <span className="vehicle-fit-badge is-garage-fit">
-              <BsCarFront size={11} className="flex-shrink-0" />
-              <span>{t("garage.fitsYour", { make: activeVehicle.make, model: activeVehicle.model })}</span>
-            </span>
-          ) : activeVehicle && garageMatch === "mismatch" ? (
-            <span
-              className="vehicle-fit-badge is-garage-mismatch"
-              title={fitment || t("garage.differentModel")}
-            >
-              <BsCarFront size={11} className="flex-shrink-0" />
-              <span>{t("garage.differentModel")}</span>
-            </span>
-          ) : (
-            <span
-              className={`vehicle-fit-badge${fitment ? " is-specific" : " is-universal"}`}
-              title={fitment || t("vehicle.universalFit")}
-            >
-              <BsCarFront size={11} className="flex-shrink-0" />
-              <span>{fitment || t("vehicle.universalFit")}</span>
-            </span>
-          )}
+          <span
+            className={`vehicle-fit-badge${fitment ? " is-specific" : " is-universal"}`}
+            title={fitment || t("vehicle.universalFit")}
+          >
+            <BsCarFront size={11} className="flex-shrink-0" />
+            <span>{fitment || t("vehicle.universalFit")}</span>
+          </span>
         </div>
 
         <div className="product-card-footer">
