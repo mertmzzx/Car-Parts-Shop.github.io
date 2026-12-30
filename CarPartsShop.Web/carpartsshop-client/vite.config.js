@@ -5,7 +5,9 @@ const jsxInJsPlugin = {
   name: "treat-js-files-as-jsx",
   enforce: "pre",
   async transform(code, id) {
-    if (!/\/src\/.*\.js$/.test(id.replace(/\\/g, "/"))) return null;
+    const norm = id.replace(/\\/g, "/");
+    if (!/\/src\/.*\.js$/.test(norm)) return null;
+    if (/\.test\.js$/.test(norm)) return null;
     if (!/<[A-Za-z>/]/.test(code)) return null;
     return transformWithOxc(code, id, {
       lang: "jsx",
@@ -20,8 +22,13 @@ export default defineConfig({
     jsxInJsPlugin,
     react({
       include: /\.[jt]sx?$/,
+      exclude: [/node_modules/, /\.test\.js$/],
     }),
   ],
+  test: {
+    environment: "node",
+    include: ["src/__tests__/**/*.test.js"],
+  },
   optimizeDeps: {
     rolldownOptions: {
       moduleTypes: {

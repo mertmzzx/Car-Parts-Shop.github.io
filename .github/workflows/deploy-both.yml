@@ -64,6 +64,10 @@ jobs:
         working-directory: ${{ env.SHOP_DIR }}
         run: npm ci
 
+      - name: Test (shop)
+        working-directory: ${{ env.SHOP_DIR }}
+        run: npm test
+
       - name: Build (shop)
         working-directory: ${{ env.SHOP_DIR }}
         run: npm run build
@@ -72,6 +76,10 @@ jobs:
       - name: Install (admin)
         working-directory: ${{ env.ADMIN_DIR }}
         run: npm ci
+
+      - name: Test (admin)
+        working-directory: ${{ env.ADMIN_DIR }}
+        run: npm test
 
       - name: Build (admin)
         working-directory: ${{ env.ADMIN_DIR }}
