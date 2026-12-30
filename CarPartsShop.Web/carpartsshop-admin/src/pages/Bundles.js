@@ -21,6 +21,7 @@ import { useI18n } from "../i18n/I18nContext";
 import { downloadCsv } from "../utilities/csv";
 import ConfirmModal from "../components/ConfirmModal";
 import ToastBar, { useToasts } from "../components/ToastBar";
+import ProductThumb from "../components/ProductThumb";
 
 function readApiError(err) {
   const r = err?.response;
@@ -66,6 +67,8 @@ function mapBundle(b, partsById = {}) {
       partId,
       partName: it.partName ?? it.PartName ?? it.name ?? it.Name ?? catalogPart?.name ?? `#${partId}`,
       sku: it.sku ?? it.Sku ?? it.partSku ?? it.PartSku ?? catalogPart?.sku ?? "",
+      imageUrl: it.imageUrl ?? it.ImageUrl ?? catalogPart?.imageUrl ?? "",
+      categoryName: it.categoryName ?? it.CategoryName ?? catalogPart?.categoryName ?? "",
       quantity,
       unitPrice,
     };
@@ -107,6 +110,9 @@ function mapCatalogPart(p) {
     sku: p.sku ?? p.Sku ?? "",
     price: Number(p.price ?? p.Price ?? 0),
     quantityInStock: Number(p.quantityInStock ?? p.QuantityInStock ?? 0),
+    imageUrl: p.imageUrl ?? p.ImageUrl ?? "",
+    categoryName:
+      p.categoryName ?? p.CategoryName ?? p.category?.name ?? p.Category?.Name ?? "",
   };
 }
 
@@ -636,12 +642,24 @@ export default function Bundles() {
                   return (
                     <tr key={bundle.id}>
                       <td>
-                        <div className="fw-semibold">{bundle.name}</div>
-                        {bundle.description && (
-                          <div className="small text-muted text-truncate" style={{ maxWidth: 260 }}>
-                            {bundle.description}
+                        <div className="d-flex align-items-center gap-3">
+                          <ProductThumb
+                            src={bundle.items[0]?.imageUrl || ""}
+                            alt={bundle.name}
+                            categoryName={
+                              bundle.items[0]?.categoryName || bundle.items[0]?.partName || bundle.name
+                            }
+                            size={40}
+                          />
+                          <div className="adm-min-w-0">
+                            <div className="fw-semibold">{bundle.name}</div>
+                            {bundle.description && (
+                              <div className="small text-muted text-truncate" style={{ maxWidth: 230 }}>
+                                {bundle.description}
+                              </div>
+                            )}
                           </div>
-                        )}
+                        </div>
                       </td>
 
                       <td>

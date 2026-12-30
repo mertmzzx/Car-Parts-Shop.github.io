@@ -10,6 +10,7 @@ const Contact = lazy(() => import("../pages/Home/Contact"));
 const Products = lazy(() => import("../pages/Products/Products"));
 const ProductDetail = lazy(() => import("../pages/ProductDetail/ProductDetail"));
 const Bundles = lazy(() => import("../pages/Bundles/Bundles"));
+const Maintenance = lazy(() => import("../pages/Maintenance/Maintenance"));
 const TrackOrder = lazy(() => import("../pages/Track/TrackOrder"));
 const Faq = lazy(() => import("../pages/Faq/Faq"));
 const Wishlist = lazy(() => import("../pages/Wishlist/Wishlist"));
@@ -62,6 +63,7 @@ export default function RoutesConfig() {
           <Route path="/products" element={<Products />} />
           <Route path="/products/:id" element={<ProductDetail />} />
           <Route path="/bundles" element={<Bundles />} />
+          <Route path="/maintenance" element={<Maintenance />} />
           <Route path="/track" element={<TrackOrder />} />
           <Route path="/faq" element={<Faq />} />
           <Route path="/wishlist" element={<Wishlist />} />

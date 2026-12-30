@@ -901,7 +901,12 @@ export default function Products() {
                       </td>
                       <td>
                         <div className="d-flex align-items-center gap-3">
-                          <ProductThumb src={p.imageUrl} alt={p.name} size={44} />
+                          <ProductThumb
+                            src={p.imageUrl}
+                            alt={p.name}
+                            categoryName={p.categoryName || categoryMap[String(p.categoryId)] || ""}
+                            size={44}
+                          />
                           <div className="adm-min-w-0">
                             <div className="fw-semibold text-truncate" style={{ maxWidth: 250 }}>
                               {p.name}
@@ -1369,6 +1374,7 @@ export default function Products() {
                     <ProductThumb
                       src={formState.imageUrl}
                       alt={formState.name || "Preview"}
+                      categoryName={categoryMap[String(formState.categoryId)] || ""}
                       size={52}
                     />
                     <Form.Control

@@ -23,6 +23,7 @@ import {
   FiBell,
   FiPlay,
   FiFilter,
+  FiDownload,
 } from "react-icons/fi";
 import { FaEuroSign } from "react-icons/fa";
 import http from "../api/http";
@@ -379,6 +380,7 @@ function TopPartsLeaderboard({ parts, days, formatCurrency, t }) {
       partId: p.partId ?? p.PartId,
       name: p.name ?? p.Name ?? "—",
       sku: p.sku ?? p.Sku ?? "",
+      categoryName: p.categoryName ?? p.CategoryName ?? "",
       quantitySold: Number(p.quantitySold ?? p.QuantitySold ?? 0),
       revenue: Number(p.revenue ?? p.Revenue ?? 0),
       imageUrl: p.imageUrl ?? p.ImageUrl ?? "",
@@ -410,7 +412,12 @@ function TopPartsLeaderboard({ parts, days, formatCurrency, t }) {
             <span className={`adm-leader-rank${idx < 3 ? ` is-top-${idx + 1}` : ""}`}>
               {idx + 1}
             </span>
-            <ProductThumb src={part.imageUrl} alt={part.name} size={38} />
+            <ProductThumb
+              src={part.imageUrl}
+              alt={part.name}
+              categoryName={part.categoryName || ""}
+              size={38}
+            />
             <div className="adm-leader-body">
               <div className="adm-leader-top">
                 <div className="adm-min-w-0 flex-grow-1">
@@ -470,6 +477,7 @@ export default function Dashboard() {
   const [categoryBreakdown, setCategoryBreakdown] = useState([]);
   const [restockingKey, setRestockingKey] = useState(null);
   const [simulating, setSimulating] = useState(false);
+  const [exportingJson, setExportingJson] = useState(false);
   const [recentOrders, setRecentOrders] = useState([]);
   const [adminLogs, setAdminLogs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -623,6 +631,36 @@ export default function Dashboard() {
   const handleRefresh = () => {
     loadDashboard();
     loadAnalytics(analyticsDays);
+  };
+
+  const handleExportJson = async () => {
+    if (!isAdmin || exportingJson) return;
+    setExportingJson(true);
+    try {
+      const res = await http.get("/api/admin/export-summary");
+      const jsonText = JSON.stringify(res.data ?? {}, null, 2);
+      const blob = new Blob([jsonText], { type: "application/json;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", `silver-star-report-${dateStr}.json`);
+      link.style.display = "none";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      notify(t("dashboard.exportJson.success"), "success");
+    } catch (err) {
+      const msg =
+        err?.response?.data?.detail ||
+        err?.response?.data?.message ||
+        err?.message ||
+        "Network error";
+      notify(t("dashboard.exportJson.failed", { error: msg }), "error");
+    } finally {
+      setExportingJson(false);
+    }
   };
 
   const handleSimulateOrder = async () => {
@@ -945,21 +983,38 @@ export default function Dashboard() {
         </div>
         <div className="d-flex align-items-center gap-2 flex-wrap">
           {isAdmin && (
-            <button
-              type="button"
-              className="adm-sim-btn"
-              onClick={handleSimulateOrder}
-              disabled={simulating || loading}
-              title={t("dashboard.simulate.tooltip")}
-            >
-              {simulating ? (
-                <Spinner size="sm" animation="border" />
-              ) : (
-                <FiPlay size={13} aria-hidden="true" />
-              )}
-              <span>{simulating ? t("dashboard.simulate.running") : t("dashboard.simulate.button")}</span>
-              <span className="adm-sim-badge">{t("dashboard.simulate.badge")}</span>
-            </button>
+            <>
+              <Button
+                variant="outline-secondary"
+                size="sm"
+                className="d-inline-flex align-items-center gap-2 adm-btn-surface"
+                onClick={handleExportJson}
+                disabled={exportingJson}
+                title={t("dashboard.exportJson.tooltip")}
+              >
+                {exportingJson ? (
+                  <Spinner size="sm" animation="border" />
+                ) : (
+                  <FiDownload size={14} aria-hidden="true" />
+                )}
+                <span>{t("dashboard.exportJson.button")}</span>
+              </Button>
+              <button
+                type="button"
+                className="adm-sim-btn"
+                onClick={handleSimulateOrder}
+                disabled={simulating || loading}
+                title={t("dashboard.simulate.tooltip")}
+              >
+                {simulating ? (
+                  <Spinner size="sm" animation="border" />
+                ) : (
+                  <FiPlay size={13} aria-hidden="true" />
+                )}
+                <span>{simulating ? t("dashboard.simulate.running") : t("dashboard.simulate.button")}</span>
+                <span className="adm-sim-badge">{t("dashboard.simulate.badge")}</span>
+              </button>
+            </>
           )}
           <Button
             variant="outline-secondary"
@@ -1455,7 +1510,12 @@ export default function Dashboard() {
                     const rowBusy = busy10 || busy25;
                     return (
                       <div className="adm-lowstock-item" key={part.id}>
-                        <ProductThumb src={part.imageUrl} alt={part.name} size={40} />
+                        <ProductThumb
+                          src={part.imageUrl}
+                          alt={part.name}
+                          categoryName={part.categoryName || ""}
+                          size={40}
+                        />
                         <div className="adm-min-w-0 flex-grow-1">
                           <div className="fw-semibold text-truncate" style={{ fontSize: "0.86rem" }} title={part.name}>
                             {part.name}

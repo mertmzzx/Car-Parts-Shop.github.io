@@ -3304,3 +3304,66 @@ select::-ms-expand {
   border: 1px dashed var(--ssp-border-strong);
   background: var(--ssp-surface-soft);
 }
+
+/* ==========================================================================
+   Wave 6: Maintenance Schedule Planner & Accessibility Focus Polish
+   ========================================================================== */
+
+.maint-due-summary {
+  padding: 0.9rem 1rem;
+  border-radius: var(--ssp-radius-md);
+  background: var(--ssp-surface-soft);
+  border: 1px solid var(--ssp-border);
+}
+
+.maint-card {
+  background: var(--ssp-surface);
+  border: 1px solid var(--ssp-border);
+  border-radius: var(--ssp-radius-lg);
+  padding: 1.25rem;
+  box-shadow: var(--ssp-shadow-xs);
+  transition: transform var(--ssp-duration-fast) var(--ssp-ease), box-shadow var(--ssp-duration-fast) ease;
+}
+.maint-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--ssp-shadow-md);
+}
+.maint-card.is-due {
+  border-top: 3.5px solid #dc2626;
+}
+.maint-card.is-upcoming {
+  border-top: 3.5px solid #f59e0b;
+}
+.maint-card.is-ok {
+  border-top: 3.5px solid #059669;
+}
+.maint-card.is-due .maint-card-icon { color: #dc2626; }
+.maint-card.is-upcoming .maint-card-icon { color: #d97706; }
+.maint-card.is-ok .maint-card-icon { color: #059669; }
+
+.maint-progress-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.25);
+  overflow: hidden;
+}
+.maint-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.45s var(--ssp-ease);
+}
+.maint-progress-fill.is-due { background: linear-gradient(90deg, #dc2626, #ef4444); }
+.maint-progress-fill.is-upcoming { background: linear-gradient(90deg, #d97706, #f59e0b); }
+.maint-progress-fill.is-ok { background: linear-gradient(90deg, #059669, #10b981); }
+
+/* Crisp accessible focus rings on custom interactive controls */
+.header-icon-btn:focus-visible,
+.header-cart-link:focus-visible,
+.lang-btn:focus-visible,
+.wishlist-fab:focus-visible,
+.compare-fab:focus-visible,
+.promo-hint-chip:focus-visible,
+.star-picker-btn:focus-visible {
+  outline: 2px solid var(--ssp-primary);
+  outline-offset: 2px;
+}

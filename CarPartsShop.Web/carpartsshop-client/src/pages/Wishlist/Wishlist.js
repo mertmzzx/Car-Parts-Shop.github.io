@@ -1,15 +1,30 @@
 import { Container, Row, Col, Button } from "react-bootstrap";
 import { Link } from "react-router-dom";
-import { BsHeart, BsTrash, BsArrowRight } from "react-icons/bs";
+import { BsHeart, BsTrash, BsArrowRight, BsCartPlus } from "react-icons/bs";
 import { useWishlist } from "../../context/WishlistContext";
 import { useCart } from "../../context/CartContext";
+import { useToast } from "../../context/ToastContext";
 import { useI18n } from "../../context/I18nContext";
 import ProductCard from "../../components/ProductCard";
 
 export default function Wishlist() {
   const { items, count, clear, loading } = useWishlist();
   const { add } = useCart();
+  const toast = useToast();
   const { t } = useI18n();
+
+  const inStockItems = items.filter(
+    (p) => typeof p.quantityInStock !== "number" || p.quantityInStock > 0
+  );
+
+  function handleMoveAllToCart() {
+    if (!inStockItems.length) {
+      toast.warning(t("wishlist.noInStock"));
+      return;
+    }
+    inStockItems.forEach((p) => add(p, 1));
+    toast.success(t("wishlist.movedAll", { count: inStockItems.length }));
+  }
 
   return (
     <Container fluid="xl" className="px-3 px-md-4 py-4">
@@ -24,14 +39,25 @@ export default function Wishlist() {
         </div>
 
         {count > 0 && (
-          <Button
-            variant="outline-danger"
-            size="sm"
-            className="rounded-pill px-3 d-inline-flex align-items-center gap-1"
-            onClick={clear}
-          >
-            <BsTrash size={13} /> {t("wishlist.clearAll")}
-          </Button>
+          <div className="d-flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              className="btn-brand rounded-pill px-3 d-inline-flex align-items-center gap-1"
+              onClick={handleMoveAllToCart}
+            >
+              <BsCartPlus size={14} /> {t("wishlist.moveAllToCart")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline-danger"
+              size="sm"
+              className="rounded-pill px-3 d-inline-flex align-items-center gap-1"
+              onClick={clear}
+            >
+              <BsTrash size={13} /> {t("wishlist.clearAll")}
+            </Button>
+          </div>
         )}
       </div>
 

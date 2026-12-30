@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FiPackage } from "react-icons/fi";
+
+const BASE_URL = import.meta.env.BASE_URL || "/Car-Parts-Shop.github.io/admin/";
 
 function isSvgDataUrl(url) {
   return /^data:image\/svg\+xml/i.test(url);
@@ -7,7 +9,6 @@ function isSvgDataUrl(url) {
 
 function normalizeSvgDataUrl(url) {
   if (!isSvgDataUrl(url)) return url;
-  // Encode unencoded '#' characters in data:image/svg+xml payloads (breaks browsers otherwise)
   const commaIdx = url.indexOf(",");
   if (commaIdx === -1) return url;
   const header = url.slice(0, commaIdx + 1);
@@ -16,18 +17,54 @@ function normalizeSvgDataUrl(url) {
   return `${header}${body.replace(/#/g, "%23")}`;
 }
 
-export default function ProductThumb({ src, alt = "Product", size = 44 }) {
-  const [failed, setFailed] = useState(false);
+export function resolveCategoryImage(categoryName = "", alt = "") {
+  const hay = `${categoryName || ""} ${alt || ""}`.toLowerCase();
+  if (!hay.trim()) return null;
+
+  let slug = null;
+  if (/filter|филт|cabin|air filter|oil filter/.test(hay)) slug = "filters";
+  else if (/brake|спирач|pad|rotor|caliper|диск|наклад/.test(hay)) slug = "brakes";
+  else if (/light|светл|lamp|headlight|bulb|led|фар|стоп/.test(hay)) slug = "lighting";
+  else if (/suspens|окачв|shock|strut|spring|аморт|носач|control arm/.test(hay)) slug = "suspension";
+  else if (/electr|електр|battery|акумул|alternator|starter|sensor|spark|ignition|свещ/.test(hay))
+    slug = "electrical";
+  else if (/engine|двигател|motor|belt|piston|gasket|timing|oil|масл|ремък/.test(hay)) slug = "engine";
+
+  return slug ? `${BASE_URL}images/categories/${slug}.png` : null;
+}
+
+export default function ProductThumb({ src, alt = "Product", size = 44, categoryName = "" }) {
+  const raw = typeof src === "string" ? src.trim() : "";
+  const isSvgPlaceholder = Boolean(raw && isSvgDataUrl(raw));
+
+  const categoryFallbackUrl = useMemo(
+    () => resolveCategoryImage(categoryName, alt),
+    [categoryName, alt]
+  );
+
+  // Build ordered candidate sources: real custom URL first, then studio category PNG
+  const candidates = useMemo(() => {
+    const list = [];
+    if (raw && !isSvgPlaceholder) {
+      list.push(raw);
+    }
+    if (categoryFallbackUrl) {
+      list.push(categoryFallbackUrl);
+    } else if (raw && isSvgPlaceholder && size > 56) {
+      list.push(normalizeSvgDataUrl(raw));
+    }
+    return list;
+  }, [raw, isSvgPlaceholder, categoryFallbackUrl, size]);
+
+  const [stage, setStage] = useState(0);
 
   useEffect(() => {
-    setFailed(false);
-  }, [src]);
+    setStage(0);
+  }, [raw, categoryFallbackUrl]);
 
-  const raw = typeof src === "string" ? src.trim() : "";
-  const isSvgPlaceholder = raw && isSvgDataUrl(raw);
+  const activeSrc = candidates[stage];
 
-  // For compact thumbnails (<= 56px), render crisp icon-only fallback instead of shrunk SVG text
-  if (!raw || failed || (isSvgPlaceholder && size <= 56)) {
+  if (!activeSrc) {
     return (
       <div
         className="adm-thumb-fallback"
@@ -40,17 +77,15 @@ export default function ProductThumb({ src, alt = "Product", size = 44 }) {
     );
   }
 
-  const safeSrc = normalizeSvgDataUrl(raw);
-
   return (
     <img
-      src={safeSrc}
+      src={activeSrc}
       alt={alt}
       loading="lazy"
       decoding="async"
       className="adm-thumb"
       style={{ width: size, height: size }}
-      onError={() => setFailed(true)}
+      onError={() => setStage((s) => s + 1)}
     />
   );
 }

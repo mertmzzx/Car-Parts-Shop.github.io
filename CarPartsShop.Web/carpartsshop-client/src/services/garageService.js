@@ -58,3 +58,29 @@ export async function decodeVin(vin) {
     message: data?.message ?? data?.Message ?? "",
   };
 }
+
+/** Public simulated maintenance schedule: GET /api/garage/maintenance-schedule?mileageKm=...&make=... */
+export async function getMaintenanceSchedule({ mileageKm = 60000, make = "" } = {}) {
+  const params = { mileageKm: Math.max(0, Math.min(300000, Number(mileageKm) || 0)) };
+  if (make && make.trim()) params.make = make.trim();
+
+  const { data } = await api.get("/api/garage/maintenance-schedule", { params });
+  const rawItems = Array.isArray(data?.items ?? data?.Items) ? (data.items ?? data.Items) : [];
+
+  return {
+    mileageKm: Number(data?.mileageKm ?? data?.MileageKm ?? params.mileageKm),
+    make: data?.make ?? data?.Make ?? make ?? "",
+    simulated: Boolean(data?.simulated ?? data?.Simulated ?? true),
+    totalDueCostEur: Number(data?.totalDueCostEur ?? data?.TotalDueCostEur ?? 0),
+    items: rawItems.map((it) => ({
+      key: it.key ?? it.Key ?? it.name ?? it.Name,
+      name: it.name ?? it.Name ?? "",
+      intervalKm: Number(it.intervalKm ?? it.IntervalKm ?? 15000),
+      nextDueKm: Number(it.nextDueKm ?? it.NextDueKm ?? 0),
+      kmRemaining: Number(it.kmRemaining ?? it.KmRemaining ?? 0),
+      status: String(it.status ?? it.Status ?? "OK").trim(),
+      category: String(it.category ?? it.Category ?? "").trim(),
+      estimatedCostEur: Number(it.estimatedCostEur ?? it.EstimatedCostEur ?? 0),
+    })),
+  };
+}

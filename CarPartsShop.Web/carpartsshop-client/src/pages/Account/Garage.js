@@ -182,15 +182,26 @@ export default function Garage() {
 
   return (
     <div className="vstack gap-4">
-      <div className="d-flex flex-wrap align-items-center gap-3">
-        <span className="kpi-icon blue">
-          <BsCarFront size={20} />
-        </span>
-        <div>
-          <div className="section-eyebrow">{t("garage.eyebrow")}</div>
-          <h1 className="h3 fw-bold mb-0">{t("garage.title")}</h1>
-          <div className="text-muted small">{t("garage.subtitle")}</div>
+      <div className="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div className="d-flex align-items-center gap-3">
+          <span className="kpi-icon blue">
+            <BsCarFront size={20} />
+          </span>
+          <div>
+            <div className="section-eyebrow">{t("garage.eyebrow")}</div>
+            <h1 className="h3 fw-bold mb-0">{t("garage.title")}</h1>
+            <div className="text-muted small">{t("garage.subtitle")}</div>
+          </div>
         </div>
+        <Button
+          as={Link}
+          to="/maintenance"
+          size="sm"
+          variant="outline-primary"
+          className="rounded-pill px-3 fw-semibold"
+        >
+          {t("maintenance.plannerBtn")} →
+        </Button>
       </div>
 
       {success && (

@@ -15,6 +15,7 @@ import {
   BsBoxArrowRight,
   BsCarFront,
   BsTruck,
+  BsWrenchAdjustable,
 } from "react-icons/bs";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
@@ -254,6 +255,13 @@ export default function Header() {
             </Nav.Link>
             <Nav.Link
               as={NavLink}
+              to="/maintenance"
+              className={({ isActive }) => `nav-pill text-nowrap d-lg-none d-xl-inline-flex${isActive ? " active" : ""}`}
+            >
+              {t("nav.maintenance")}
+            </Nav.Link>
+            <Nav.Link
+              as={NavLink}
               to="/track"
               className={({ isActive }) => `nav-pill text-nowrap d-lg-none d-xl-inline-flex${isActive ? " active" : ""}`}
             >
@@ -478,6 +486,9 @@ export default function Header() {
                   </Dropdown.Item>
                   <Dropdown.Item as={Link} to="/account/garage">
                     <BsCarFront size={15} /> {t("nav.garage")}
+                  </Dropdown.Item>
+                  <Dropdown.Item as={Link} to="/maintenance">
+                    <BsWrenchAdjustable size={15} /> {t("nav.maintenance")}
                   </Dropdown.Item>
                   <Dropdown.Item as={Link} to="/account/orders">
                     <BsBoxSeam size={15} /> {t("nav.myOrders")}

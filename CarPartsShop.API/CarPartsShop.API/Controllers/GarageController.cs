@@ -42,6 +42,16 @@ namespace CarPartsShop.API.Controllers
             return Ok(result);
         }
 
+        [AllowAnonymous]
+        [HttpGet("maintenance-schedule")]
+        public IActionResult GetMaintenanceSchedule(
+            [FromQuery] int mileageKm = MaintenanceScheduleService.DefaultMileageKm,
+            [FromQuery] string? make = null)
+        {
+            var result = MaintenanceScheduleService.BuildSchedule(mileageKm, make);
+            return Ok(result);
+        }
+
         [HttpGet]
         public async Task<ActionResult<IEnumerable<GarageVehicleDto>>> GetMyVehicles(CancellationToken ct)
         {

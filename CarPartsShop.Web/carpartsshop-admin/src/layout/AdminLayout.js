@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Outlet, NavLink, useLocation, useNavigate } from "react-router-dom";
+import http from "../api/http";
 import { useAuth } from "../auth/AuthContext";
 import { useI18n } from "../i18n/I18nContext";
 import RoleBadge from "../components/RoleBadge";
@@ -42,6 +43,25 @@ export default function AdminLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [apiHealth, setApiHealth] = useState("checking"); // "checking" | "ok" | "down"
+
+  // Single lightweight GET /health check on mount (no polling, no banner)
+  useEffect(() => {
+    let cancelled = false;
+    http
+      .get("/health", { skipAuth: true, timeout: 8000 })
+      .then((res) => {
+        if (!cancelled) {
+          setApiHealth(res.status >= 200 && res.status < 300 ? "ok" : "down");
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setApiHealth("down");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Global keyboard shortcuts: Ctrl+K / Cmd+K and '?'
   useEffect(() => {
@@ -148,7 +168,26 @@ export default function AdminLayout() {
             </div>
             <div className="adm-brand-text">
               <span className="adm-brand-name">{t("brand.name")}</span>
-              <span className="adm-brand-sub">{t("brand.console")}</span>
+              <span className="adm-brand-sub d-inline-flex align-items-center gap-1">
+                <span>{t("brand.console")}</span>
+                <span
+                  className={`adm-health-dot is-${apiHealth}`}
+                  title={
+                    apiHealth === "ok"
+                      ? t("nav.apiHealthy")
+                      : apiHealth === "down"
+                      ? t("nav.apiUnreachable")
+                      : t("nav.apiChecking")
+                  }
+                  aria-label={
+                    apiHealth === "ok"
+                      ? t("nav.apiHealthy")
+                      : apiHealth === "down"
+                      ? t("nav.apiUnreachable")
+                      : t("nav.apiChecking")
+                  }
+                />
+              </span>
             </div>
           </NavLink>
 

@@ -268,6 +268,85 @@ namespace CarPartsShop.API.Controllers
             });
         }
 
+        [HttpGet("export-summary")]
+        public async Task<IActionResult> GetExportSummary(
+            [FromQuery] int lowStockThreshold = 5,
+            CancellationToken ct = default)
+        {
+            if (lowStockThreshold < 0) lowStockThreshold = 5;
+
+            var totalUsers = await _userManager.Users.AsNoTracking().CountAsync(ct);
+            var totalParts = await _db.Parts.AsNoTracking().CountAsync(ct);
+            var inStockParts = await _db.Parts.AsNoTracking().CountAsync(p => p.QuantityInStock > 0, ct);
+            var totalOrders = await _db.Orders.AsNoTracking().CountAsync(ct);
+            var cancelledOrders = await _db.Orders.AsNoTracking().CountAsync(o => o.Status == OrderStatus.Cancelled, ct);
+            var totalRevenue = await OrderDomainRules.ExcludeCancelled(_db.Orders.AsNoTracking())
+                .SumAsync(o => (decimal?)o.Total, ct) ?? 0m;
+            var lowStockPartsCount = await _db.Parts.AsNoTracking().CountAsync(p => p.QuantityInStock <= lowStockThreshold, ct);
+
+            var start30d = DateTime.UtcNow.Date.AddDays(-29);
+            var topPartRows = await _db.OrderItems
+                .AsNoTracking()
+                .Where(oi => oi.Order != null &&
+                             oi.Order.CreatedAt >= start30d &&
+                             oi.Order.Status != OrderStatus.Cancelled)
+                .Select(oi => new
+                {
+                    oi.PartId,
+                    oi.Quantity,
+                    LineRevenue = oi.UnitPrice * oi.Quantity,
+                    Name = oi.Part != null ? oi.Part.Name : $"Part #{oi.PartId}",
+                    Sku = oi.Part != null ? oi.Part.Sku : string.Empty
+                })
+                .ToListAsync(ct);
+
+            var topParts30d = topPartRows
+                .GroupBy(x => x.PartId)
+                .Select(g =>
+                {
+                    var first = g.First();
+                    return new
+                    {
+                        partId = g.Key,
+                        name = first.Name,
+                        sku = first.Sku,
+                        quantitySold = g.Sum(x => x.Quantity),
+                        revenue = Math.Round(g.Sum(x => x.LineRevenue), 2)
+                    };
+                })
+                .OrderByDescending(p => p.quantitySold)
+                .ThenByDescending(p => p.revenue)
+                .Take(10)
+                .ToList();
+
+            var promoCount = await _db.PromoCodes.AsNoTracking().CountAsync(ct);
+            var activePromoCount = await _db.PromoCodes.AsNoTracking().CountAsync(p => p.IsActive, ct);
+            var bundleCount = await _db.PartBundles.AsNoTracking().CountAsync(ct);
+            var reviewCount = await _db.ProductReviews.AsNoTracking().CountAsync(ct);
+            var pendingStockAlerts = await _db.StockAlerts.AsNoTracking().CountAsync(s => s.NotifiedAt == null, ct);
+
+            return Ok(new
+            {
+                generatedAt = DateTime.UtcNow,
+                stats = new
+                {
+                    totalUsers,
+                    totalParts,
+                    inStockParts,
+                    totalOrders,
+                    cancelledOrders,
+                    totalRevenue = Math.Round(totalRevenue, 2),
+                    lowStockPartsCount
+                },
+                topParts30d,
+                promoCount,
+                activePromoCount,
+                bundleCount,
+                reviewCount,
+                pendingStockAlerts
+            });
+        }
+
         // Admin Logs
 
         [HttpGet("logs")]

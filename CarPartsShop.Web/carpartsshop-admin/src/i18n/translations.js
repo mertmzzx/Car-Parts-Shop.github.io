@@ -30,6 +30,9 @@ export const translations = {
       logout: "Logout",
       adminPanel: "Admin Panel",
       workspace: "Workspace",
+      apiHealthy: "API Healthy",
+      apiUnreachable: "API Unreachable",
+      apiChecking: "Checking API status…",
       sections: {
         dashboard: "Overview",
         orders: "Operations",
@@ -260,6 +263,12 @@ export const translations = {
         success: "Simulated demo Order #{{id}} ({{count}} item(s))!",
         successPromo: "Simulated demo Order #{{id}} with promo {{code}}!",
         failed: "Simulation failed: {{error}}",
+      },
+      exportJson: {
+        button: "Export JSON",
+        tooltip: "Download live demo summary snapshot as JSON",
+        success: "Demo report JSON downloaded.",
+        failed: "Failed to export report: {{error}}",
       },
       funnel: {
         title: "Order Funnel & Conversion",
@@ -774,6 +783,9 @@ export const translations = {
       logout: "Изход",
       adminPanel: "Админ панел",
       workspace: "Работно пространство",
+      apiHealthy: "API е активен",
+      apiUnreachable: "API е недостъпен",
+      apiChecking: "Проверка на API…",
       sections: {
         dashboard: "Преглед",
         orders: "Операции",
@@ -1004,6 +1016,12 @@ export const translations = {
         success: "Създадена е демо Поръчка #{{id}} ({{count}} арт.)!",
         successPromo: "Създадена е демо Поръчка #{{id}} с промо {{code}}!",
         failed: "Симулацията е неуспешна: {{error}}",
+      },
+      exportJson: {
+        button: "Експорт JSON",
+        tooltip: "Изтегляне на текущ демо отчет във формат JSON",
+        success: "Демо отчетът JSON е изтеглен.",
+        failed: "Грешка при експорт на отчета: {{error}}",
       },
       funnel: {
         title: "Фуния и конверсия на поръчките",

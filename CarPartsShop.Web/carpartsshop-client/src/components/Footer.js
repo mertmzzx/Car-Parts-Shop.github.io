@@ -75,6 +75,7 @@ export default function Footer() {
               <ul className="list-unstyled vstack gap-1 mb-0">
                 <li><Link to="/products" className="footer-nav-link">{t("footer.allParts")}</Link></li>
                 <li><Link to="/bundles" className="footer-nav-link">{t("nav.bundles")}</Link></li>
+                <li><Link to="/maintenance" className="footer-nav-link">{t("nav.maintenance")}</Link></li>
                 <li><Link to="/products?category=brakes" className="footer-nav-link">{t("footer.brakes")}</Link></li>
                 <li><Link to="/products?category=filters" className="footer-nav-link">{t("footer.filters")}</Link></li>
                 <li><Link to="/products?category=engine" className="footer-nav-link">{t("footer.engine")}</Link></li>
