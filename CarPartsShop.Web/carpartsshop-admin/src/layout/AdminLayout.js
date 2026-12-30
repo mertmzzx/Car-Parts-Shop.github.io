@@ -26,6 +26,7 @@ import {
   FiStar,
   FiSearch,
   FiHelpCircle,
+  FiExternalLink,
 } from "react-icons/fi";
 
 function getInitials(email = "") {
@@ -273,6 +274,16 @@ export default function AdminLayout() {
               <kbd className="adm-kbd d-none d-md-inline-flex">Ctrl K</kbd>
             </button>
 
+            <a
+              href="https://mertmzzx.github.io/Car-Parts-Shop.github.io/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="adm-theme-btn text-decoration-none"
+              aria-label={t("nav.viewStorefront")}
+              title={t("nav.viewStorefront")}
+            >
+              <FiExternalLink size={15} aria-hidden="true" />
+            </a>
             <button
               type="button"
               className="adm-theme-btn"

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Container, Row, Col, Modal, Button } from "react-bootstrap";
+import { Container, Row, Col, Modal, Button, Form, InputGroup, Spinner } from "react-bootstrap";
 import { Link } from "react-router-dom";
 import {
   BsStarFill,
@@ -8,12 +8,41 @@ import {
   BsTelephone,
   BsClock,
   BsShieldCheck,
+  BsCheckCircleFill,
 } from "react-icons/bs";
 import { useI18n } from "../context/I18nContext";
+import { useToast } from "../context/ToastContext";
+import { subscribeNewsletter } from "../services/productService";
 
 export default function Footer() {
   const { t } = useI18n();
+  const toast = useToast();
   const [legalKey, setLegalKey] = useState(null);
+  const [newsEmail, setNewsEmail] = useState("");
+  const [newsLoading, setNewsLoading] = useState(false);
+  const [newsDone, setNewsDone] = useState(false);
+  const [newsErr, setNewsErr] = useState("");
+
+  async function handleNewsletterSubmit(e) {
+    e.preventDefault();
+    setNewsErr("");
+    const email = newsEmail.trim();
+    if (!email || !email.includes("@")) {
+      setNewsErr(t("newsletter.invalid"));
+      return;
+    }
+    setNewsLoading(true);
+    try {
+      await subscribeNewsletter(email);
+      setNewsDone(true);
+      setNewsEmail("");
+      toast.success(t("newsletter.toast"));
+    } catch {
+      setNewsErr(t("newsletter.error"));
+    } finally {
+      setNewsLoading(false);
+    }
+  }
 
   const legalContent = legalKey === "privacy"
     ? {
@@ -61,11 +90,53 @@ export default function Footer() {
                 {t("footer.tagline")}
               </p>
               <div
-                className="d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3 small"
+                className="d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3 small mb-3"
                 style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)" }}
               >
                 <BsShieldCheck className="text-warning" size={16} />
                 <span>{t("footer.returnsBadge")}</span>
+              </div>
+
+              {/* Simulated Newsletter Signup */}
+              <div className="footer-newsletter mt-2" style={{ maxWidth: 330 }}>
+                <div className="small fw-semibold text-white mb-1">{t("newsletter.title")}</div>
+                <div className="mb-2" style={{ fontSize: "0.75rem", color: "rgba(203, 213, 225, 0.72)" }}>
+                  {t("newsletter.subtitle")}
+                </div>
+                {newsDone ? (
+                  <div className="small text-success fw-semibold d-flex align-items-center gap-2 py-1">
+                    <BsCheckCircleFill size={14} /> {t("newsletter.success")}
+                  </div>
+                ) : (
+                  <Form onSubmit={handleNewsletterSubmit} noValidate>
+                    <InputGroup size="sm">
+                      <Form.Control
+                        type="email"
+                        value={newsEmail}
+                        onChange={(e) => {
+                          setNewsEmail(e.target.value);
+                          setNewsErr("");
+                        }}
+                        placeholder={t("newsletter.placeholder")}
+                        aria-label={t("newsletter.placeholder")}
+                        className="footer-newsletter-input"
+                        required
+                      />
+                      <Button type="submit" className="btn-accent fw-bold px-3" disabled={newsLoading}>
+                        {newsLoading ? (
+                          <Spinner as="span" animation="border" size="sm" />
+                        ) : (
+                          t("newsletter.subscribe")
+                        )}
+                      </Button>
+                    </InputGroup>
+                    {newsErr && (
+                      <div className="text-warning mt-1" style={{ fontSize: "0.74rem" }}>
+                        {newsErr}
+                      </div>
+                    )}
+                  </Form>
+                )}
               </div>
             </Col>
 

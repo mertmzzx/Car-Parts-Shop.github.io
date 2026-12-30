@@ -122,6 +122,45 @@ namespace CarPartsShop.API.Controllers
         }
 
         [AllowAnonymous]
+        [HttpGet("deals")]
+        public async Task<ActionResult<IEnumerable<DailyDealDto>>> GetDailyDeals(
+            [FromQuery] int limit = 4,
+            CancellationToken ct = default)
+        {
+            var inStockParts = await _db.Parts
+                .AsNoTracking()
+                .Where(p => p.QuantityInStock > 0 && p.Price > 0)
+                .Select(p => new PartDto
+                {
+                    Id = p.Id,
+                    Name = p.Name,
+                    Sku = p.Sku,
+                    Description = p.Description,
+                    ImageUrl = p.ImageUrl,
+                    Price = p.Price,
+                    QuantityInStock = p.QuantityInStock,
+                    CategoryId = p.CategoryId,
+                    CategoryName = p.Category != null ? p.Category.Name : string.Empty,
+                    VehicleMake = p.VehicleMake,
+                    VehicleModel = p.VehicleModel,
+                    VehicleYearFrom = p.VehicleYearFrom,
+                    VehicleYearTo = p.VehicleYearTo,
+                    Brand = p.Brand,
+                    OemNumber = p.OemNumber,
+                    WarrantyMonths = p.WarrantyMonths,
+                    ReviewCount = p.Reviews.Count,
+                    AverageRating = p.Reviews.Select(r => (double?)r.Rating).Average() ?? 0.0
+                })
+                .ToListAsync(ct);
+
+            foreach (var p in inStockParts)
+                p.AverageRating = Math.Round(p.AverageRating, 2);
+
+            var deals = DealDomainRules.SelectDailyDeals(inStockParts, limit, DateTime.UtcNow);
+            return Ok(deals);
+        }
+
+        [AllowAnonymous]
         [HttpGet("recent-activity")]
         public async Task<ActionResult<IEnumerable<RecentActivityItemDto>>> GetRecentActivity(
             [FromQuery] int limit = 8,

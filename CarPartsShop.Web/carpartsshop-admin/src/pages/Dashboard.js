@@ -24,6 +24,7 @@ import {
   FiPlay,
   FiFilter,
   FiDownload,
+  FiMail,
 } from "react-icons/fi";
 import { FaEuroSign } from "react-icons/fa";
 import http from "../api/http";
@@ -31,6 +32,7 @@ import { useAuth } from "../auth/AuthContext";
 import { useI18n } from "../i18n/I18nContext";
 import ProductThumb from "../components/ProductThumb";
 import ToastBar, { useToasts } from "../components/ToastBar";
+import { downloadCsv } from "../utilities/csv";
 
 const STATUS_META = [
   { key: "Pending", color: "#d97706" },
@@ -544,6 +546,7 @@ export default function Dashboard() {
   const [allCatalogParts, setAllCatalogParts] = useState([]);
   const [lowStockParts, setLowStockParts] = useState([]);
   const [stockAlerts, setStockAlerts] = useState([]);
+  const [newsletter, setNewsletter] = useState({ count: 0, items: [] });
   const [inventoryValue, setInventoryValue] = useState(0);
   const [categoryBreakdown, setCategoryBreakdown] = useState([]);
   const [restockingKey, setRestockingKey] = useState(null);
@@ -667,6 +670,27 @@ export default function Dashboard() {
         .catch(() => {
           // non-blocking
         }),
+      http
+        .get("/api/admin/newsletter")
+        .then((res) => {
+          const items = Array.isArray(res.data?.items)
+            ? res.data.items
+            : Array.isArray(res.data)
+            ? res.data
+            : [];
+          const count = Number(res.data?.count ?? items.length);
+          setNewsletter({
+            count: Number.isFinite(count) ? count : items.length,
+            items: items.map((s) => ({
+              id: s.id ?? s.Id,
+              email: s.email ?? s.Email ?? "",
+              subscribedAt: s.subscribedAt ?? s.SubscribedAt ?? null,
+            })),
+          });
+        })
+        .catch(() => {
+          // non-blocking
+        }),
     ];
 
     if (isAdmin) {
@@ -702,6 +726,24 @@ export default function Dashboard() {
   const handleRefresh = () => {
     loadDashboard();
     loadAnalytics(analyticsDays);
+  };
+
+  const handleExportNewsletterCsv = () => {
+    if (!newsletter.items.length) {
+      notify(t("common.exportEmpty"), "warning");
+      return;
+    }
+    const columns = [
+      { key: "id", label: t("common.id") },
+      { key: "email", label: t("auth.emailLabel") },
+      { key: "subscribedAt", label: t("dashboard.newsletter.colSubscribed") },
+    ];
+    downloadCsv(
+      `newsletter-subscribers-${new Date().toISOString().slice(0, 10)}.csv`,
+      columns,
+      newsletter.items
+    );
+    notify(t("common.exportedCsv", { count: newsletter.items.length }), "success");
   };
 
   const handleExportJson = async () => {
@@ -1742,6 +1784,78 @@ export default function Dashboard() {
                       </div>
                     );
                   })}
+                </div>
+              )}
+            </div>
+          </div>
+        </Col>
+      </Row>
+
+      {/* Newsletter Subscribers Card */}
+      <Row className="g-3 mb-4">
+        <Col xs={12}>
+          <div className="adm-card">
+            <div className="adm-card-header flex-wrap">
+              <div>
+                <h2 className="adm-card-title">
+                  <FiMail size={17} style={{ color: "var(--adm-sky)" }} aria-hidden="true" />
+                  <span>{t("dashboard.newsletter.title")}</span>
+                </h2>
+                <div className="small text-muted mt-1">
+                  {t("dashboard.newsletter.subtitle")}
+                </div>
+              </div>
+              <div className="d-flex align-items-center gap-2 flex-wrap">
+                <span className="adm-pill adm-pill-sky tabular-nums">
+                  <span className="adm-pill-dot" />
+                  {t("dashboard.newsletter.countBadge", { count: newsletter.count })}
+                </span>
+                <Button
+                  variant="outline-secondary"
+                  size="sm"
+                  className="d-inline-flex align-items-center gap-2 adm-btn-surface"
+                  onClick={handleExportNewsletterCsv}
+                  disabled={loading || newsletter.items.length === 0}
+                >
+                  <FiDownload size={13} aria-hidden="true" />
+                  <span>{t("common.exportCsv")}</span>
+                </Button>
+              </div>
+            </div>
+
+            <div className="adm-card-body">
+              {loading ? (
+                <div className="d-flex flex-column gap-2">
+                  {[0, 1, 2].map((idx) => (
+                    <span key={idx} className="adm-skeleton d-block" style={{ width: "100%", height: 34 }} />
+                  ))}
+                </div>
+              ) : newsletter.items.length === 0 ? (
+                <div className="adm-empty py-3">
+                  <div className="adm-empty-icon">
+                    <FiMail />
+                  </div>
+                  <div className="adm-empty-title">{t("dashboard.newsletter.emptyTitle")}</div>
+                  <div className="adm-empty-desc">{t("dashboard.newsletter.emptyDesc")}</div>
+                </div>
+              ) : (
+                <div className="adm-newsletter-grid">
+                  {newsletter.items.slice(0, 6).map((sub, idx) => (
+                    <div className="adm-newsletter-row" key={sub.id ?? `${sub.email}-${idx}`}>
+                      <span className="fw-medium text-truncate" style={{ fontSize: "0.85rem" }} title={sub.email}>
+                        {sub.email}
+                      </span>
+                      <span className="small text-muted text-nowrap tabular-nums">
+                        {sub.subscribedAt
+                          ? new Date(sub.subscribedAt).toLocaleDateString(locale, {
+                              year: "numeric",
+                              month: "short",
+                              day: "numeric",
+                            })
+                          : "—"}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>

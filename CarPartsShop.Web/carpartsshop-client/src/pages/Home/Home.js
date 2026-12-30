@@ -27,6 +27,7 @@ import ProductCard from "../../components/ProductCard";
 import VehicleSelectorBar from "../../components/VehicleSelector";
 import RecentlyViewedStrip from "../../components/RecentlyViewedStrip";
 import RecentActivityStrip from "../../components/RecentActivityStrip";
+import DealsOfTheDay from "../../components/DealsOfTheDay";
 
 export default function Home() {
   const navigate = useNavigate();
@@ -323,6 +324,9 @@ export default function Home() {
           </div>
         </Container>
       </section>
+
+      {/* Deals of the Day with Live Countdown */}
+      <DealsOfTheDay />
 
       {/* Featured Products */}
       <section className="py-5">

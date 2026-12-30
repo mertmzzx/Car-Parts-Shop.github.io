@@ -26,6 +26,7 @@ namespace CarPartsShop.API.Data
         public DbSet<PartBundleItem> PartBundleItems => Set<PartBundleItem>();
         public DbSet<StockAlert> StockAlerts => Set<StockAlert>();
         public DbSet<ReturnRequest> ReturnRequests => Set<ReturnRequest>();
+        public DbSet<NewsletterSubscriber> NewsletterSubscribers => Set<NewsletterSubscriber>();
 
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -247,6 +248,14 @@ namespace CarPartsShop.API.Data
                     .WithMany()
                     .HasForeignKey(r => r.OrderId)
                     .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            // NewsletterSubscriber
+            modelBuilder.Entity<NewsletterSubscriber>(e =>
+            {
+                e.Property(x => x.Email).IsRequired().HasMaxLength(200);
+                e.Property(x => x.SubscribedAt).IsRequired();
+                e.HasIndex(x => x.Email).IsUnique();
             });
 
             // OrderItem

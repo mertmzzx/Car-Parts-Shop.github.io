@@ -3742,3 +3742,23 @@ button:disabled {
   opacity: 0.85;
   transform: translateY(-1px);
 }
+
+/* =====================================================================
+   Wave 14: Newsletter Subscribers Grid
+   ===================================================================== */
+.adm-newsletter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 8px;
+}
+
+.adm-newsletter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--adm-radius-sm);
+  background: var(--adm-surface-muted);
+  border: 1px solid var(--adm-border-subtle);
+}

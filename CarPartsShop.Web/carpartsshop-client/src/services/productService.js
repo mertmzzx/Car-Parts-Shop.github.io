@@ -136,3 +136,33 @@ export async function getRecentActivity(limit = 6) {
     createdAt: it.createdAt ?? it.CreatedAt ?? null,
   }));
 }
+
+/** GET /api/parts/deals?limit=4 -> [{ part, dealDiscountPercent, dealPrice, originalPrice, expiresAtUtc }] */
+export async function getDeals(limit = 4) {
+  const { data } = await api.get(`${PRODUCTS_PATH}/deals`, { params: { limit } });
+  const list = Array.isArray(data) ? data : (data?.items ?? []);
+  return list
+    .map((d) => {
+      const part = d?.part ?? d?.Part ?? null;
+      if (!part) return null;
+      return {
+        part,
+        dealDiscountPercent: Number(d?.dealDiscountPercent ?? d?.DealDiscountPercent ?? 0),
+        dealPrice: Number(d?.dealPrice ?? d?.DealPrice ?? part.price ?? 0),
+        originalPrice: Number(d?.originalPrice ?? d?.OriginalPrice ?? part.price ?? 0),
+        expiresAtUtc: d?.expiresAtUtc ?? d?.ExpiresAtUtc ?? null,
+      };
+    })
+    .filter(Boolean);
+}
+
+/** POST /api/newsletter/subscribe body { email } -> { email, subscribed: true } */
+export async function subscribeNewsletter(email) {
+  const { data } = await api.post("/api/newsletter/subscribe", {
+    email: String(email || "").trim(),
+  });
+  return {
+    email: data?.email ?? data?.Email ?? email,
+    subscribed: Boolean(data?.subscribed ?? data?.Subscribed ?? true),
+  };
+}

@@ -3588,3 +3588,70 @@ select::-ms-expand {
 .activity-part-name {
   color: var(--ssp-text);
 }
+
+/* ==========================================================================
+   Wave 14: Deals of the Day & Footer Newsletter
+   ========================================================================== */
+.deals-countdown-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.34rem 0.78rem;
+  border-radius: var(--ssp-radius-pill);
+  background: var(--ssp-danger-soft);
+  border: 1px solid rgba(220, 38, 38, 0.28);
+  color: #dc2626;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+[data-theme="dark"] .deals-countdown-badge {
+  color: #fca5a5;
+  background: rgba(220, 38, 38, 0.16);
+}
+.deal-card {
+  background: var(--ssp-surface);
+  border: 1px solid var(--ssp-border);
+  border-radius: var(--ssp-radius-lg);
+  overflow: hidden;
+  box-shadow: var(--ssp-shadow-xs);
+  transition: transform var(--ssp-duration-base) var(--ssp-ease), box-shadow var(--ssp-duration-base) var(--ssp-ease), border-color var(--ssp-duration-base) ease;
+}
+.deal-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--ssp-shadow-md);
+  border-color: rgba(220, 38, 38, 0.38);
+}
+.deal-card-media {
+  display: block;
+  aspect-ratio: 4 / 3;
+  background: var(--ssp-surface-muted);
+  overflow: hidden;
+}
+.deal-discount-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  font-size: 0.74rem;
+  padding: 0.32rem 0.58rem;
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.35);
+}
+.deals-mini-timer {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #dc2626;
+}
+[data-theme="dark"] .deals-mini-timer {
+  color: #fca5a5;
+}
+.deal-card-title {
+  color: var(--ssp-text);
+  line-height: 1.35;
+}
+.footer-newsletter-input {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  color: #ffffff !important;
+}
+.footer-newsletter-input::placeholder {
+  color: rgba(203, 213, 225, 0.6) !important;
+}

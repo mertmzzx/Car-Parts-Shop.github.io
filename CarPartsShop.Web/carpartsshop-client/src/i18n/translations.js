@@ -816,6 +816,21 @@ export const translations = {
       simBadge: "Anonymized demo feed",
       defaultCity: "Sofia",
     },
+    deals: {
+      eyebrow: "Limited time offers",
+      title: "Deals of the Day",
+      endsIn: "Ends in",
+    },
+    newsletter: {
+      title: "Stay in the fast lane",
+      subtitle: "Get demo restock alerts and seasonal promo codes.",
+      placeholder: "you@example.com",
+      subscribe: "Subscribe",
+      success: "Subscribed! Thanks for joining (demo mode).",
+      toast: "Subscribed to the Silver Star newsletter!",
+      invalid: "Please enter a valid email address.",
+      error: "Could not subscribe right now. Please try again.",
+    },
   },
   bg: {
     common: {
@@ -1634,6 +1649,21 @@ export const translations = {
       title: "Последни поръчки в България",
       simBadge: "Анонимизиран демо поток",
       defaultCity: "София",
+    },
+    deals: {
+      eyebrow: "Ограничени оферти",
+      title: "Оферти на деня",
+      endsIn: "Изтича след",
+    },
+    newsletter: {
+      title: "Абонирайте се за новини",
+      subtitle: "Получавайте демо известия за наличности и промо кодове.",
+      placeholder: "you@example.com",
+      subscribe: "Абонирай се",
+      success: "Абонирахте се успешно! (демо режим)",
+      toast: "Абонирахте се за бюлетина на Silver Star!",
+      invalid: "Моля, въведете валиден имейл адрес.",
+      error: "Неуспешен абонамент. Опитайте отново.",
     },
   },
 };

@@ -34,6 +34,7 @@ export const translations = {
       apiHealthy: "API Healthy",
       apiUnreachable: "API Unreachable",
       apiChecking: "Checking API status…",
+      viewStorefront: "View Storefront",
       sections: {
         dashboard: "Overview",
         orders: "Operations",
@@ -297,6 +298,14 @@ export const translations = {
         Shipped: "Shipped",
         Delivered: "Delivered",
         ofOrders: "{{count}} of {{total}}",
+      },
+      newsletter: {
+        title: "Newsletter Subscribers",
+        subtitle: "Latest storefront email signups ready for campaign export",
+        countBadge: "{{count}} subscribers",
+        colSubscribed: "Subscribed At",
+        emptyTitle: "No subscribers yet",
+        emptyDesc: "Customers who subscribe in the storefront footer will appear here.",
       },
     },
     orders: {
@@ -845,6 +854,7 @@ export const translations = {
       apiHealthy: "API е активен",
       apiUnreachable: "API е недостъпен",
       apiChecking: "Проверка на API…",
+      viewStorefront: "Отвори магазина",
       sections: {
         dashboard: "Преглед",
         orders: "Операции",
@@ -1108,6 +1118,14 @@ export const translations = {
         Shipped: "Изпратени",
         Delivered: "Доставени",
         ofOrders: "{{count}} от {{total}}",
+      },
+      newsletter: {
+        title: "Абонати за бюлетин",
+        subtitle: "Последни имейл абонаменти от онлайн магазина, готови за експорт",
+        countBadge: "{{count}} абонати",
+        colSubscribed: "Дата на абониране",
+        emptyTitle: "Все още няма абонати",
+        emptyDesc: "Клиентите, абонирали се във футъра на магазина, ще се появят тук.",
       },
     },
     orders: {
