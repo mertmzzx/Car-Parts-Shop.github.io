@@ -9,11 +9,13 @@ import {
   BsArrowRight,
   BsPerson,
   BsCheckCircleFill,
+  BsTrophy,
 } from "react-icons/bs";
 import { useAuth } from "../../context/AuthContext";
 import { useI18n } from "../../context/I18nContext";
 import { getMyOrders } from "../../services/orderService";
 import { getMyAddress } from "../../services/addressService";
+import { getMyRewards } from "../../services/userService";
 import { formatMoney, formatDateShort, getStatusMeta } from "../../utilities/format";
 
 export default function AccountOverview() {
@@ -21,19 +23,22 @@ export default function AccountOverview() {
   const { t, lang } = useI18n();
   const [orders, setOrders] = useState([]);
   const [address, setAddress] = useState(null);
+  const [rewards, setRewards] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
-        const [ordRes, addrRes] = await Promise.allSettled([
+        const [ordRes, addrRes, rewRes] = await Promise.allSettled([
           getMyOrders(),
           getMyAddress(),
+          getMyRewards(),
         ]);
         if (!alive) return;
         if (ordRes.status === "fulfilled") setOrders(ordRes.value || []);
         if (addrRes.status === "fulfilled") setAddress(addrRes.value || null);
+        if (rewRes.status === "fulfilled") setRewards(rewRes.value || null);
       } finally {
         if (alive) setLoading(false);
       }
@@ -78,6 +83,55 @@ export default function AccountOverview() {
           {t("account.shopParts")} <BsArrowRight className="ms-1" />
         </Button>
       </div>
+
+      {/* Tiered Loyalty / Rewards Card */}
+      {rewards && (() => {
+        const tierKey = String(rewards.tier || "Bronze").toLowerCase();
+        const perkKey =
+          tierKey === "platinum"
+            ? "rewards.perkPlatinum"
+            : tierKey === "gold"
+            ? "rewards.perkGold"
+            : tierKey === "silver"
+            ? "rewards.perkSilver"
+            : "rewards.perkBronze";
+        return (
+          <div className={`rewards-card is-${tierKey}`}>
+            <div className="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+              <div>
+                <div className="rewards-eyebrow d-inline-flex align-items-center gap-1 mb-1">
+                  <BsTrophy size={13} /> {t("rewards.eyebrow")}
+                </div>
+                <h2 className="h4 fw-bold mb-0 rewards-title">
+                  {t("rewards.title", { tier: rewards.tier })}
+                </h2>
+                <div className="small rewards-sub mt-1">{t(perkKey)}</div>
+              </div>
+              <div className="text-sm-end">
+                <div className="rewards-points tabular-nums">
+                  {t("rewards.points", { points: rewards.points })}
+                </div>
+                <div className="small rewards-sub">{t("rewards.simNote")}</div>
+              </div>
+            </div>
+
+            <div className="d-flex justify-content-between small rewards-sub mb-1">
+              <span>
+                {rewards.nextTier
+                  ? t("rewards.nextTier", { points: rewards.pointsToNextTier, tier: rewards.nextTier })
+                  : t("rewards.maxTier")}
+              </span>
+              <span className="fw-bold tabular-nums">{rewards.progressPercent}%</span>
+            </div>
+            <div className="rewards-progress-track">
+              <div
+                className="rewards-progress-fill"
+                style={{ width: `${rewards.progressPercent}%` }}
+              />
+            </div>
+          </div>
+        );
+      })()}
 
       {/* KPI Row */}
       <Row className="g-3">

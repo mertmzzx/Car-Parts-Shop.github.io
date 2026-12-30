@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from "react";
 import { Link, useNavigate, useParams, useLocation, useSearchParams } from "react-router-dom";
-import { Alert, Badge, Table, Button, Row, Col } from "react-bootstrap";
+import { Alert, Badge, Table, Button, Row, Col, Modal, Form, Spinner } from "react-bootstrap";
 import {
   BsArrowLeft,
   BsCheck2,
@@ -12,8 +12,9 @@ import {
   BsCreditCard2Front,
   BsCheckCircleFill,
   BsCartPlus,
+  BsArrowReturnLeft,
 } from "react-icons/bs";
-import { getOrderById } from "../../services/orderService";
+import { getOrderById, getMyReturns, createReturnRequest } from "../../services/orderService";
 import { useCart } from "../../context/CartContext";
 import { useToast } from "../../context/ToastContext";
 import { useI18n } from "../../context/I18nContext";
@@ -45,6 +46,14 @@ export default function OrderDetail() {
   const [order, setOrder] = useState(initialOrder);
   const [loading, setLoading] = useState(!initialOrder);
   const [err, setErr] = useState("");
+
+  // Return / RMA state
+  const [existingReturn, setExistingReturn] = useState(null);
+  const [showReturnModal, setShowReturnModal] = useState(false);
+  const [returnReason, setReturnReason] = useState("Wrong Part");
+  const [returnDetails, setReturnDetails] = useState("");
+  const [submittingReturn, setSubmittingReturn] = useState(false);
+  const [returnErr, setReturnErr] = useState("");
 
   useEffect(() => {
     let ignore = false;
@@ -87,8 +96,61 @@ export default function OrderDetail() {
     };
   }, [id, location.state, navigate, paymentQuery, t]);
 
+  // Fetch existing return request for this order (if any)
+  useEffect(() => {
+    let alive = true;
+    getMyReturns()
+      .then((list) => {
+        if (!alive) return;
+        const match = list.find((r) => String(r.orderId) === String(id)) || null;
+        setExistingReturn(match);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+
   const items = useMemo(() => order?.items ?? [], [order]);
   const statusMeta = useMemo(() => getStatusMeta(order?.status, t), [order?.status, t]);
+  const canRequestReturn =
+    !existingReturn &&
+    (statusMeta.stepIndex === 2 || statusMeta.stepIndex === 3) &&
+    !statusMeta.cancelled;
+
+  function getReturnStatusMeta(status) {
+    const s = String(status || "").toLowerCase();
+    if (s.includes("approv")) return { bg: "success", label: t("returns.statusApproved") };
+    if (s.includes("refund")) return { bg: "primary", label: t("returns.statusRefunded") };
+    if (s.includes("reject") || s.includes("deni")) return { bg: "danger", label: t("returns.statusRejected") };
+    return { bg: "warning", text: "dark", label: t("returns.statusPending") };
+  }
+
+  async function handleSubmitReturn(e) {
+    e.preventDefault();
+    setReturnErr("");
+    setSubmittingReturn(true);
+    try {
+      await createReturnRequest(order.id, {
+        reason: returnReason,
+        details: returnDetails,
+      });
+      toast.success(t("returns.submitted", { id: order.id }));
+      setShowReturnModal(false);
+      setReturnDetails("");
+      const updated = await getMyReturns();
+      setExistingReturn(updated.find((r) => String(r.orderId) === String(order.id)) || {
+        orderId: order.id,
+        reason: returnReason,
+        details: returnDetails,
+        status: "Pending",
+      });
+    } catch {
+      setReturnErr(t("returns.error"));
+    } finally {
+      setSubmittingReturn(false);
+    }
+  }
 
   const totals = useMemo(() => {
     const subtotal = Number(order?.subtotal ?? 0);
@@ -195,6 +257,20 @@ export default function OrderDetail() {
         </div>
 
         <div className="d-flex flex-wrap gap-2">
+          {canRequestReturn && (
+            <Button
+              type="button"
+              variant="outline-warning"
+              size="sm"
+              className="rounded-pill px-3 d-inline-flex align-items-center gap-2"
+              onClick={() => {
+                setReturnErr("");
+                setShowReturnModal(true);
+              }}
+            >
+              <BsArrowReturnLeft size={14} /> {t("returns.requestBtn")}
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline-primary"
@@ -222,6 +298,33 @@ export default function OrderDetail() {
           </Button>
         </div>
       </div>
+
+      {/* Existing Return / RMA Status Box (screen only) */}
+      {existingReturn && (() => {
+        const rm = getReturnStatusMeta(existingReturn.status);
+        return (
+          <div className="p-3 rounded-3 border bg-light no-print">
+            <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+              <div className="d-inline-flex align-items-center gap-2 fw-bold">
+                <BsArrowReturnLeft className="text-primary" />
+                <span>{t("returns.existingTitle")}</span>
+              </div>
+              <Badge bg={rm.bg} text={rm.text} pill className="fw-semibold">
+                {rm.label}
+              </Badge>
+            </div>
+            <div className="small text-secondary">
+              <strong>{t("returns.reasonLabel")}:</strong> {existingReturn.reason}
+              {existingReturn.details ? ` — ${existingReturn.details}` : ""}
+            </div>
+            {existingReturn.adminNote && (
+              <div className="small mt-2 p-2 rounded border bg-white">
+                <strong>{t("returns.adminNote")}:</strong> {existingReturn.adminNote}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Status Timeline (screen only) */}
       <div className="p-3 p-md-4 rounded-3 border bg-light no-print">
@@ -403,6 +506,60 @@ export default function OrderDetail() {
       <div className="print-only pt-4 mt-4 border-top text-center small text-muted">
         {t("account.invoiceFooter")}
       </div>
+
+      {/* Return / RMA Request Modal */}
+      <Modal show={showReturnModal} onHide={() => setShowReturnModal(false)} centered>
+        <Modal.Header closeButton>
+          <Modal.Title className="h5 fw-bold d-inline-flex align-items-center gap-2">
+            <BsArrowReturnLeft className="text-primary" />
+            {t("returns.modalTitle")}
+          </Modal.Title>
+        </Modal.Header>
+        <Form onSubmit={handleSubmitReturn}>
+          <Modal.Body>
+            {returnErr && <Alert variant="danger" className="py-2 small">{returnErr}</Alert>}
+            <Form.Group className="mb-3" controlId="rmaReason">
+              <Form.Label>{t("returns.reasonLabel")}</Form.Label>
+              <Form.Select
+                value={returnReason}
+                onChange={(e) => setReturnReason(e.target.value)}
+              >
+                <option value="Wrong Part">{t("returns.reasons.wrongPart")}</option>
+                <option value="Damaged in Transit">{t("returns.reasons.damaged")}</option>
+                <option value="No Longer Needed">{t("returns.reasons.notNeeded")}</option>
+                <option value="Quality Issue">{t("returns.reasons.quality")}</option>
+                <option value="Other">{t("returns.reasons.other")}</option>
+              </Form.Select>
+            </Form.Group>
+            <Form.Group controlId="rmaDetails">
+              <Form.Label>{t("returns.detailsLabel")}</Form.Label>
+              <Form.Control
+                as="textarea"
+                rows={4}
+                value={returnDetails}
+                onChange={(e) => setReturnDetails(e.target.value)}
+                placeholder={t("returns.detailsPlaceholder")}
+                maxLength={1000}
+              />
+            </Form.Group>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="outline-secondary" onClick={() => setShowReturnModal(false)} disabled={submittingReturn}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" className="btn-brand" disabled={submittingReturn}>
+              {submittingReturn ? (
+                <>
+                  <Spinner as="span" animation="border" size="sm" className="me-2" />
+                  {t("returns.submitting")}
+                </>
+              ) : (
+                t("returns.submit")
+              )}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
     </div>
   );
 }

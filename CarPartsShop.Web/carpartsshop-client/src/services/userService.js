@@ -23,3 +23,20 @@ export async function changePassword({ currentPassword, newPassword }) {
   const { data } = await api.post("/api/Users/change-password", { currentPassword, newPassword });
   return data;
 }
+
+/** GET /api/users/me/rewards -> { points, totalSpent, orderCount, tier, nextTier, pointsToNextTier, progressPercent } */
+export async function getMyRewards() {
+  const { data } = await api.get("/api/users/me/rewards");
+  return {
+    points: Number(data?.points ?? data?.Points ?? 0),
+    totalSpent: Number(data?.totalSpent ?? data?.TotalSpent ?? 0),
+    orderCount: Number(data?.orderCount ?? data?.OrderCount ?? 0),
+    tier: String(data?.tier ?? data?.Tier ?? "Bronze").trim(),
+    nextTier: data?.nextTier ?? data?.NextTier ?? null,
+    pointsToNextTier: Number(data?.pointsToNextTier ?? data?.PointsToNextTier ?? 0),
+    progressPercent: Math.max(
+      0,
+      Math.min(100, Number(data?.progressPercent ?? data?.ProgressPercent ?? 0))
+    ),
+  };
+}

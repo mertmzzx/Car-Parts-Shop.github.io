@@ -16,6 +16,7 @@ import {
   FiMessageSquare,
   FiTag,
   FiLayers,
+  FiRotateCcw,
   FiFileText,
   FiLogOut,
   FiMenu,
@@ -107,6 +108,7 @@ export default function AdminLayout() {
       { to: "/reviews", label: t("nav.reviews"), icon: <FiMessageSquare /> },
       { to: "/promos", label: t("nav.promos"), icon: <FiTag /> },
       { to: "/bundles", label: t("nav.bundles"), icon: <FiLayers /> },
+      { to: "/returns", label: t("nav.returns"), icon: <FiRotateCcw /> },
       ...(isAdmin
         ? [
             { to: "/users", label: t("nav.users"), icon: <FiUsers /> },
@@ -136,6 +138,9 @@ export default function AdminLayout() {
     }
     if (p.startsWith("/bundles")) {
       return { title: t("nav.bundles"), section: t("nav.sections.bundles") };
+    }
+    if (p.startsWith("/returns")) {
+      return { title: t("nav.returns"), section: t("nav.sections.returns") };
     }
     if (p.startsWith("/users")) {
       return { title: t("nav.users"), section: t("nav.sections.users") };

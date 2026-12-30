@@ -2,6 +2,7 @@
 using System.Security.Claims;
 using CarPartsShop.API.Data;
 using CarPartsShop.API.Models.Identity;
+using CarPartsShop.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -34,6 +35,21 @@ namespace CarPartsShop.API.Controllers
 
             var email = User.Identity?.Name;
             return !string.IsNullOrEmpty(email) ? await _um.FindByEmailAsync(email) : null;
+        }
+
+        [HttpGet("me/rewards")]
+        public async Task<IActionResult> GetMyRewards(CancellationToken ct)
+        {
+            var user = await GetCurrentUserAsync();
+            if (user == null) return NotFound();
+
+            var nonCancelledOrders = await OrderDomainRules.ExcludeCancelled(_db.Orders.AsNoTracking())
+                .Where(o => o.Customer != null && o.Customer.UserId == user.Id)
+                .Select(o => o.Total)
+                .ToListAsync(ct);
+
+            var summary = RewardsDomainRules.Compute(nonCancelledOrders.Sum(), nonCancelledOrders.Count);
+            return Ok(summary);
         }
 
         [HttpGet("me")]

@@ -24,6 +24,7 @@ namespace CarPartsShop.API.Data
         public DbSet<PartBundle> PartBundles => Set<PartBundle>();
         public DbSet<PartBundleItem> PartBundleItems => Set<PartBundleItem>();
         public DbSet<StockAlert> StockAlerts => Set<StockAlert>();
+        public DbSet<ReturnRequest> ReturnRequests => Set<ReturnRequest>();
 
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -207,6 +208,26 @@ namespace CarPartsShop.API.Data
                 e.HasOne(s => s.Part)
                     .WithMany()
                     .HasForeignKey(s => s.PartId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            // ReturnRequest
+            modelBuilder.Entity<ReturnRequest>(e =>
+            {
+                e.Property(x => x.UserId).IsRequired();
+                e.Property(x => x.Reason).IsRequired().HasMaxLength(100);
+                e.Property(x => x.Details).HasMaxLength(1000);
+                e.Property(x => x.Status).IsRequired().HasMaxLength(30);
+                e.Property(x => x.AdminNote).HasMaxLength(500);
+                e.Property(x => x.CreatedAt).IsRequired();
+
+                e.HasIndex(x => x.OrderId);
+                e.HasIndex(x => x.Status);
+                e.HasIndex(x => x.UserId);
+
+                e.HasOne(r => r.Order)
+                    .WithMany()
+                    .HasForeignKey(r => r.OrderId)
                     .OnDelete(DeleteBehavior.Cascade);
             });
 

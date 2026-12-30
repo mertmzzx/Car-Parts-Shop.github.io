@@ -143,3 +143,28 @@ export async function estimateOrder({ items, promoCode }) {
     ),
   };
 }
+
+/** POST /api/orders/{id}/return-request body { reason, details } -> 201 */
+export async function createReturnRequest(orderId, { reason, details }) {
+  const { data } = await api.post(`/api/orders/${orderId}/return-request`, {
+    reason: String(reason || "").trim(),
+    details: String(details || "").trim(),
+  });
+  return data;
+}
+
+/** GET /api/orders/my-returns -> ReturnRequest[] */
+export async function getMyReturns() {
+  const { data } = await api.get("/api/orders/my-returns");
+  const list = Array.isArray(data) ? data : (data?.items ?? []);
+  return list.map((r) => ({
+    id: r.id ?? r.Id,
+    orderId: r.orderId ?? r.OrderId,
+    reason: String(r.reason ?? r.Reason ?? "").trim(),
+    details: String(r.details ?? r.Details ?? "").trim(),
+    status: String(r.status ?? r.Status ?? "Pending").trim(),
+    adminNote: String(r.adminNote ?? r.AdminNote ?? "").trim(),
+    createdAt: r.createdAt ?? r.CreatedAt ?? null,
+    resolvedAt: r.resolvedAt ?? r.ResolvedAt ?? null,
+  }));
+}

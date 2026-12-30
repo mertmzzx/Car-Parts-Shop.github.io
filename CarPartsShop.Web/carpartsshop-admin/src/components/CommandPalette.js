@@ -8,6 +8,7 @@ import {
   FiMessageSquare,
   FiTag,
   FiLayers,
+  FiRotateCcw,
   FiFileText,
   FiUsers,
   FiSun,
@@ -92,6 +93,15 @@ export default function CommandPalette({ open, onClose }) {
         keywords: "bundles service kits packages комплекти пакети сервизни",
         Icon: FiLayers,
         run: () => navigate("/bundles"),
+      },
+      {
+        id: "nav-returns",
+        group: navGroup,
+        label: t("nav.returns"),
+        hint: "/returns",
+        keywords: "returns rma refunds рекламации връщане възстановяване",
+        Icon: FiRotateCcw,
+        run: () => navigate("/returns"),
       },
     ];
 

@@ -5,6 +5,7 @@ import Header from "../components/Header";
 import Footer from "../components/Footer";
 import CartFab from "../components/CartFab";
 import CompareBar from "../components/CompareBar";
+import ScrollTopFab from "../components/ScrollTopFab";
 
 const BASE = "/Car-Parts-Shop.github.io";
 
@@ -20,6 +21,7 @@ export default function App() {
           </main>
 
           <Footer />
+          <ScrollTopFab />
           <CartFab />
           <CompareBar />
         </div>

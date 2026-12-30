@@ -3367,3 +3367,100 @@ select::-ms-expand {
   outline: 2px solid var(--ssp-primary);
   outline-offset: 2px;
 }
+
+/* ==========================================================================
+   Wave 7: Tiered Loyalty / Rewards Card & Scroll-to-Top FAB
+   ========================================================================== */
+
+.rewards-card {
+  border-radius: var(--ssp-radius-lg);
+  padding: 1.4rem 1.5rem;
+  color: #f8fafc;
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--ssp-shadow-md);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.rewards-card.is-bronze {
+  background: linear-gradient(135deg, #431407 0%, #9a3412 52%, #b45309 100%);
+}
+.rewards-card.is-silver {
+  background: linear-gradient(135deg, #1e293b 0%, #475569 55%, #64748b 100%);
+}
+.rewards-card.is-gold {
+  background: linear-gradient(135deg, #422006 0%, #a16207 52%, #ca8a04 100%);
+}
+.rewards-card.is-platinum {
+  background: linear-gradient(135deg, #0b1120 0%, #1e3a8a 48%, #4f46e5 100%);
+}
+.rewards-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.85);
+}
+.rewards-title {
+  color: #ffffff !important;
+}
+.rewards-sub {
+  color: rgba(241, 245, 249, 0.82);
+}
+.rewards-points {
+  font-family: var(--ssp-font-display);
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #fde68a;
+}
+.rewards-progress-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+}
+.rewards-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #fde68a, #f59e0b);
+  transition: width 0.55s var(--ssp-ease);
+}
+
+/* Smooth Back-to-Top Floating Button (bottom-left to avoid CompareBar / CartFab) */
+.scroll-top-fab {
+  position: fixed;
+  left: 20px;
+  bottom: 22px;
+  z-index: 1030;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--ssp-border-strong);
+  background: var(--ssp-surface);
+  color: var(--ssp-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--ssp-shadow-md);
+  transition: transform var(--ssp-duration-fast) var(--ssp-ease), background var(--ssp-duration-fast) ease, color var(--ssp-duration-fast) ease;
+  animation: fadeIn 0.2s ease;
+}
+.scroll-top-fab:hover {
+  background: var(--ssp-primary);
+  color: #fff;
+  border-color: var(--ssp-primary);
+  transform: translateY(-2px);
+}
+.scroll-top-fab:focus-visible {
+  outline: 2px solid var(--ssp-primary);
+  outline-offset: 2px;
+}
+@media (max-width: 575.98px) {
+  .scroll-top-fab {
+    left: 14px;
+    bottom: 18px;
+    width: 40px;
+    height: 40px;
+  }
+}
