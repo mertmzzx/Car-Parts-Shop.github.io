@@ -8,6 +8,7 @@ namespace CarPartsShop.API.DTOs.Bundles
         public string Name { get; set; } = string.Empty;
         public string Sku { get; set; } = string.Empty;
         public string? Brand { get; set; }
+        public string? CategoryName { get; set; }
         public decimal Price { get; set; }
         public int QuantityInStock { get; set; }
         public string? ImageUrl { get; set; }

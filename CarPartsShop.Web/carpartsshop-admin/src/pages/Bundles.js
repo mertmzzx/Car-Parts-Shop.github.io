@@ -68,7 +68,13 @@ function mapBundle(b, partsById = {}) {
       partName: it.partName ?? it.PartName ?? it.name ?? it.Name ?? catalogPart?.name ?? `#${partId}`,
       sku: it.sku ?? it.Sku ?? it.partSku ?? it.PartSku ?? catalogPart?.sku ?? "",
       imageUrl: it.imageUrl ?? it.ImageUrl ?? catalogPart?.imageUrl ?? "",
-      categoryName: it.categoryName ?? it.CategoryName ?? catalogPart?.categoryName ?? "",
+      categoryName:
+        it.categoryName ??
+        it.CategoryName ??
+        it.category?.name ??
+        it.Category?.Name ??
+        catalogPart?.categoryName ??
+        "",
       quantity,
       unitPrice,
     };

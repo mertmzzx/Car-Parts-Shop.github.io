@@ -3,6 +3,15 @@ import { Container, Button } from "react-bootstrap";
 import { BsExclamationTriangle, BsArrowClockwise, BsHouseDoor } from "react-icons/bs";
 import { useI18n } from "../context/I18nContext";
 
+const RELOAD_KEY = "ssp_chunk_reload_at";
+
+function isChunkLoadError(error) {
+  const msg = String(error?.message || error || "");
+  return /Failed to fetch dynamically imported module|ChunkLoadError|Importing a module script failed|error loading dynamically imported module/i.test(
+    msg
+  );
+}
+
 class ErrorBoundaryInner extends React.Component {
   constructor(props) {
     super(props);
@@ -15,9 +24,24 @@ class ErrorBoundaryInner extends React.Component {
 
   componentDidCatch(error, info) {
     console.error("Unhandled UI error:", error, info);
+    if (isChunkLoadError(error)) {
+      try {
+        const last = Number(sessionStorage.getItem(RELOAD_KEY) || 0);
+        if (Date.now() - last > 15_000) {
+          sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+          window.location.reload();
+        }
+      } catch {
+        // fallback to manual retry button below
+      }
+    }
   }
 
   handleRetry = () => {
+    if (isChunkLoadError(this.state.error)) {
+      window.location.reload();
+      return;
+    }
     this.setState({ hasError: false, error: null });
   };
 
@@ -34,7 +58,10 @@ class ErrorBoundaryInner extends React.Component {
     if (!hasError) return children;
 
     return (
-      <div className="min-vh-100 d-flex align-items-center justify-content-center py-5" style={{ background: "var(--ssp-bg)" }}>
+      <div
+        className="min-vh-100 d-flex align-items-center justify-content-center py-5"
+        style={{ background: "var(--ssp-bg)" }}
+      >
         <Container>
           <div className="status-card mx-auto text-center animate-fade-up">
             <div className="status-icon is-danger">

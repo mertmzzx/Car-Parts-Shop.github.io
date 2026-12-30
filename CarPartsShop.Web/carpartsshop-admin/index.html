@@ -12,6 +12,19 @@
     <link rel="apple-touch-icon" href="/logo192.png" />
     <link rel="manifest" href="/manifest.json" />
     <title>Silver Star Parts — Admin</title>
+    <script>
+      (function () {
+        try {
+          var target = window.sessionStorage.getItem("adm_spa_redirect");
+          if (target) {
+            window.sessionStorage.removeItem("adm_spa_redirect");
+            window.history.replaceState(null, "", target);
+          }
+        } catch (e) {
+          // ignore storage errors
+        }
+      })();
+    </script>
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>

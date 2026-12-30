@@ -29,6 +29,7 @@ namespace CarPartsShop.API.Controllers
                     Name = i.Part!.Name,
                     Sku = i.Part.Sku,
                     Brand = i.Part.Brand,
+                    CategoryName = i.Part.Category?.Name,
                     Price = i.Part.Price,
                     QuantityInStock = i.Part.QuantityInStock,
                     ImageUrl = i.Part.ImageUrl,
@@ -69,7 +70,8 @@ namespace CarPartsShop.API.Controllers
                 .AsNoTracking()
                 .Where(b => b.IsActive)
                 .Include(b => b.Items)
-                    .ThenInclude(i => i.Part)
+                    .ThenInclude(i => i.Part!)
+                        .ThenInclude(p => p.Category)
                 .OrderBy(b => b.Name)
                 .ToListAsync(ct);
 
@@ -84,7 +86,8 @@ namespace CarPartsShop.API.Controllers
                 .AsNoTracking()
                 .Where(b => b.Id == id && b.IsActive)
                 .Include(b => b.Items)
-                    .ThenInclude(i => i.Part)
+                    .ThenInclude(i => i.Part!)
+                        .ThenInclude(p => p.Category)
                 .FirstOrDefaultAsync(ct);
 
             if (bundle == null)
@@ -100,7 +103,8 @@ namespace CarPartsShop.API.Controllers
             var bundles = await _db.PartBundles
                 .AsNoTracking()
                 .Include(b => b.Items)
-                    .ThenInclude(i => i.Part)
+                    .ThenInclude(i => i.Part!)
+                        .ThenInclude(p => p.Category)
                 .OrderByDescending(b => b.CreatedAt)
                 .ToListAsync(ct);
 
@@ -137,6 +141,7 @@ namespace CarPartsShop.API.Controllers
 
             var partIds = groupedItems.Select(x => x.PartId).ToList();
             var existingParts = await _db.Parts
+                .Include(p => p.Category)
                 .Where(p => partIds.Contains(p.Id))
                 .ToDictionaryAsync(p => p.Id, ct);
 

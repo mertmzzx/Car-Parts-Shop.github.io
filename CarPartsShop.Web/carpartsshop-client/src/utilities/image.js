@@ -11,11 +11,38 @@ const CATEGORY_IMAGE_MAP = {
   filters: "filters.png",
 };
 
+/**
+ * Infer studio category image slug from categoryName, SKU prefix, or part name.
+ * Handles BRK->brakes, ENG->engine, FLT/FIL->filters, LGT->lighting, SUS->suspension, ELE->electrical.
+ */
+function inferCategorySlug(categoryName, name, sku) {
+  if (categoryName && typeof categoryName === "string") {
+    const key = categoryName.trim().toLowerCase();
+    if (CATEGORY_IMAGE_MAP[key]) return CATEGORY_IMAGE_MAP[key];
+  }
+
+  const skuUpper = String(sku || "").trim().toUpperCase();
+  if (/^BRK\b|[-_]BRK[-_]/i.test(skuUpper)) return "brakes.png";
+  if (/^ENG\b|[-_]ENG[-_]/i.test(skuUpper)) return "engine.png";
+  if (/^(FLT|FIL)\b|[-_](FLT|FIL)[-_]/i.test(skuUpper)) return "filters.png";
+  if (/^LGT\b|[-_]LGT[-_]/i.test(skuUpper)) return "lighting.png";
+  if (/^SUS\b|[-_]SUS[-_]/i.test(skuUpper)) return "suspension.png";
+  if (/^ELE\b|[-_]ELE[-_]/i.test(skuUpper)) return "electrical.png";
+
+  const text = `${categoryName || ""} ${name || ""} ${sku || ""}`.toLowerCase();
+  if (/(brake|rotor|caliper|disc|pad)/.test(text)) return "brakes.png";
+  if (/(filter|cabin|intake|oil filter|air filter|fuel filter)/.test(text)) return "filters.png";
+  if (/(headlight|taillight|tail light|lamp|bulb|led|xenon|fog light|lighting)/.test(text)) return "lighting.png";
+  if (/(shock|strut|spring|suspension|control arm|bushing|sway bar|tie rod|ball joint)/.test(text)) return "suspension.png";
+  if (/(battery|alternator|starter|sensor|relay|ignition|coil|ecu|fuse|wire|electrical)/.test(text)) return "electrical.png";
+  if (/(engine|spark|timing|gasket|piston|belt|thermostat|turbo|injector|manifold|oil pump|coolant)/.test(text)) return "engine.png";
+
+  return null;
+}
+
 /** Resolve a studio category thumbnail URL under `${BASE_URL}images/categories/<slug>.png` */
-export function getCategoryImageUrl(categoryName) {
-  if (!categoryName || typeof categoryName !== "string") return null;
-  const key = categoryName.trim().toLowerCase();
-  const file = CATEGORY_IMAGE_MAP[key];
+export function getCategoryImageUrl(categoryName, name, sku) {
+  const file = inferCategorySlug(categoryName, name, sku);
   if (!file) return null;
   const base = (import.meta.env.BASE_URL || "/").replace(/\/?$/, "/");
   return `${base}images/categories/${file}`;
@@ -57,11 +84,11 @@ function isGenericPlaceholder(uri) {
 /**
  * Resolve product image URL safely:
  * - Custom http/https or relative API URLs stay untouched
- * - When missing or a generic SVG placeholder, uses studio category photography if available
+ * - When missing or a generic SVG placeholder, uses studio category photography (inferred from category, SKU, or name)
  * - Falls back to URL-encoded SVG placeholder
  */
-export function resolveImageUrl(imageUrl, name, categoryName) {
-  const catImg = getCategoryImageUrl(categoryName);
+export function resolveImageUrl(imageUrl, name, categoryName, sku) {
+  const catImg = getCategoryImageUrl(categoryName, name, sku);
 
   if (!imageUrl || typeof imageUrl !== "string" || !imageUrl.trim()) {
     return catImg || svgPlaceholder(name);

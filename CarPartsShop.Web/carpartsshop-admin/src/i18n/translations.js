@@ -55,10 +55,17 @@ export const translations = {
     status: {
       All: "All",
       Pending: "Pending",
+      pending: "Pending",
+      Processing: "Processing",
+      processing: "Processing",
       Shipped: "Shipped",
+      shipped: "Shipped",
       Delivered: "Delivered",
+      delivered: "Delivered",
       Cancelled: "Cancelled",
+      cancelled: "Cancelled",
       Canceled: "Cancelled",
+      canceled: "Cancelled",
       Unknown: "Unknown",
     },
     common: {
@@ -98,6 +105,8 @@ export const translations = {
       title: "Something went wrong",
       description:
         "An unexpected error occurred while rendering this view. You can try again or return to the dashboard.",
+      chunkErrorDesc:
+        "A new version of the Admin Console was deployed. Please refresh the page to load the latest files.",
       details: "Error details",
     },
     auth: {
@@ -849,10 +858,17 @@ export const translations = {
     status: {
       All: "Всички",
       Pending: "Чакаща",
+      pending: "Чакаща",
+      Processing: "В обработка",
+      processing: "В обработка",
       Shipped: "Изпратена",
+      shipped: "Изпратена",
       Delivered: "Доставена",
+      delivered: "Доставена",
       Cancelled: "Отменена",
+      cancelled: "Отменена",
       Canceled: "Отменена",
+      canceled: "Отменена",
       Unknown: "Неизвестен",
     },
     common: {
@@ -892,6 +908,8 @@ export const translations = {
       title: "Възникна грешка",
       description:
         "Получи се неочаквана грешка при зареждане на този изглед. Опитайте отново или се върнете към таблото.",
+      chunkErrorDesc:
+        "Публикувана е нова версия на Админ конзолата. Моля, презаредете страницата, за да заредите последните файлове.",
       details: "Детайли за грешката",
     },
     auth: {

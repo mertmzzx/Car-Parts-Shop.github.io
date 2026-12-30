@@ -3464,3 +3464,59 @@ select::-ms-expand {
     height: 40px;
   }
 }
+
+/* ==========================================================================
+   Wave 8: Solid Opaque Sticky Header & Single-Line Desktop Navbar
+   ========================================================================== */
+
+/* Always solid opaque backdrop on desktop & mobile so scrolled headings never bleed through */
+.header-glass,
+.header-glass.is-scrolled {
+  background-color: #ffffff !important;
+  background: #ffffff !important;
+}
+[data-theme="dark"] .header-glass,
+[data-theme="dark"] .header-glass.is-scrolled {
+  background-color: #0b1120 !important;
+  background: #0b1120 !important;
+}
+
+/* Force single-line labels across navbar links and auth buttons */
+.header-glass .navbar-nav .nav-link,
+.header-glass .nav-pill,
+.header-glass .btn-ghost,
+.header-glass .btn-cta,
+.header-glass .account-dropdown-toggle,
+.header-glass .garage-header-pill {
+  white-space: nowrap !important;
+}
+
+/* Keep EN & BG labels comfortably on 1 line at 1200–1440px laptop viewports */
+@media (min-width: 992px) and (max-width: 1480px) {
+  .header-glass .nav-pill {
+    padding: 0.42rem 0.62rem !important;
+    font-size: 0.85rem;
+  }
+  .header-glass .header-search-wrap {
+    max-width: 205px;
+  }
+  .header-glass .btn-ghost {
+    padding: 0.4rem 0.7rem !important;
+    font-size: 0.84rem;
+  }
+  .header-glass .btn-cta {
+    padding: 0.42rem 0.82rem !important;
+    font-size: 0.84rem;
+  }
+  .header-glass .brand-text {
+    font-size: 1.05rem;
+  }
+}
+@media (min-width: 992px) and (max-width: 1279.98px) {
+  .header-glass .header-search-wrap {
+    max-width: 175px;
+  }
+  .header-glass .garage-header-pill {
+    display: none;
+  }
+}

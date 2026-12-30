@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Silver Star Parts — Admin</title>
+    <script>
+      (function () {
+        var BASE = "/Car-Parts-Shop.github.io/admin";
+        var p = window.location.pathname || "/";
+        if (p.indexOf(BASE) === 0) {
+          var rest = p + window.location.search + window.location.hash;
+          try {
+            window.sessionStorage.setItem("adm_spa_redirect", rest);
+          } catch (e) {
+            // ignore storage errors
+          }
+          window.location.replace(BASE + "/");
+        } else {
+          window.location.replace("/Car-Parts-Shop.github.io/");
+        }
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

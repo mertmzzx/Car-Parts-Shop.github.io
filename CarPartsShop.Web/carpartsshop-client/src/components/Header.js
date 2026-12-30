@@ -328,7 +328,7 @@ export default function Header() {
                         }}
                       >
                         <img
-                          src={resolveImageUrl(item.imageUrl, item.name)}
+                          src={resolveImageUrl(item.imageUrl, item.name, item.categoryName, item.sku)}
                           alt={item.name}
                           onError={handleImageError(item.name)}
                           className="search-instant-thumb"

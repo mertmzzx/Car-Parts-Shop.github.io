@@ -817,10 +817,10 @@ export default function Products() {
 
         {/* Table */}
         <div className="table-responsive">
-          <table className="adm-table">
+          <table className="adm-table adm-table-products">
             <thead>
               <tr>
-                <th style={{ width: 42 }}>
+                <th style={{ width: 38 }}>
                   <input
                     type="checkbox"
                     className="form-check-input adm-row-check"
@@ -832,15 +832,15 @@ export default function Products() {
                     aria-label={t("products.bulk.selectAll")}
                   />
                 </th>
-                <th style={{ minWidth: 250 }}>{t("products.colProduct")}</th>
-                <th className="text-nowrap" style={{ minWidth: 112 }}>{t("products.colSku")}</th>
+                <th style={{ minWidth: 205 }}>{t("products.colProduct")}</th>
+                <th className="text-nowrap">{t("products.colSku")}</th>
                 <th className="text-nowrap">{t("products.colCategory")}</th>
-                <th style={{ minWidth: 165 }}>{t("products.colCompatibility")}</th>
+                <th>{t("products.colCompatibility")}</th>
                 <th className="text-nowrap">{t("products.colRating")}</th>
                 <th className="text-end text-nowrap">{t("products.colPrice")}</th>
                 <th className="text-nowrap">{t("products.colStock")}</th>
                 {(canEdit || isAdmin) && (
-                  <th className="text-end text-nowrap" style={{ width: 112 }}>
+                  <th className="text-end text-nowrap" style={{ width: 88 }}>
                     {t("products.colActions")}
                   </th>
                 )}
@@ -908,10 +908,10 @@ export default function Products() {
                             size={44}
                           />
                           <div className="adm-min-w-0">
-                            <div className="fw-semibold text-truncate" style={{ maxWidth: 250 }}>
+                            <div className="fw-semibold text-truncate" style={{ maxWidth: 205 }} title={p.name}>
                               {p.name}
                             </div>
-                            <div className="small text-muted text-truncate" style={{ maxWidth: 250 }}>
+                            <div className="small text-muted text-truncate" style={{ maxWidth: 205 }}>
                               #{p.id}
                               {p.brand ? ` · ${p.brand}` : ""}
                               {p.oemNumber ? ` · OEM: ${p.oemNumber}` : ""}

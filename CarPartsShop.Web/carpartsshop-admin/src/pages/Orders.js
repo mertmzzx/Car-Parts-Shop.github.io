@@ -34,7 +34,18 @@ import { downloadCsv } from "../utilities/csv";
 import ConfirmModal from "../components/ConfirmModal";
 import ToastBar, { useToasts } from "../components/ToastBar";
 
-const STATUS_OPTIONS = ["Pending", "Shipped", "Delivered", "Cancelled"];
+const STATUS_OPTIONS = ["Pending", "Processing", "Shipped", "Delivered", "Cancelled"];
+
+function formatStatusLabel(status, t) {
+  const raw = String(status || "Unknown");
+  const key = `status.${raw}`;
+  const translated = t(key);
+  if (translated && translated !== key) return translated;
+  const lowerKey = `status.${raw.toLowerCase()}`;
+  const lowerTranslated = t(lowerKey);
+  if (lowerTranslated && lowerTranslated !== lowerKey) return lowerTranslated;
+  return raw;
+}
 
 function readApiError(err) {
   const r = err?.response;
@@ -53,6 +64,7 @@ function readApiError(err) {
 function getStatusPillClass(status) {
   const k = String(status || "").toLowerCase();
   if (k === "pending") return "adm-pill adm-pill-pending";
+  if (k === "processing") return "adm-pill adm-pill-primary";
   if (k === "shipped") return "adm-pill adm-pill-shipped";
   if (k === "delivered") return "adm-pill adm-pill-delivered";
   if (k === "cancelled" || k === "canceled") return "adm-pill adm-pill-cancelled";
@@ -148,7 +160,7 @@ function PrintableInvoice({ order, formatCurrency, locale, t }) {
           </div>
           <div className="inv-meta-line">
             <span>{t("orders.invoice.status")}:</span>{" "}
-            <strong>{t(`status.${order.status}`) || order.status}</strong>
+            <strong>{formatStatusLabel(order.status, t)}</strong>
           </div>
         </div>
       </div>
@@ -426,7 +438,7 @@ export default function Orders() {
       { key: "customerEmail", label: t("auth.emailLabel") },
       { key: "customerPhone", label: "Phone" },
       { key: "deliveryAddress", label: t("orders.deliveryAddressLabel") },
-      { key: "status", label: t("orders.colStatus"), format: (v) => t(`status.${v}`) || v },
+      { key: "status", label: t("orders.colStatus"), format: (v) => formatStatusLabel(v, t) },
       {
         key: "items",
         label: t("orders.colItems"),
@@ -491,7 +503,7 @@ export default function Orders() {
                 className={`adm-filter-chip${statusFilter === s ? " is-active" : ""}`}
                 onClick={() => setStatusFilter(s)}
               >
-                {t(`status.${s}`)}
+                {formatStatusLabel(s, t)}
               </button>
             ))}
           </div>
@@ -586,7 +598,7 @@ export default function Orders() {
                       <td>
                         <span className={getStatusPillClass(order.status)}>
                           <span className="adm-pill-dot" />
-                          {t(`status.${order.status}`) || order.status}
+                          {formatStatusLabel(order.status, t)}
                         </span>
                       </td>
                       <td className="text-center tabular-nums">
@@ -643,7 +655,7 @@ export default function Orders() {
                                   active={order.status === s}
                                   disabled={s === "Cancelled" && !cancellable}
                                 >
-                                  {t(`status.${s}`)}
+                                  {formatStatusLabel(s, t)}
                                 </Dropdown.Item>
                               ))}
                             </Dropdown.Menu>
@@ -721,7 +733,7 @@ export default function Orders() {
                 <Modal.Title>{t("orders.detailOrderTitle", { id: selectedOrder.id })}</Modal.Title>
                 <span className={getStatusPillClass(selectedOrder.status)}>
                   <span className="adm-pill-dot" />
-                  {t(`status.${selectedOrder.status}`) || selectedOrder.status}
+                  {formatStatusLabel(selectedOrder.status, t)}
                 </span>
               </div>
             </Modal.Header>
@@ -902,7 +914,7 @@ export default function Orders() {
                           active={selectedOrder.status === s}
                           disabled={s === "Cancelled" && !canCancel(selectedOrder.status)}
                         >
-                          {t(`status.${s}`)}
+                          {formatStatusLabel(s, t)}
                         </Dropdown.Item>
                       ))}
                     </Dropdown.Menu>

@@ -246,10 +246,10 @@ namespace CarPartsShop.API.Controllers
 
         [HttpGet("stats")]
         public async Task<ActionResult<AdminStatsDto>> GetStats(
-            [FromQuery] int lowStockThreshold = 5,
+            [FromQuery] int lowStockThreshold = 10,
             CancellationToken ct = default)
         {
-            if (lowStockThreshold < 0) lowStockThreshold = 5;
+            if (lowStockThreshold < 0) lowStockThreshold = 10;
 
             var totalOrders = await _db.Orders.AsNoTracking().CountAsync(ct);
             var cancelledOrders = await _db.Orders.AsNoTracking().CountAsync(o => o.Status == OrderStatus.Cancelled, ct);
@@ -264,16 +264,17 @@ namespace CarPartsShop.API.Controllers
                 TotalUsers = totalUsers,
                 TotalRevenue = Math.Round(totalRevenue, 2),
                 LowStockCount = lowStockCount,
+                LowStockThreshold = lowStockThreshold,
                 CancelledOrders = cancelledOrders
             });
         }
 
         [HttpGet("export-summary")]
         public async Task<IActionResult> GetExportSummary(
-            [FromQuery] int lowStockThreshold = 5,
+            [FromQuery] int lowStockThreshold = 10,
             CancellationToken ct = default)
         {
-            if (lowStockThreshold < 0) lowStockThreshold = 5;
+            if (lowStockThreshold < 0) lowStockThreshold = 10;
 
             var totalUsers = await _userManager.Users.AsNoTracking().CountAsync(ct);
             var totalParts = await _db.Parts.AsNoTracking().CountAsync(ct);

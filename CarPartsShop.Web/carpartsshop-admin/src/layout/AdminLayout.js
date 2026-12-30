@@ -269,8 +269,8 @@ export default function AdminLayout() {
               title={t("palette.openTrigger")}
             >
               <FiSearch size={14} aria-hidden="true" />
-              <span className="d-none d-md-inline">{t("palette.triggerLabel")}</span>
-              <kbd className="adm-kbd d-none d-sm-inline-flex">Ctrl K</kbd>
+              <span className="d-none d-xl-inline">{t("palette.triggerLabel")}</span>
+              <kbd className="adm-kbd d-none d-md-inline-flex">Ctrl K</kbd>
             </button>
 
             <button
@@ -289,10 +289,10 @@ export default function AdminLayout() {
                 <div className="adm-topbar-avatar" aria-hidden="true">
                   {initials}
                 </div>
-                <span className="adm-topbar-email" title={user.email}>
+                <span className="adm-topbar-email d-none d-xl-inline" title={user.email}>
                   {user.email}
                 </span>
-                <span className="d-none d-md-inline-flex">
+                <span className="d-none d-xxl-inline-flex">
                   <RoleBadge role={primaryRole} />
                 </span>
               </div>

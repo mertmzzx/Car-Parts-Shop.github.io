@@ -2,19 +2,25 @@
 <html>
 <head>
   <meta charset="utf-8" />
+  <title>Silver Star Parts</title>
   <script>
     (function () {
-      // Project base path:
       var BASE = "/Car-Parts-Shop.github.io";
-
       var p = window.location.pathname || "/";
+      var full = p + (window.location.search || "") + (window.location.hash || "");
+
       if (p.startsWith(BASE + "/admin")) {
-        // deep link into admin → send to admin app entry
         window.location.replace(BASE + "/admin/");
-      } else {
-        // otherwise → send to shop entry
-        window.location.replace(BASE + "/");
+        return;
       }
+
+      try {
+        if (p.startsWith(BASE + "/") && p !== BASE + "/") {
+          sessionStorage.setItem("ssp_spa_redirect", full);
+        }
+      } catch (e) {}
+
+      window.location.replace(BASE + "/");
     })();
   </script>
 </head>

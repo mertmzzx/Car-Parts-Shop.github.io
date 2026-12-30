@@ -22,6 +22,7 @@ function normalizeBundle(b) {
       name: it.name ?? it.Name ?? "",
       sku: it.sku ?? it.Sku ?? "",
       brand: it.brand ?? it.Brand ?? "",
+      categoryName: it.categoryName ?? it.CategoryName ?? "",
       price: Number(it.price ?? it.Price ?? 0),
       quantityInStock: it.quantityInStock ?? it.QuantityInStock,
       imageUrl: it.imageUrl ?? it.ImageUrl ?? null,

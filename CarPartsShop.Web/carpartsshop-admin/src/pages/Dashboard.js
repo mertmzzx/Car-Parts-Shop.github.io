@@ -44,10 +44,22 @@ const PERIOD_OPTIONS = [7, 30, 90];
 function getStatusClass(status) {
   const k = String(status || "").toLowerCase();
   if (k === "pending") return "adm-pill adm-pill-pending";
+  if (k === "processing") return "adm-pill adm-pill-primary";
   if (k === "shipped") return "adm-pill adm-pill-shipped";
   if (k === "delivered") return "adm-pill adm-pill-delivered";
   if (k === "cancelled" || k === "canceled") return "adm-pill adm-pill-cancelled";
   return "adm-pill adm-pill-neutral";
+}
+
+function formatStatusLabel(status, t) {
+  const raw = String(status || "Unknown");
+  const key = `status.${raw}`;
+  const translated = t(key);
+  if (translated && translated !== key) return translated;
+  const lowerKey = `status.${raw.toLowerCase()}`;
+  const lowerTranslated = t(lowerKey);
+  if (lowerTranslated && lowerTranslated !== lowerKey) return lowerTranslated;
+  return raw;
 }
 
 function getLogStyle(action = "") {
@@ -601,7 +613,7 @@ export default function Dashboard() {
     if (isAdmin) {
       tasks.push(
         http
-          .get("/api/admin/stats")
+          .get("/api/admin/stats", { params: { lowStockThreshold: 10 } })
           .then((res) => setSummary((prev) => ({ ...prev, ...(res.data || {}) })))
           .catch(() => failed.push(t("dashboard.itemNames.stats"))),
         http
@@ -777,7 +789,7 @@ export default function Dashboard() {
         );
       }
 
-      if (isAdmin && part.quantityInStock <= 5 && nextStock > 5) {
+      if (isAdmin && part.quantityInStock <= 10 && nextStock > 10) {
         setSummary((prev) => ({
           ...prev,
           lowStockCount: Math.max(0, Number(prev.lowStockCount || 0) - 1),
@@ -1732,7 +1744,7 @@ export default function Dashboard() {
                           <td>
                             <span className={getStatusClass(st)}>
                               <span className="adm-pill-dot" />
-                              {t(`status.${st}`) || st}
+                              {formatStatusLabel(st, t)}
                             </span>
                           </td>
                           <td className="text-end fw-semibold tabular-nums">

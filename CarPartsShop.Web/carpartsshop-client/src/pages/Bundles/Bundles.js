@@ -135,7 +135,7 @@ export default function Bundles() {
                           className="bundle-item-row text-decoration-none"
                         >
                           <img
-                            src={resolveImageUrl(it.imageUrl, it.name)}
+                            src={resolveImageUrl(it.imageUrl, it.name, it.categoryName, it.sku)}
                             alt={it.name}
                             loading="lazy"
                             onError={handleImageError(it.name)}
