@@ -206,6 +206,64 @@ namespace CarPartsShop.API.Controllers
 
         // --- endpoints ---
 
+        [AllowAnonymous]
+        [HttpGet("track")]
+        public async Task<IActionResult> TrackOrder(
+            [FromQuery] int orderId,
+            [FromQuery] string? email,
+            CancellationToken ct = default)
+        {
+            if (orderId <= 0 || string.IsNullOrWhiteSpace(email))
+                return NotFound(new { message = "Order not found." });
+
+            var order = await _db.Orders
+                .AsNoTracking()
+                .Include(o => o.Customer)
+                .Include(o => o.Items)
+                .Include(o => o.StatusHistory)
+                .FirstOrDefaultAsync(o => o.Id == orderId, ct);
+
+            if (order == null || !OrderDomainRules.MatchesTrackingEmail(email, order.Customer?.Email))
+                return NotFound(new { message = "Order not found." });
+
+            var deliveredAt = order.StatusHistory
+                .Where(h => h.Status == OrderStatus.Delivered)
+                .OrderByDescending(h => h.ChangedAt)
+                .Select(h => (DateTime?)h.ChangedAt)
+                .FirstOrDefault();
+
+            var estimatedDelivery = OrderDomainRules.EstimateDeliveryUtc(order.CreatedAt, order.Status, deliveredAt);
+
+            var history = order.StatusHistory
+                .OrderBy(h => h.ChangedAt)
+                .Select(h => new
+                {
+                    status = h.Status.ToString(),
+                    note = h.Note,
+                    createdAt = h.ChangedAt
+                })
+                .ToList();
+
+            var shippingCity = !string.IsNullOrWhiteSpace(order.ShipCity)
+                ? order.ShipCity
+                : order.Customer?.City;
+
+            return Ok(new
+            {
+                orderId = order.Id,
+                status = order.Status.ToString(),
+                createdAt = order.CreatedAt,
+                estimatedDelivery,
+                itemCount = order.Items.Sum(i => i.Quantity),
+                subtotal = order.Subtotal,
+                discountAmount = order.DiscountAmount,
+                total = order.Total,
+                paymentMethod = order.PaymentMethod,
+                shippingCity = shippingCity ?? string.Empty,
+                history
+            });
+        }
+
         [HttpGet("my")]
         [Authorize(Roles = Roles.Customer)]
         [ProducesResponseType(typeof(IEnumerable<OrderResponseDto>), StatusCodes.Status200OK)]

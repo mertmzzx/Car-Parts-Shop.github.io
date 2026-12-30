@@ -3069,3 +3069,159 @@ button:disabled {
 [data-theme="dark"] .adm-palette-backdrop {
   background: rgba(2, 6, 23, 0.7);
 }
+
+/* =====================================================================
+   Wave 3: Bundles, Operational KPIs, Category Bars & Quick-Copy Pills
+   ===================================================================== */
+.adm-ops-chip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: var(--adm-radius-lg);
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  box-shadow: var(--adm-shadow-xs);
+}
+
+.adm-ops-chip-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.adm-ops-chip-icon.is-indigo {
+  background: var(--adm-primary-soft);
+  color: var(--adm-primary);
+}
+
+.adm-ops-chip-icon.is-emerald {
+  background: var(--adm-emerald-soft);
+  color: var(--adm-emerald);
+}
+
+.adm-ops-chip-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--adm-text-muted);
+}
+
+.adm-ops-chip-meta {
+  font-size: 0.76rem;
+  color: var(--adm-text-subtle);
+  margin-top: 2px;
+}
+
+.adm-ops-chip-val {
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--adm-text);
+  white-space: nowrap;
+}
+
+.adm-cat-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.adm-cat-bar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.86rem;
+}
+
+.adm-bundle-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.adm-bundle-preview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--adm-radius);
+  background: var(--adm-surface-muted);
+  border: 1px solid var(--adm-border);
+}
+
+@media (max-width: 575.98px) {
+  .adm-bundle-preview {
+    grid-template-columns: 1fr;
+  }
+}
+
+.adm-bundle-preview-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.adm-bundle-preview-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--adm-text-muted);
+}
+
+.adm-bundle-preview-val {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--adm-text);
+}
+
+.adm-bundle-preview-val.is-final {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--adm-primary);
+}
+
+.adm-quick-copy-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.adm-copy-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: var(--adm-radius-pill);
+  border: 1px solid var(--adm-border);
+  background: var(--adm-surface-muted);
+  color: var(--adm-text-secondary);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--adm-transition);
+}
+
+.adm-copy-pill:hover {
+  border-color: var(--adm-primary-border);
+  color: var(--adm-primary);
+  background: var(--adm-primary-soft);
+}
+
+.adm-copy-pill.is-primary {
+  background: var(--adm-primary-soft);
+  border-color: var(--adm-primary-border);
+  color: var(--adm-primary);
+}
+
+.adm-copy-pill.is-primary:hover {
+  background: var(--adm-primary);
+  border-color: var(--adm-primary);
+  color: #ffffff;
+}

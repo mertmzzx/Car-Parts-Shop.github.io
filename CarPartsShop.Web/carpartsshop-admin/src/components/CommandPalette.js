@@ -7,6 +7,7 @@ import {
   FiPackage,
   FiMessageSquare,
   FiTag,
+  FiLayers,
   FiUsers,
   FiSun,
   FiMoon,
@@ -81,6 +82,15 @@ export default function CommandPalette({ open, onClose }) {
         keywords: "promos coupons discounts codes промо кодове отстъпки",
         Icon: FiTag,
         run: () => navigate("/promos"),
+      },
+      {
+        id: "nav-bundles",
+        group: navGroup,
+        label: t("nav.bundles"),
+        hint: "/bundles",
+        keywords: "bundles service kits packages комплекти пакети сервизни",
+        Icon: FiLayers,
+        run: () => navigate("/bundles"),
       },
     ];
 

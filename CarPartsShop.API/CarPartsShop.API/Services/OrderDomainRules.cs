@@ -61,5 +61,23 @@ namespace CarPartsShop.API.Services
                 : referenceCode.Trim().ToUpperInvariant();
             return $"Simulated card payment approved (ref: SIM-{code} — demo mode, no real charge).";
         }
+
+        public static bool MatchesTrackingEmail(string? suppliedEmail, string? customerEmail)
+        {
+            if (string.IsNullOrWhiteSpace(suppliedEmail) || string.IsNullOrWhiteSpace(customerEmail))
+                return false;
+
+            return string.Equals(suppliedEmail.Trim(), customerEmail.Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static DateTime? EstimateDeliveryUtc(DateTime createdAt, OrderStatus status, DateTime? deliveredAt = null)
+        {
+            return status switch
+            {
+                OrderStatus.Cancelled => null,
+                OrderStatus.Delivered => deliveredAt ?? createdAt.AddDays(3),
+                _ => createdAt.AddDays(5)
+            };
+        }
     }
 }

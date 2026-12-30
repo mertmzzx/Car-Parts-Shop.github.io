@@ -23,6 +23,9 @@ import {
   FiPrinter,
   FiStar,
   FiDownload,
+  FiCopy,
+  FiLink,
+  FiTag,
 } from "react-icons/fi";
 import http from "../api/http";
 import { useI18n } from "../i18n/I18nContext";
@@ -159,6 +162,15 @@ function PrintableInvoice({ order, formatCurrency, locale, t }) {
               <span>{formatCurrency(order.tax)}</span>
             </div>
           )}
+          {(order.discountAmount > 0 || order.promoCode) && (
+            <div className="inv-total-row" style={{ color: "#047857" }}>
+              <span>
+                {t("orders.promoDiscount")}
+                {order.promoCode ? ` (${order.promoCode})` : ""}
+              </span>
+              <span>-{formatCurrency(order.discountAmount || 0)}</span>
+            </div>
+          )}
           <div className="inv-total-row inv-grand-total">
             <span>{t("common.total")}</span>
             <span>{formatCurrency(order.total)}</span>
@@ -248,6 +260,8 @@ export default function Orders() {
           status: o.status || "Pending",
           subtotal: Number(o.subtotal ?? 0),
           tax: Number(o.tax ?? 0),
+          discountAmount: Number(o.discountAmount ?? o.DiscountAmount ?? 0),
+          promoCode: o.promoCode ?? o.PromoCode ?? "",
           total: Number(o.total ?? 0),
           customerName: customerName || "—",
           customerEmail: customerEmail || "—",
@@ -345,6 +359,16 @@ export default function Orders() {
 
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleCopyText = async (text, toastMsg) => {
+    if (!text || text === "—") return;
+    try {
+      await navigator.clipboard.writeText(String(text));
+      notify(toastMsg, "info", 2600);
+    } catch {
+      notify(toastMsg, "warning", 2600);
+    }
   };
 
   const handleExportCsv = () => {
@@ -659,6 +683,55 @@ export default function Orders() {
             </Modal.Header>
 
             <Modal.Body>
+              {/* Quick-Copy Strip */}
+              <div className="adm-quick-copy-strip mb-3">
+                <button
+                  type="button"
+                  className="adm-copy-pill"
+                  onClick={() =>
+                    handleCopyText(
+                      `#${selectedOrder.id}`,
+                      t("orders.quickCopy.copiedId", { id: selectedOrder.id })
+                    )
+                  }
+                >
+                  <FiCopy size={12} aria-hidden="true" />
+                  <span>{t("orders.quickCopy.copyId")}</span>
+                </button>
+
+                {selectedOrder.customerEmail && selectedOrder.customerEmail !== "—" && (
+                  <>
+                    <button
+                      type="button"
+                      className="adm-copy-pill"
+                      onClick={() =>
+                        handleCopyText(
+                          selectedOrder.customerEmail,
+                          t("orders.quickCopy.copiedEmail")
+                        )
+                      }
+                    >
+                      <FiCopy size={12} aria-hidden="true" />
+                      <span>{t("orders.quickCopy.copyEmail")}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="adm-copy-pill is-primary"
+                      onClick={() => {
+                        const trackingUrl = `https://mertmzzx.github.io/Car-Parts-Shop.github.io/track?orderId=${encodeURIComponent(
+                          selectedOrder.id
+                        )}&email=${encodeURIComponent(selectedOrder.customerEmail)}`;
+                        handleCopyText(trackingUrl, t("orders.quickCopy.copiedTrackingUrl"));
+                      }}
+                    >
+                      <FiLink size={12} aria-hidden="true" />
+                      <span>{t("orders.quickCopy.copyTrackingUrl")}</span>
+                    </button>
+                  </>
+                )}
+              </div>
+
               <div className="adm-detail-grid mb-4">
                 <div className="adm-detail-box">
                   <div className="adm-detail-label d-flex align-items-center gap-1">
@@ -738,6 +811,22 @@ export default function Orders() {
                       <div className="d-flex justify-content-between text-muted">
                         <span>{t("common.tax")}</span>
                         <span className="tabular-nums">{formatCurrency(selectedOrder.tax)}</span>
+                      </div>
+                    )}
+                    {(selectedOrder.discountAmount > 0 || selectedOrder.promoCode) && (
+                      <div className="d-flex justify-content-between align-items-center text-success">
+                        <span className="d-inline-flex align-items-center gap-1">
+                          <FiTag size={12} aria-hidden="true" />
+                          {t("orders.promoDiscount")}
+                          {selectedOrder.promoCode && (
+                            <span className="adm-code-chip ms-1" style={{ fontSize: "0.7rem" }}>
+                              {selectedOrder.promoCode}
+                            </span>
+                          )}
+                        </span>
+                        <span className="tabular-nums fw-semibold">
+                          -{formatCurrency(selectedOrder.discountAmount || 0)}
+                        </span>
                       </div>
                     )}
                     <div className="d-flex justify-content-between fw-bold fs-6 pt-1 border-top">

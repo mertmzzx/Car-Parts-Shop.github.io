@@ -9,6 +9,8 @@ const About = lazy(() => import("../pages/Home/About"));
 const Contact = lazy(() => import("../pages/Home/Contact"));
 const Products = lazy(() => import("../pages/Products/Products"));
 const ProductDetail = lazy(() => import("../pages/ProductDetail/ProductDetail"));
+const Bundles = lazy(() => import("../pages/Bundles/Bundles"));
+const TrackOrder = lazy(() => import("../pages/Track/TrackOrder"));
 const Wishlist = lazy(() => import("../pages/Wishlist/Wishlist"));
 const Cart = lazy(() => import("../pages/Cart/Cart"));
 const Checkout = lazy(() => import("../pages/Checkout/Checkout"));
@@ -24,6 +26,7 @@ const Profile = lazy(() => import("../pages/Account/Profile"));
 const Orders = lazy(() => import("../pages/Account/Orders"));
 const OrderDetail = lazy(() => import("../pages/Account/OrderDetail"));
 const Addresses = lazy(() => import("../pages/Account/Addresses"));
+const Garage = lazy(() => import("../pages/Account/Garage"));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -57,7 +60,10 @@ export default function RoutesConfig() {
           <Route path="/" element={<Home />} />
           <Route path="/products" element={<Products />} />
           <Route path="/products/:id" element={<ProductDetail />} />
+          <Route path="/bundles" element={<Bundles />} />
+          <Route path="/track" element={<TrackOrder />} />
           <Route path="/wishlist" element={<Wishlist />} />
+          <Route path="/garage" element={<Container fluid="xl" className="px-3 px-md-4 py-4"><div className="account-content-card"><Garage /></div></Container>} />
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/cart" element={<Cart />} />
@@ -92,6 +98,7 @@ export default function RoutesConfig() {
             <Route path="orders/:id" element={<OrderDetail />} />
             <Route path="addresses" element={<Addresses />} />
             <Route path="wishlist" element={<Wishlist />} />
+            <Route path="garage" element={<Garage />} />
           </Route>
 
           {/* Fallback route */}

@@ -18,6 +18,8 @@ import {
   FiTruck,
   FiTrendingUp,
   FiAward,
+  FiBarChart2,
+  FiLayers,
 } from "react-icons/fi";
 import { FaEuroSign } from "react-icons/fa";
 import http from "../api/http";
@@ -459,6 +461,8 @@ export default function Dashboard() {
 
   const [catalogTotal, setCatalogTotal] = useState(0);
   const [lowStockParts, setLowStockParts] = useState([]);
+  const [inventoryValue, setInventoryValue] = useState(0);
+  const [categoryBreakdown, setCategoryBreakdown] = useState([]);
   const [restockingKey, setRestockingKey] = useState(null);
   const [recentOrders, setRecentOrders] = useState([]);
   const [adminLogs, setAdminLogs] = useState([]);
@@ -502,24 +506,51 @@ export default function Dashboard() {
           const headerTotal = Number(res.headers?.["x-total-count"] ?? res.data?.total ?? items.length);
           setCatalogTotal(Number.isFinite(headerTotal) ? headerTotal : items.length);
 
-          const low = items
-            .map((p) => ({
-              id: p.id ?? p.Id,
-              name: p.name ?? p.Name ?? "",
-              sku: p.sku ?? p.Sku ?? "",
-              description: p.description ?? p.Description ?? "",
-              imageUrl: p.imageUrl ?? p.ImageUrl ?? "",
-              price: Number(p.price ?? p.Price ?? 0),
-              quantityInStock: Number(p.quantityInStock ?? p.QuantityInStock ?? 0),
-              categoryId: Number(p.categoryId ?? p.CategoryId ?? 0),
-              vehicleMake: p.vehicleMake ?? p.VehicleMake ?? null,
-              vehicleModel: p.vehicleModel ?? p.VehicleModel ?? null,
-              vehicleYearFrom: p.vehicleYearFrom ?? p.VehicleYearFrom ?? null,
-              vehicleYearTo: p.vehicleYearTo ?? p.VehicleYearTo ?? null,
-              brand: p.brand ?? p.Brand ?? null,
-              oemNumber: p.oemNumber ?? p.OemNumber ?? null,
-              warrantyMonths: p.warrantyMonths ?? p.WarrantyMonths ?? null,
-            }))
+          const mappedAll = items.map((p) => ({
+            id: p.id ?? p.Id,
+            name: p.name ?? p.Name ?? "",
+            sku: p.sku ?? p.Sku ?? "",
+            description: p.description ?? p.Description ?? "",
+            imageUrl: p.imageUrl ?? p.ImageUrl ?? "",
+            price: Number(p.price ?? p.Price ?? 0),
+            quantityInStock: Number(p.quantityInStock ?? p.QuantityInStock ?? 0),
+            categoryId: Number(p.categoryId ?? p.CategoryId ?? 0),
+            categoryName:
+              p.categoryName ?? p.CategoryName ?? p.category?.name ?? p.Category?.Name ?? "",
+            vehicleMake: p.vehicleMake ?? p.VehicleMake ?? null,
+            vehicleModel: p.vehicleModel ?? p.VehicleModel ?? null,
+            vehicleYearFrom: p.vehicleYearFrom ?? p.VehicleYearFrom ?? null,
+            vehicleYearTo: p.vehicleYearTo ?? p.VehicleYearTo ?? null,
+            brand: p.brand ?? p.Brand ?? null,
+            oemNumber: p.oemNumber ?? p.OemNumber ?? null,
+            warrantyMonths: p.warrantyMonths ?? p.WarrantyMonths ?? null,
+          }));
+
+          const totalVal = mappedAll.reduce(
+            (sum, p) => sum + p.price * Math.max(0, p.quantityInStock),
+            0
+          );
+          setInventoryValue(totalVal);
+
+          const catMap = new Map();
+          for (const p of mappedAll) {
+            const catKey = p.categoryName || `#${p.categoryId || "?"}`;
+            const existing = catMap.get(catKey) || {
+              name: p.categoryName || t("dashboard.ops.uncategorized"),
+              skuCount: 0,
+              units: 0,
+              value: 0,
+            };
+            existing.skuCount += 1;
+            existing.units += Math.max(0, p.quantityInStock);
+            existing.value += p.price * Math.max(0, p.quantityInStock);
+            catMap.set(catKey, existing);
+          }
+          setCategoryBreakdown(
+            Array.from(catMap.values()).sort((a, b) => b.value - a.value)
+          );
+
+          const low = mappedAll
             .filter((p) => p.quantityInStock <= 10)
             .sort((a, b) => a.quantityInStock - b.quantityInStock);
           setLowStockParts(low);
@@ -642,6 +673,18 @@ export default function Dashboard() {
   const displayedOrders = useMemo(() => recentOrders.slice(0, 6), [recentOrders]);
 
   const cancelledTotal = Number(summary.cancelledOrders ?? statusCounts.Cancelled ?? 0);
+
+  const nonCancelledOrdersCount = isAdmin
+    ? Math.max(0, Number(summary.totalOrders ?? 0) - cancelledTotal)
+    : Math.max(0, recentOrders.length - statusCounts.Cancelled);
+
+  const avgOrderValue = isAdmin
+    ? nonCancelledOrdersCount > 0
+      ? Number(summary.totalRevenue ?? 0) / nonCancelledOrdersCount
+      : 0
+    : nonCancelledOrdersCount > 0
+    ? recentVolume / nonCancelledOrdersCount
+    : 0;
 
   const kpiCards = isAdmin
     ? [
@@ -795,6 +838,42 @@ export default function Dashboard() {
             </div>
           </Col>
         ))}
+      </Row>
+
+      {/* Operational KPIs Strip (AOV + Inventory Value) */}
+      <Row className="g-3 mb-4">
+        <Col xs={12} md={6}>
+          <div className="adm-ops-chip">
+            <div className="adm-ops-chip-icon is-indigo" aria-hidden="true">
+              <FiBarChart2 size={18} />
+            </div>
+            <div className="adm-min-w-0 flex-grow-1">
+              <div className="adm-ops-chip-label">{t("dashboard.ops.aovLabel")}</div>
+              <div className="adm-ops-chip-meta">
+                {t("dashboard.ops.aovMeta", { count: nonCancelledOrdersCount })}
+              </div>
+            </div>
+            <div className="adm-ops-chip-val tabular-nums">
+              {loading ? <span className="adm-skeleton" style={{ width: 88, height: 26 }} /> : formatCurrency(avgOrderValue)}
+            </div>
+          </div>
+        </Col>
+        <Col xs={12} md={6}>
+          <div className="adm-ops-chip">
+            <div className="adm-ops-chip-icon is-emerald" aria-hidden="true">
+              <FiLayers size={18} />
+            </div>
+            <div className="adm-min-w-0 flex-grow-1">
+              <div className="adm-ops-chip-label">{t("dashboard.ops.inventoryValueLabel")}</div>
+              <div className="adm-ops-chip-meta">
+                {t("dashboard.ops.inventoryValueMeta", { count: catalogTotal })}
+              </div>
+            </div>
+            <div className="adm-ops-chip-val tabular-nums">
+              {loading ? <span className="adm-skeleton" style={{ width: 100, height: 26 }} /> : formatCurrency(inventoryValue)}
+            </div>
+          </div>
+        </Col>
       </Row>
 
       {/* Revenue Over Time + Top-Selling Parts (Admin) */}
@@ -1010,6 +1089,74 @@ export default function Dashboard() {
                   </div>
                   <FiArrowRight className="adm-quick-action-arrow" />
                 </button>
+              )}
+            </div>
+          </div>
+        </Col>
+      </Row>
+
+      {/* Category Stock Value Breakdown */}
+      <Row className="g-3 mb-4">
+        <Col xs={12}>
+          <div className="adm-card">
+            <div className="adm-card-header flex-wrap">
+              <div>
+                <h2 className="adm-card-title">
+                  <FiLayers size={17} style={{ color: "var(--adm-primary)" }} aria-hidden="true" />
+                  <span>{t("dashboard.ops.categoryBreakdownTitle")}</span>
+                </h2>
+                <div className="small text-muted mt-1">
+                  {t("dashboard.ops.categoryBreakdownSubtitle")}
+                </div>
+              </div>
+              <span className="adm-pill adm-pill-emerald tabular-nums">
+                {formatCurrency(inventoryValue)}
+              </span>
+            </div>
+            <div className="adm-card-body">
+              {loading ? (
+                <div className="d-flex flex-column gap-3">
+                  {[0, 1, 2, 3].map((idx) => (
+                    <span key={idx} className="adm-skeleton d-block" style={{ width: "100%", height: 28 }} />
+                  ))}
+                </div>
+              ) : categoryBreakdown.length === 0 ? (
+                <div className="adm-empty py-3">
+                  <div className="adm-empty-icon"><FiPackage /></div>
+                  <div className="adm-empty-title">{t("dashboard.ops.noCategoryData")}</div>
+                </div>
+              ) : (
+                <div className="adm-cat-bars">
+                  {categoryBreakdown.map((cat) => {
+                    const maxVal = Math.max(categoryBreakdown[0]?.value || 1, 1);
+                    const pct = Math.max(3, Math.round((cat.value / maxVal) * 100));
+                    return (
+                      <div className="adm-cat-bar-row" key={cat.name}>
+                        <div className="adm-cat-bar-top">
+                          <div className="d-flex align-items-center gap-2 flex-wrap">
+                            <span className="fw-semibold">{cat.name}</span>
+                            <span className="adm-pill adm-pill-neutral" style={{ padding: "1px 8px", fontSize: "0.7rem" }}>
+                              {t("dashboard.ops.catSkus", { count: cat.skuCount })}
+                            </span>
+                            <span className="small text-muted tabular-nums">
+                              {t("dashboard.ops.catUnits", { count: cat.units })}
+                            </span>
+                          </div>
+                          <span className="fw-bold tabular-nums">{formatCurrency(cat.value)}</span>
+                        </div>
+                        <div className="adm-progress-track mt-1" style={{ height: 8 }}>
+                          <div
+                            className="adm-progress-fill"
+                            style={{
+                              width: `${pct}%`,
+                              background: "linear-gradient(90deg, var(--adm-primary), #6366f1)",
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </div>
           </div>

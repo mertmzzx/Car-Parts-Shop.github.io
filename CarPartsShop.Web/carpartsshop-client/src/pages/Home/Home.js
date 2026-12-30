@@ -18,8 +18,10 @@ import {
   BsArrowRepeat,
 } from "react-icons/bs";
 import { getProducts } from "../../services/productService";
+import { getBundles } from "../../services/bundleService";
 import { useCart } from "../../context/CartContext";
 import { useI18n } from "../../context/I18nContext";
+import { formatMoney, formatVehicleFitment } from "../../utilities/format";
 import ProductCard from "../../components/ProductCard";
 import VehicleSelectorBar from "../../components/VehicleSelector";
 import RecentlyViewedStrip from "../../components/RecentlyViewedStrip";
@@ -27,7 +29,7 @@ import RecentlyViewedStrip from "../../components/RecentlyViewedStrip";
 export default function Home() {
   const navigate = useNavigate();
   const { add } = useCart();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
 
   const [heroSearch, setHeroSearch] = useState("");
   const [make, setMake] = useState("");
@@ -45,6 +47,12 @@ export default function Home() {
   });
 
   const featured = featuredData?.items ?? [];
+
+  const { data: bundlesData = [] } = useQuery({
+    queryKey: ["bundles"],
+    queryFn: getBundles,
+    staleTime: 5 * 60_000,
+  });
 
   const categories = useMemo(
     () => [
@@ -321,6 +329,64 @@ export default function Home() {
           </Row>
         </Container>
       </section>
+
+      {/* Featured Service Kits / Maintenance Bundles Strip */}
+      {bundlesData.length > 0 && (
+        <section className="py-4 py-md-5 bg-white border-top border-bottom">
+          <Container fluid="xl" className="px-3 px-md-4">
+            <div className="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+              <div>
+                <div className="section-eyebrow">{t("bundles.homeEyebrow")}</div>
+                <h2 className="h3 fw-bold mb-0">{t("bundles.homeTitle")}</h2>
+              </div>
+              <Link to="/bundles" className="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                {t("bundles.viewAll")} <BsArrowRight className="ms-1" />
+              </Link>
+            </div>
+
+            <Row className="g-3 g-md-4">
+              {bundlesData.slice(0, 3).map((b) => {
+                const bf = formatVehicleFitment(b);
+                return (
+                  <Col key={b.id} md={6} lg={4}>
+                    <Link to="/bundles" className="text-decoration-none d-block h-100">
+                      <div className="surface-card tile-hover p-4 h-100 d-flex flex-column">
+                        <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                          <span className="badge bg-danger rounded-pill fw-bold">
+                            {t("bundles.savePercent", { percent: b.discountPercent })}
+                          </span>
+                          <span className="small text-muted">
+                            {b.totalItems} {b.totalItems === 1 ? t("common.item") : t("common.items")}
+                          </span>
+                        </div>
+                        <h3 className="h6 fw-bold mb-1">{b.name}</h3>
+                        <div className="small text-muted mb-3">
+                          {bf || t("vehicle.universalFit")}
+                        </div>
+                        <div className="mt-auto d-flex align-items-baseline justify-content-between gap-2 pt-2 border-top">
+                          <div className="d-flex align-items-baseline gap-2">
+                            <span className="fw-bold fs-5 text-primary tabular-nums">
+                              {formatMoney(b.bundlePrice, lang)}
+                            </span>
+                            {b.originalTotal > b.bundlePrice && (
+                              <span className="text-muted text-decoration-line-through small tabular-nums">
+                                {formatMoney(b.originalTotal, lang)}
+                              </span>
+                            )}
+                          </div>
+                          <span className="small fw-semibold text-primary">
+                            <BsArrowRight />
+                          </span>
+                        </div>
+                      </div>
+                    </Link>
+                  </Col>
+                );
+              })}
+            </Row>
+          </Container>
+        </section>
+      )}
 
       {/* Recently Viewed */}
       <section className="pb-4">

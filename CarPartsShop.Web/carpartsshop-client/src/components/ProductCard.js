@@ -15,12 +15,14 @@ import { formatMoney, formatVehicleFitment } from "../utilities/format";
 import { useI18n } from "../context/I18nContext";
 import { useWishlist } from "../context/WishlistContext";
 import { useCompare } from "../context/CompareContext";
+import { useGarage } from "../context/GarageContext";
 import { translateCategoryName } from "../i18n/translations";
 
 function ProductCard({ product, onAdd, staggerIndex = 0 }) {
   const { t, lang } = useI18n();
   const { has, toggle } = useWishlist();
   const { has: inCompare, toggle: toggleCompare, isFull: compareFull, max: compareMax } = useCompare();
+  const { activeVehicle, checkFitment } = useGarage();
 
   const id = product.id ?? product.Id;
   const name = product.name ?? product.Name ?? "Auto Part";
@@ -37,6 +39,7 @@ function ProductCard({ product, onAdd, staggerIndex = 0 }) {
   const outOfStock = hasStockField && stockRaw <= 0;
   const lowStock = hasStockField && stockRaw > 0 && stockRaw <= 5;
   const fitment = useMemo(() => formatVehicleFitment(product), [product]);
+  const garageMatch = useMemo(() => checkFitment(product), [checkFitment, product]);
   const isSaved = has(id);
   const isComparing = inCompare(id);
 
@@ -187,15 +190,30 @@ function ProductCard({ product, onAdd, staggerIndex = 0 }) {
           {name}
         </Link>
 
-        {/* Vehicle Compatibility Badge */}
+        {/* Vehicle Compatibility Badge (smart garage-aware when active vehicle is set) */}
         <div className="mt-1 mb-2">
-          <span
-            className={`vehicle-fit-badge${fitment ? " is-specific" : " is-universal"}`}
-            title={fitment || t("vehicle.universalFit")}
-          >
-            <BsCarFront size={11} className="flex-shrink-0" />
-            <span>{fitment || t("common.universal")}</span>
-          </span>
+          {activeVehicle && garageMatch === "fits" ? (
+            <span className="vehicle-fit-badge is-garage-fit">
+              <BsCarFront size={11} className="flex-shrink-0" />
+              <span>{t("garage.fitsYour", { make: activeVehicle.make, model: activeVehicle.model })}</span>
+            </span>
+          ) : activeVehicle && garageMatch === "mismatch" ? (
+            <span
+              className="vehicle-fit-badge is-garage-mismatch"
+              title={fitment || t("garage.differentModel")}
+            >
+              <BsCarFront size={11} className="flex-shrink-0" />
+              <span>{t("garage.differentModel")}</span>
+            </span>
+          ) : (
+            <span
+              className={`vehicle-fit-badge${fitment ? " is-specific" : " is-universal"}`}
+              title={fitment || t("vehicle.universalFit")}
+            >
+              <BsCarFront size={11} className="flex-shrink-0" />
+              <span>{fitment || t("vehicle.universalFit")}</span>
+            </span>
+          )}
         </div>
 
         <div className="product-card-footer">

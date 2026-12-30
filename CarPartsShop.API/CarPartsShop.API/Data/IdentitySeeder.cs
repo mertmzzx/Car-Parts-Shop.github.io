@@ -628,6 +628,93 @@ namespace CarPartsShop.API.Data
 
                 await db.SaveChangesAsync();
             }
+
+            // Seed 4 realistic demo service kits / maintenance bundles (only when PartBundles is empty)
+            if (!await db.PartBundles.AnyAsync())
+            {
+                var partsBySku = await db.Parts.AsNoTracking().ToDictionaryAsync(p => p.Sku, p => p.Id, StringComparer.OrdinalIgnoreCase);
+                var now = DateTime.UtcNow;
+
+                var bundleSeeds = new[]
+                {
+                    new
+                    {
+                        Name = "BMW 3 Series Brake Service Kit",
+                        Slug = "bmw-3-series-brake-service-kit",
+                        Desc = "Complete front ceramic brake pads, vented discs, and a Mahle oil filter for routine BMW 3 Series servicing.",
+                        Discount = 12,
+                        Make = (string?)"BMW",
+                        Model = (string?)"3 Series",
+                        YearFrom = (int?)2012,
+                        YearTo = (int?)2019,
+                        Items = new[] { ("BRK-001", 1), ("BRK-002", 2), ("ENG-OF-200", 1) }
+                    },
+                    new
+                    {
+                        Name = "Audi A4 Maintenance Kit",
+                        Slug = "audi-a4-maintenance-kit",
+                        Desc = "Keep your Audi A4 running tight with rear brake pads, timing chain kit, and forged lower control arm.",
+                        Discount = 10,
+                        Make = (string?)"Audi",
+                        Model = (string?)"A4",
+                        YearFrom = (int?)2015,
+                        YearTo = (int?)2022,
+                        Items = new[] { ("BRK-102", 1), ("ENG-TC-300", 1), ("SUS-CA-210", 1) }
+                    },
+                    new
+                    {
+                        Name = "VW Golf Electrical & Lighting Kit",
+                        Slug = "vw-golf-electrical-lighting-kit",
+                        Desc = "High-torque starter motor paired with inline fuel filter and front brake caliper for Volkswagen Golf.",
+                        Discount = 10,
+                        Make = (string?)"Volkswagen",
+                        Model = (string?)"Golf",
+                        YearFrom = (int?)2013,
+                        YearTo = (int?)2020,
+                        Items = new[] { ("ELE-STA-040", 1), ("FLT-FF-070", 1), ("BRK-201", 1) }
+                    },
+                    new
+                    {
+                        Name = "Universal Essentials Kit",
+                        Slug = "universal-essentials-kit",
+                        Desc = "Universal reliability pack featuring a 60Ah Varta battery, LED H7 upgrade pair, and spare halogen H7 bulbs.",
+                        Discount = 15,
+                        Make = (string?)null,
+                        Model = (string?)null,
+                        YearFrom = (int?)null,
+                        YearTo = (int?)null,
+                        Items = new[] { ("ELE-BAT-060", 1), ("LGT-H7-055", 2), ("LGT-H7-LED", 1) }
+                    }
+                };
+
+                foreach (var b in bundleSeeds)
+                {
+                    var bundleItems = new List<PartBundleItem>();
+                    foreach (var (sku, qty) in b.Items)
+                    {
+                        if (partsBySku.TryGetValue(sku, out var partId))
+                            bundleItems.Add(new PartBundleItem { PartId = partId, Quantity = qty });
+                    }
+                    if (bundleItems.Count == 0) continue;
+
+                    db.PartBundles.Add(new PartBundle
+                    {
+                        Name = b.Name,
+                        Slug = b.Slug,
+                        Description = b.Desc,
+                        DiscountPercent = b.Discount,
+                        VehicleMake = b.Make,
+                        VehicleModel = b.Model,
+                        VehicleYearFrom = b.YearFrom,
+                        VehicleYearTo = b.YearTo,
+                        IsActive = true,
+                        CreatedAt = now,
+                        Items = bundleItems
+                    });
+                }
+
+                await db.SaveChangesAsync();
+            }
         }
     }
 }

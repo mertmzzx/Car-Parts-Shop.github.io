@@ -2937,3 +2937,202 @@ select::-ms-expand {
   color: #fff;
   border-color: var(--ssp-primary);
 }
+
+/* ==========================================================================
+   Wave 3: Instant Search, My Garage, Smart Fitment Badges, Bundles, Track Order
+   ========================================================================== */
+
+/* Header Instant Search Dropdown */
+.header-search-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 260px;
+}
+.search-instant-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  min-width: 280px;
+  z-index: 1050;
+  background: var(--ssp-surface);
+  border: 1px solid var(--ssp-border);
+  border-radius: var(--ssp-radius-md);
+  box-shadow: var(--ssp-shadow-lg);
+  overflow: hidden;
+  animation: fadeIn 0.14s ease;
+}
+.search-instant-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--ssp-border);
+  transition: background var(--ssp-duration-fast) ease;
+}
+.search-instant-item:hover {
+  background: var(--ssp-surface-muted);
+}
+.search-instant-thumb {
+  width: 40px;
+  height: 32px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid var(--ssp-border);
+  flex-shrink: 0;
+  background: var(--ssp-surface-muted);
+}
+.search-instant-title {
+  color: var(--ssp-text);
+}
+.search-instant-all {
+  display: block;
+  text-align: center;
+  padding: 0.55rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ssp-primary);
+  background: var(--ssp-surface-soft);
+}
+.search-instant-all:hover {
+  background: var(--ssp-primary-soft);
+}
+@media (max-width: 991.98px) {
+  .header-search-wrap {
+    max-width: 100%;
+  }
+  .search-instant-dropdown {
+    position: static;
+    min-width: 0;
+    margin-top: 0.35rem;
+    box-shadow: var(--ssp-shadow-sm);
+  }
+}
+
+/* Header Active Garage Vehicle Pill */
+.garage-header-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.32rem 0.68rem;
+  border-radius: var(--ssp-radius-pill);
+  background: var(--ssp-success-soft);
+  border: 1px solid rgba(5, 150, 105, 0.28);
+  color: var(--ssp-success) !important;
+  font-size: 0.74rem;
+  font-weight: 700;
+  transition: transform var(--ssp-duration-fast) ease, background var(--ssp-duration-fast) ease;
+}
+.garage-header-pill:hover {
+  background: rgba(5, 150, 105, 0.18);
+  transform: translateY(-1px);
+}
+
+/* Smart Garage Fitment Badges */
+.vehicle-fit-badge.is-garage-fit {
+  background: rgba(5, 150, 105, 0.12);
+  color: #047857;
+  border: 1px solid rgba(5, 150, 105, 0.28);
+}
+.vehicle-fit-badge.is-garage-mismatch {
+  background: rgba(245, 158, 11, 0.13);
+  color: #b45309;
+  border: 1px solid rgba(245, 158, 11, 0.32);
+}
+.pd-compat-row.is-garage-fit {
+  background: rgba(5, 150, 105, 0.1);
+  border-color: rgba(5, 150, 105, 0.32);
+  color: #047857;
+}
+.pd-compat-row.is-garage-mismatch {
+  background: rgba(245, 158, 11, 0.1);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #b45309;
+}
+[data-theme="dark"] .vehicle-fit-badge.is-garage-fit,
+[data-theme="dark"] .pd-compat-row.is-garage-fit {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.16);
+}
+[data-theme="dark"] .vehicle-fit-badge.is-garage-mismatch,
+[data-theme="dark"] .pd-compat-row.is-garage-mismatch {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.16);
+}
+
+/* My Garage Vehicle Cards */
+.garage-vehicle-card {
+  padding: 1.15rem 1.25rem;
+  border-radius: var(--ssp-radius-md);
+  border: 1px solid var(--ssp-border);
+  background: var(--ssp-surface-soft);
+  transition: border-color var(--ssp-duration-fast) ease, box-shadow var(--ssp-duration-fast) ease;
+}
+.garage-vehicle-card.is-default {
+  border-color: var(--ssp-primary);
+  box-shadow: 0 0 0 3px var(--ssp-primary-ring);
+}
+
+/* Service Kits / Bundles Cards */
+.bundle-card {
+  background: var(--ssp-surface);
+  border: 1px solid var(--ssp-border);
+  border-radius: var(--ssp-radius-lg);
+  padding: 1.5rem;
+  box-shadow: var(--ssp-shadow-xs);
+  transition: transform var(--ssp-duration-base) var(--ssp-ease), box-shadow var(--ssp-duration-base) var(--ssp-ease);
+}
+.bundle-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--ssp-shadow-md);
+}
+.bundle-item-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--ssp-radius-sm);
+  background: var(--ssp-surface-soft);
+  border: 1px solid var(--ssp-border);
+  transition: border-color var(--ssp-duration-fast) ease;
+}
+.bundle-item-row:hover {
+  border-color: var(--ssp-primary);
+}
+.bundle-item-thumb {
+  width: 48px;
+  height: 38px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid var(--ssp-border);
+  flex-shrink: 0;
+}
+.bundle-item-name {
+  color: var(--ssp-text);
+}
+
+/* Order Tracking History Timeline */
+.track-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding-left: 0.5rem;
+  border-left: 2px solid var(--ssp-border);
+  margin-left: 0.35rem;
+}
+.track-history-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding-left: 0.75rem;
+}
+.track-history-dot {
+  position: absolute;
+  left: -13px;
+  top: 5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--ssp-surface);
+}

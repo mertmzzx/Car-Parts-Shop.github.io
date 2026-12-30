@@ -86,3 +86,32 @@ export async function getOrderById(id) {
   const { data } = await api.get(`/api/orders/${id}`);
   return normalizeOrder(data);
 }
+
+/** Public order tracking: GET /api/orders/track?orderId={id}&email={email} */
+export async function trackOrder({ orderId, email }) {
+  const { data } = await api.get("/api/orders/track", {
+    params: {
+      orderId: String(orderId || "").trim(),
+      email: String(email || "").trim(),
+    },
+  });
+  return {
+    orderId: data?.orderId ?? data?.OrderId ?? orderId,
+    status: String(data?.status ?? data?.Status ?? "").trim(),
+    createdAt: data?.createdAt ?? data?.CreatedAt ?? null,
+    estimatedDelivery: data?.estimatedDelivery ?? data?.EstimatedDelivery ?? null,
+    itemCount: Number(data?.itemCount ?? data?.ItemCount ?? 0),
+    subtotal: Number(data?.subtotal ?? data?.Subtotal ?? 0),
+    discountAmount: Number(data?.discountAmount ?? data?.DiscountAmount ?? 0),
+    total: Number(data?.total ?? data?.Total ?? 0),
+    paymentMethod: String(data?.paymentMethod ?? data?.PaymentMethod ?? "").trim(),
+    shippingCity: String(data?.shippingCity ?? data?.ShippingCity ?? "").trim(),
+    history: (Array.isArray(data?.history ?? data?.History) ? (data.history ?? data.History) : []).map(
+      (h) => ({
+        status: String(h?.status ?? h?.Status ?? "").trim(),
+        note: String(h?.note ?? h?.Note ?? "").trim(),
+        createdAt: h?.createdAt ?? h?.CreatedAt ?? null,
+      })
+    ),
+  };
+}

@@ -20,6 +20,9 @@ namespace CarPartsShop.API.Data
         public DbSet<ProductReview> ProductReviews => Set<ProductReview>();
         public DbSet<WishlistItem> WishlistItems => Set<WishlistItem>();
         public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
+        public DbSet<GarageVehicle> GarageVehicles => Set<GarageVehicle>();
+        public DbSet<PartBundle> PartBundles => Set<PartBundle>();
+        public DbSet<PartBundleItem> PartBundleItems => Set<PartBundleItem>();
 
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -153,6 +156,43 @@ namespace CarPartsShop.API.Data
                 e.Property(x => x.MinOrderAmount).HasColumnType("decimal(18,2)");
                 e.HasIndex(x => x.Code).IsUnique();
                 e.HasIndex(x => x.IsActive);
+            });
+
+            // GarageVehicle
+            modelBuilder.Entity<GarageVehicle>(e =>
+            {
+                e.Property(x => x.UserId).IsRequired();
+                e.Property(x => x.Nickname).IsRequired().HasMaxLength(80);
+                e.Property(x => x.Make).IsRequired().HasMaxLength(80);
+                e.Property(x => x.Model).IsRequired().HasMaxLength(100);
+                e.Property(x => x.Engine).HasMaxLength(80);
+                e.Property(x => x.Vin).HasMaxLength(17);
+                e.HasIndex(x => x.UserId);
+            });
+
+            // PartBundle & PartBundleItem
+            modelBuilder.Entity<PartBundle>(e =>
+            {
+                e.Property(x => x.Name).IsRequired().HasMaxLength(120);
+                e.Property(x => x.Slug).IsRequired().HasMaxLength(120);
+                e.Property(x => x.Description).HasMaxLength(500);
+                e.Property(x => x.VehicleMake).HasMaxLength(80);
+                e.Property(x => x.VehicleModel).HasMaxLength(100);
+                e.HasIndex(x => x.Slug).IsUnique();
+                e.HasIndex(x => x.IsActive);
+
+                e.HasMany(b => b.Items)
+                    .WithOne(i => i.Bundle!)
+                    .HasForeignKey(i => i.BundleId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<PartBundleItem>(e =>
+            {
+                e.HasOne(i => i.Part)
+                    .WithMany()
+                    .HasForeignKey(i => i.PartId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
             // OrderItem
