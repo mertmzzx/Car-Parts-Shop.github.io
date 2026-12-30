@@ -15,6 +15,7 @@ export async function getProducts({
   make = "",
   model = "",
   year = null,
+  brand = "",
   sort = "newest",
 } = {}) {
   const params = {
@@ -29,6 +30,7 @@ export async function getProducts({
   if (make && make.trim()) params.make = make.trim();
   if (model && model.trim()) params.model = model.trim();
   if (year != null && year !== "") params.year = Number(year);
+  if (brand && brand.trim()) params.brand = brand.trim();
   if (sort) params.sort = sort;
 
   const res = await api.get(PRODUCTS_PATH, { params });
@@ -165,4 +167,29 @@ export async function subscribeNewsletter(email) {
     email: data?.email ?? data?.Email ?? email,
     subscribed: Boolean(data?.subscribed ?? data?.Subscribed ?? true),
   };
+}
+
+/** GET /api/parts/brands -> [{ name, partCount, inStockCount, averageRating }] */
+export async function getBrands() {
+  const { data } = await api.get(`${PRODUCTS_PATH}/brands`);
+  const list = Array.isArray(data) ? data : (data?.items ?? []);
+  return list
+    .map((b) => ({
+      name: String(b?.name ?? b?.Name ?? "").trim(),
+      partCount: Number(b?.partCount ?? b?.PartCount ?? 0),
+      inStockCount: Number(b?.inStockCount ?? b?.InStockCount ?? 0),
+      averageRating: Number(b?.averageRating ?? b?.AverageRating ?? 0),
+    }))
+    .filter((b) => b.name);
+}
+
+/** POST /api/contact body { name, email, subject?, message } -> 201 */
+export async function submitContactMessage({ name, email, subject, message }) {
+  const { data } = await api.post("/api/contact", {
+    name: String(name || "").trim(),
+    email: String(email || "").trim(),
+    subject: String(subject || "").trim(),
+    message: String(message || "").trim(),
+  });
+  return data;
 }

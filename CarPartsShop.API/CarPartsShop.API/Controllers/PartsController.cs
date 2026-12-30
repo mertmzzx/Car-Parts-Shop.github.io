@@ -40,6 +40,7 @@ namespace CarPartsShop.API.Controllers
             [FromQuery] string? make,
             [FromQuery] string? model,
             [FromQuery] int? year,
+            [FromQuery] string? brand,
             [FromQuery] string? sort, // name|price|price_desc|newest
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 10,
@@ -69,6 +70,7 @@ namespace CarPartsShop.API.Controllers
                 query = query.Where(p => p.Price <= maxPrice.Value);
 
             query = PartQueryHelper.ApplyVehicleFilter(query, make, model, year);
+            query = PartQueryHelper.ApplyBrandFilter(query, brand);
 
             query = sort?.ToLowerInvariant() switch
             {
@@ -119,6 +121,41 @@ namespace CarPartsShop.API.Controllers
                 total,
                 items
             });
+        }
+
+        [AllowAnonymous]
+        [HttpGet("brands")]
+        public async Task<IActionResult> GetBrands(CancellationToken ct)
+        {
+            var rows = await _db.Parts
+                .AsNoTracking()
+                .Where(p => p.Brand != null && p.Brand != "")
+                .Select(p => new
+                {
+                    Brand = p.Brand!,
+                    p.QuantityInStock,
+                    ReviewRatings = p.Reviews.Select(r => r.Rating).ToList()
+                })
+                .ToListAsync(ct);
+
+            var brands = rows
+                .GroupBy(r => r.Brand.Trim(), StringComparer.OrdinalIgnoreCase)
+                .Select(g =>
+                {
+                    var allRatings = g.SelectMany(x => x.ReviewRatings).ToList();
+                    return new
+                    {
+                        name = g.First().Brand.Trim(),
+                        partCount = g.Count(),
+                        inStockCount = g.Count(x => x.QuantityInStock > 0),
+                        averageRating = allRatings.Count > 0 ? Math.Round(allRatings.Average(), 2) : 0.0
+                    };
+                })
+                .OrderByDescending(b => b.partCount)
+                .ThenBy(b => b.name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            return Ok(brands);
         }
 
         [AllowAnonymous]

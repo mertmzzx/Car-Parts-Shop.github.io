@@ -27,6 +27,7 @@ namespace CarPartsShop.API.Data
         public DbSet<StockAlert> StockAlerts => Set<StockAlert>();
         public DbSet<ReturnRequest> ReturnRequests => Set<ReturnRequest>();
         public DbSet<NewsletterSubscriber> NewsletterSubscribers => Set<NewsletterSubscriber>();
+        public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
 
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -256,6 +257,19 @@ namespace CarPartsShop.API.Data
                 e.Property(x => x.Email).IsRequired().HasMaxLength(200);
                 e.Property(x => x.SubscribedAt).IsRequired();
                 e.HasIndex(x => x.Email).IsUnique();
+            });
+
+            // ContactMessage
+            modelBuilder.Entity<ContactMessage>(e =>
+            {
+                e.Property(x => x.Name).IsRequired().HasMaxLength(120);
+                e.Property(x => x.Email).IsRequired().HasMaxLength(200);
+                e.Property(x => x.Subject).IsRequired().HasMaxLength(160);
+                e.Property(x => x.Message).IsRequired().HasMaxLength(2000);
+                e.Property(x => x.Status).IsRequired().HasMaxLength(20);
+                e.Property(x => x.CreatedAt).IsRequired();
+                e.HasIndex(x => x.Status);
+                e.HasIndex(x => x.CreatedAt);
             });
 
             // OrderItem

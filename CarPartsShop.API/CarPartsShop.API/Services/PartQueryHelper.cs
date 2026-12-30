@@ -33,5 +33,14 @@ namespace CarPartsShop.API.Services
 
             return query;
         }
+
+        public static IQueryable<Part> ApplyBrandFilter(IQueryable<Part> query, string? brand)
+        {
+            if (string.IsNullOrWhiteSpace(brand))
+                return query;
+
+            var brandLower = brand.Trim().ToLower();
+            return query.Where(p => p.Brand != null && p.Brand.ToLower() == brandLower);
+        }
     }
 }

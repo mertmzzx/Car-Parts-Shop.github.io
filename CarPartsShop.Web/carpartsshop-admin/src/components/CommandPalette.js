@@ -9,6 +9,7 @@ import {
   FiTag,
   FiLayers,
   FiRotateCcw,
+  FiMail,
   FiFileText,
   FiUsers,
   FiSun,
@@ -102,6 +103,15 @@ export default function CommandPalette({ open, onClose }) {
         keywords: "returns rma refunds рекламации връщане възстановяване",
         Icon: FiRotateCcw,
         run: () => navigate("/returns"),
+      },
+      {
+        id: "nav-inbox",
+        group: navGroup,
+        label: t("nav.inbox"),
+        hint: "/inbox",
+        keywords: "inbox contact messages support email съобщения контакти запитвания",
+        Icon: FiMail,
+        run: () => navigate("/inbox"),
       },
     ];
 

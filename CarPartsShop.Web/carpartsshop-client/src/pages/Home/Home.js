@@ -28,6 +28,7 @@ import VehicleSelectorBar from "../../components/VehicleSelector";
 import RecentlyViewedStrip from "../../components/RecentlyViewedStrip";
 import RecentActivityStrip from "../../components/RecentActivityStrip";
 import DealsOfTheDay from "../../components/DealsOfTheDay";
+import BrandsGrid from "../../components/BrandsGrid";
 
 export default function Home() {
   const navigate = useNavigate();
@@ -375,6 +376,9 @@ export default function Home() {
           </Row>
         </Container>
       </section>
+
+      {/* Trusted Brands Showcase Grid */}
+      <BrandsGrid />
 
       {/* Featured Service Kits / Maintenance Bundles Strip */}
       {bundlesData.length > 0 && (

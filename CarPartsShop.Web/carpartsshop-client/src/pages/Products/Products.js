@@ -35,6 +35,7 @@ export default function Products() {
   const initialMake = searchParams.get("make") || "";
   const initialModel = searchParams.get("model") || "";
   const initialYear = searchParams.get("year") || "";
+  const initialBrand = searchParams.get("brand") || "";
 
   const allCatsRef = useRef(new Map());
   const [allCategories, setAllCategories] = useState([]);
@@ -49,6 +50,7 @@ export default function Products() {
   const [make, setMake] = useState(initialMake);
   const [model, setModel] = useState(initialModel);
   const [year, setYear] = useState(initialYear);
+  const [brand, setBrand] = useState(initialBrand);
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [committedMin, setCommittedMin] = useState(null);
@@ -65,6 +67,7 @@ export default function Products() {
     const makeParam = searchParams.get("make") || "";
     const modelParam = searchParams.get("model") || "";
     const yearParam = searchParams.get("year") || "";
+    const brandParam = searchParams.get("brand") || "";
 
     setCategoryId(numCat);
     setSearch(textTerm);
@@ -72,6 +75,7 @@ export default function Products() {
     setMake(makeParam);
     setModel(modelParam);
     setYear(yearParam);
+    setBrand(brandParam);
     setPage(1);
   }, [searchParams]);
 
@@ -87,6 +91,7 @@ export default function Products() {
       make,
       model,
       year,
+      brand,
       sort,
     },
   ];
@@ -109,6 +114,7 @@ export default function Products() {
         make,
         model,
         year: year ? Number(year) : null,
+        brand,
         sort,
       }),
     placeholderData: (prev) => prev,
@@ -204,6 +210,7 @@ export default function Products() {
     !!make ||
     !!model ||
     !!year ||
+    !!brand ||
     committedMin !== null ||
     committedMax !== null ||
     sort !== "newest";
@@ -276,6 +283,7 @@ export default function Products() {
     setMake("");
     setModel("");
     setYear("");
+    setBrand("");
     setMinPrice("");
     setMaxPrice("");
     setCommittedMin(null);
@@ -498,6 +506,22 @@ export default function Products() {
                     <span className="filter-pill">
                       {selectedCategoryName}
                       <button type="button" onClick={() => handleSelectCategory(null)} aria-label="Clear category">
+                        ×
+                      </button>
+                    </span>
+                  )}
+                  {brand && (
+                    <span className="filter-pill">
+                      {t("specs.brand")}: {brand}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBrand("");
+                          setPage(1);
+                          updateParams({ brand: null });
+                        }}
+                        aria-label="Clear brand"
+                      >
                         ×
                       </button>
                     </span>

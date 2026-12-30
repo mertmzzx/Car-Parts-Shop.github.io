@@ -9,9 +9,12 @@ import {
   BsCheckCircleFill,
 } from "react-icons/bs";
 import { useI18n } from "../../context/I18nContext";
+import { useToast } from "../../context/ToastContext";
+import { submitContactMessage } from "../../services/productService";
 
 export default function Contact() {
   const { t } = useI18n();
+  const toast = useToast();
   const [form, setForm] = useState({ name: "", email: "", subject: "", message: "" });
   const [sending, setSending] = useState(false);
   const [ok, setOk] = useState(false);
@@ -31,11 +34,13 @@ export default function Contact() {
 
     setSending(true);
     try {
-      await new Promise((r) => setTimeout(r, 700));
+      await submitContactMessage(form);
       setOk(true);
+      toast.success(t("contact.success"));
       setForm({ name: "", email: "", subject: "", message: "" });
-    } catch {
-      setErr(t("contact.sendError"));
+    } catch (err) {
+      const msg = err?.response?.data?.message || err?.response?.data || t("contact.sendError");
+      setErr(typeof msg === "string" ? msg : t("contact.sendError"));
     } finally {
       setSending(false);
     }

@@ -55,6 +55,7 @@ describe("i18n translations (en / bg)", () => {
       "bundles",
       "logs",
       "returns",
+      "inbox",
       "palette",
       "shortcuts",
     ];

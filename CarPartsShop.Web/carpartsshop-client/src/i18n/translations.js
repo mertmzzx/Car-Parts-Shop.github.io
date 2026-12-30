@@ -831,6 +831,10 @@ export const translations = {
       invalid: "Please enter a valid email address.",
       error: "Could not subscribe right now. Please try again.",
     },
+    brands: {
+      eyebrow: "Verified manufacturers",
+      title: "Trusted Brands",
+    },
   },
   bg: {
     common: {
@@ -1664,6 +1668,10 @@ export const translations = {
       toast: "Абонирахте се за бюлетина на Silver Star!",
       invalid: "Моля, въведете валиден имейл адрес.",
       error: "Неуспешен абонамент. Опитайте отново.",
+    },
+    brands: {
+      eyebrow: "Доказани производители",
+      title: "Доверени марки",
     },
   },
 };
