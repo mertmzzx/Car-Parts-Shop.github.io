@@ -22,9 +22,11 @@ import {
   FiX,
   FiPrinter,
   FiStar,
+  FiDownload,
 } from "react-icons/fi";
 import http from "../api/http";
 import { useI18n } from "../i18n/I18nContext";
+import { downloadCsv } from "../utilities/csv";
 import ConfirmModal from "../components/ConfirmModal";
 import ToastBar, { useToasts } from "../components/ToastBar";
 
@@ -345,6 +347,32 @@ export default function Orders() {
     window.print();
   };
 
+  const handleExportCsv = () => {
+    if (!filteredOrders.length) {
+      notify(t("common.exportEmpty"), "warning");
+      return;
+    }
+    const columns = [
+      { key: "id", label: t("orders.colOrderId") },
+      { key: "customerName", label: t("orders.colCustomer") },
+      { key: "customerEmail", label: t("auth.emailLabel") },
+      { key: "customerPhone", label: "Phone" },
+      { key: "deliveryAddress", label: t("orders.deliveryAddressLabel") },
+      { key: "status", label: t("orders.colStatus"), format: (v) => t(`status.${v}`) || v },
+      {
+        key: "items",
+        label: t("orders.colItems"),
+        format: (items) => (items || []).reduce((sum, i) => sum + Number(i.quantity || 0), 0),
+      },
+      { key: "subtotal", label: t("common.subtotal"), format: (v) => Number(v || 0).toFixed(2) },
+      { key: "tax", label: t("common.tax"), format: (v) => Number(v || 0).toFixed(2) },
+      { key: "total", label: `${t("orders.colTotal")} (EUR)`, format: (v) => Number(v || 0).toFixed(2) },
+      { key: "createdAt", label: t("orders.colPlaced") },
+    ];
+    downloadCsv(`orders-${new Date().toISOString().slice(0, 10)}.csv`, columns, filteredOrders);
+    notify(t("common.exportedCsv", { count: filteredOrders.length }), "success");
+  };
+
   return (
     <div className="adm-page-enter">
       <ToastBar toasts={toasts} onDismiss={dismiss} />
@@ -354,16 +382,28 @@ export default function Orders() {
           <h1 className="adm-page-title">{t("orders.title")}</h1>
           <p className="adm-page-subtitle">{t("orders.subtitle")}</p>
         </div>
-        <Button
-          variant="outline-secondary"
-          size="sm"
-          className="d-inline-flex align-items-center gap-2 bg-white"
-          onClick={loadOrders}
-          disabled={loading}
-        >
-          <FiRefreshCw size={14} className={loading ? "spin-slow" : ""} aria-hidden="true" />
-          <span>{t("common.refresh")}</span>
-        </Button>
+        <div className="d-flex gap-2 flex-wrap">
+          <Button
+            variant="outline-secondary"
+            size="sm"
+            className="d-inline-flex align-items-center gap-2 adm-btn-surface"
+            onClick={handleExportCsv}
+            disabled={loading || filteredOrders.length === 0}
+          >
+            <FiDownload size={14} aria-hidden="true" />
+            <span>{t("common.exportCsv")}</span>
+          </Button>
+          <Button
+            variant="outline-secondary"
+            size="sm"
+            className="d-inline-flex align-items-center gap-2 adm-btn-surface"
+            onClick={loadOrders}
+            disabled={loading}
+          >
+            <FiRefreshCw size={14} className={loading ? "spin-slow" : ""} aria-hidden="true" />
+            <span>{t("common.refresh")}</span>
+          </Button>
+        </div>
       </div>
 
       {error && (

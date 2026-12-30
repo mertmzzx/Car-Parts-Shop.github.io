@@ -18,6 +18,7 @@ import { useCart } from "../../context/CartContext";
 import { useAuth } from "../../context/AuthContext";
 import { useI18n } from "../../context/I18nContext";
 import { formatMoney } from "../../utilities/format";
+import VirtualCardPreview from "../../components/VirtualCardPreview";
 
 const emptyOverride = {
   firstName: "",
@@ -43,6 +44,7 @@ export default function Checkout() {
   const [override, setOverride] = useState(emptyOverride);
   const [shipping, setShipping] = useState("Standard");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [demoCard, setDemoCard] = useState({ name: "", number: "", expiry: "", cvv: "" });
   const [placing, setPlacing] = useState(false);
   const [redirectingStripe, setRedirectingStripe] = useState(false);
   const [error, setError] = useState("");
@@ -116,7 +118,12 @@ export default function Checkout() {
     setPlacing(true);
     setError("");
 
-    const selectedMethod = paymentMethod === "Stripe" && stripeEnabled ? "Stripe" : "Cash";
+    const selectedMethod =
+      paymentMethod === "Stripe" && stripeEnabled
+        ? "Stripe"
+        : paymentMethod === "DemoCard"
+        ? "DemoCard"
+        : "Cash";
 
     try {
       const res = await placeOrder({
@@ -495,6 +502,48 @@ export default function Checkout() {
                       </div>
                     </div>
                   </label>
+                )}
+
+                <label
+                  htmlFor="pmDemoCard"
+                  className={`option-card d-block${paymentMethod === "DemoCard" ? " is-selected" : ""}`}
+                >
+                  <div className="d-flex align-items-start gap-2">
+                    <input
+                      className="form-check-input mt-1"
+                      type="radio"
+                      id="pmDemoCard"
+                      name="paymentMethod"
+                      value="DemoCard"
+                      checked={paymentMethod === "DemoCard"}
+                      onChange={(e) => setPaymentMethod(e.target.value)}
+                    />
+                    <div className="flex-grow-1">
+                      <div className="d-flex flex-wrap align-items-center gap-2">
+                        <BsCreditCard2Front className="text-primary" size={16} />
+                        <span className="fw-semibold">{t("checkout.demoCardTitle")}</span>
+                        <Badge bg="warning" text="dark" pill className="fw-semibold" style={{ fontSize: "0.68rem" }}>
+                          {t("checkout.demoBadge")}
+                        </Badge>
+                      </div>
+                      <div className="small text-muted mt-1">{t("checkout.demoCardDesc")}</div>
+                    </div>
+                  </div>
+                </label>
+
+                {paymentMethod === "DemoCard" && (
+                  <VirtualCardPreview
+                    card={demoCard}
+                    onChange={setDemoCard}
+                    onFillTest={() =>
+                      setDemoCard({
+                        name: "ALEX PETROV",
+                        number: "4242 4242 4242 4242",
+                        expiry: "12/28",
+                        cvv: "123",
+                      })
+                    }
+                  />
                 )}
 
                 <label

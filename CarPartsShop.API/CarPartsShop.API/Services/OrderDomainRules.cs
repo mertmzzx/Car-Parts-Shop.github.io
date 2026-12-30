@@ -43,5 +43,20 @@ namespace CarPartsShop.API.Services
 
         public static decimal CalculateNonCancelledRevenue(IEnumerable<Order> orders) =>
             Math.Round(orders.Where(o => o.Status != OrderStatus.Cancelled).Sum(o => o.Total), 2);
+
+        public static bool IsSupportedPaymentMethod(string paymentMethod) =>
+            string.Equals(paymentMethod, "Cash", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(paymentMethod, "DemoCard", StringComparison.OrdinalIgnoreCase);
+
+        public static bool IsDemoCardPayment(string paymentMethod) =>
+            string.Equals(paymentMethod, "DemoCard", StringComparison.OrdinalIgnoreCase);
+
+        public static string BuildDemoCardHistoryNote(string? referenceCode = null)
+        {
+            var code = string.IsNullOrWhiteSpace(referenceCode)
+                ? Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()
+                : referenceCode.Trim().ToUpperInvariant();
+            return $"Simulated card payment approved (ref: SIM-{code} — demo mode, no real charge).";
+        }
     }
 }

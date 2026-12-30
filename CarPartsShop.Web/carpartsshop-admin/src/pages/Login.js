@@ -13,6 +13,7 @@ import {
 import { useAuth } from "../auth/AuthContext";
 import { useI18n } from "../i18n/I18nContext";
 import LanguageSwitcher from "../components/LanguageSwitcher";
+import ThemeToggle from "../components/ThemeToggle";
 
 export default function Login() {
   const { login, logout, loading, user } = useAuth();
@@ -124,6 +125,7 @@ export default function Login() {
       {/* Right Sign-In Pane */}
       <main className="adm-auth-form-pane position-relative">
         <div className="adm-auth-lang-corner">
+          <ThemeToggle />
           <LanguageSwitcher />
         </div>
 

@@ -5,6 +5,7 @@ import { FiStar, FiEye, FiEyeOff, FiArrowRight, FiShield } from "react-icons/fi"
 import http from "../api/http";
 import { useI18n } from "../i18n/I18nContext";
 import LanguageSwitcher from "../components/LanguageSwitcher";
+import ThemeToggle from "../components/ThemeToggle";
 
 function getPasswordStrength(pw = "", t) {
   let score = 0;
@@ -132,6 +133,7 @@ export default function Register() {
 
       <main className="adm-auth-form-pane position-relative">
         <div className="adm-auth-lang-corner">
+          <ThemeToggle />
           <LanguageSwitcher />
         </div>
 

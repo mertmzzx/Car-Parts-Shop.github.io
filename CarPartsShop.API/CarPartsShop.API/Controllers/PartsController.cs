@@ -90,9 +90,17 @@ namespace CarPartsShop.API.Controllers
                     VehicleMake = p.VehicleMake,
                     VehicleModel = p.VehicleModel,
                     VehicleYearFrom = p.VehicleYearFrom,
-                    VehicleYearTo = p.VehicleYearTo
+                    VehicleYearTo = p.VehicleYearTo,
+                    Brand = p.Brand,
+                    OemNumber = p.OemNumber,
+                    WarrantyMonths = p.WarrantyMonths,
+                    ReviewCount = p.Reviews.Count,
+                    AverageRating = p.Reviews.Select(r => (double?)r.Rating).Average() ?? 0.0
                 })
                 .ToListAsync(ct);
+
+            foreach (var item in items)
+                item.AverageRating = Math.Round(item.AverageRating, 2);
 
             Response.Headers["X-Total-Count"] = total.ToString();
 
@@ -230,13 +238,19 @@ namespace CarPartsShop.API.Controllers
                     VehicleMake = p.VehicleMake,
                     VehicleModel = p.VehicleModel,
                     VehicleYearFrom = p.VehicleYearFrom,
-                    VehicleYearTo = p.VehicleYearTo
+                    VehicleYearTo = p.VehicleYearTo,
+                    Brand = p.Brand,
+                    OemNumber = p.OemNumber,
+                    WarrantyMonths = p.WarrantyMonths,
+                    ReviewCount = p.Reviews.Count,
+                    AverageRating = p.Reviews.Select(r => (double?)r.Rating).Average() ?? 0.0
                 })
                 .FirstOrDefaultAsync(ct);
 
             if (part == null)
                 return NotFound();
 
+            part.AverageRating = Math.Round(part.AverageRating, 2);
             return Ok(part);
         }
 
@@ -254,6 +268,8 @@ namespace CarPartsShop.API.Controllers
                 return BadRequest("QuantityInStock cannot be negative.");
             if (dto.VehicleYearFrom.HasValue && dto.VehicleYearTo.HasValue && dto.VehicleYearFrom > dto.VehicleYearTo)
                 return BadRequest("VehicleYearFrom cannot be greater than VehicleYearTo.");
+            if (dto.WarrantyMonths.HasValue && (dto.WarrantyMonths < 0 || dto.WarrantyMonths > 120))
+                return BadRequest("WarrantyMonths must be between 0 and 120.");
 
             var category = await _db.Categories
                 .AsNoTracking()
@@ -288,7 +304,10 @@ namespace CarPartsShop.API.Controllers
                 VehicleMake = string.IsNullOrWhiteSpace(dto.VehicleMake) ? null : dto.VehicleMake.Trim(),
                 VehicleModel = string.IsNullOrWhiteSpace(dto.VehicleModel) ? null : dto.VehicleModel.Trim(),
                 VehicleYearFrom = dto.VehicleYearFrom,
-                VehicleYearTo = dto.VehicleYearTo
+                VehicleYearTo = dto.VehicleYearTo,
+                Brand = string.IsNullOrWhiteSpace(dto.Brand) ? null : dto.Brand.Trim(),
+                OemNumber = string.IsNullOrWhiteSpace(dto.OemNumber) ? null : dto.OemNumber.Trim(),
+                WarrantyMonths = dto.WarrantyMonths
             };
 
             _db.Parts.Add(part);
@@ -310,7 +329,12 @@ namespace CarPartsShop.API.Controllers
                 VehicleMake = part.VehicleMake,
                 VehicleModel = part.VehicleModel,
                 VehicleYearFrom = part.VehicleYearFrom,
-                VehicleYearTo = part.VehicleYearTo
+                VehicleYearTo = part.VehicleYearTo,
+                Brand = part.Brand,
+                OemNumber = part.OemNumber,
+                WarrantyMonths = part.WarrantyMonths,
+                AverageRating = 0.0,
+                ReviewCount = 0
             };
 
             return CreatedAtAction(nameof(GetPartById), new { id = part.Id }, result);
@@ -326,6 +350,8 @@ namespace CarPartsShop.API.Controllers
                 return BadRequest("QuantityInStock cannot be negative.");
             if (dto.VehicleYearFrom.HasValue && dto.VehicleYearTo.HasValue && dto.VehicleYearFrom > dto.VehicleYearTo)
                 return BadRequest("VehicleYearFrom cannot be greater than VehicleYearTo.");
+            if (dto.WarrantyMonths.HasValue && (dto.WarrantyMonths < 0 || dto.WarrantyMonths > 120))
+                return BadRequest("WarrantyMonths must be between 0 and 120.");
 
             var part = await _db.Parts.FindAsync(new object[] { id }, ct);
             if (part == null)
@@ -348,6 +374,9 @@ namespace CarPartsShop.API.Controllers
             part.VehicleModel = string.IsNullOrWhiteSpace(dto.VehicleModel) ? null : dto.VehicleModel.Trim();
             part.VehicleYearFrom = dto.VehicleYearFrom;
             part.VehicleYearTo = dto.VehicleYearTo;
+            part.Brand = string.IsNullOrWhiteSpace(dto.Brand) ? null : dto.Brand.Trim();
+            part.OemNumber = string.IsNullOrWhiteSpace(dto.OemNumber) ? null : dto.OemNumber.Trim();
+            part.WarrantyMonths = dto.WarrantyMonths;
 
             try
             {

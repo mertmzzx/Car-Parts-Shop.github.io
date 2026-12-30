@@ -5,6 +5,7 @@ import {
   BsPerson,
   BsBoxSeam,
   BsGeoAlt,
+  BsHeart,
   BsBoxArrowRight,
 } from "react-icons/bs";
 import { useAuth } from "../../context/AuthContext";
@@ -51,6 +52,9 @@ export default function AccountLayout() {
               </Nav.Link>
               <Nav.Link as={NavLink} to="/account/orders" className="text-nowrap">
                 <BsBoxSeam size={16} /> {t("account.orders")}
+              </Nav.Link>
+              <Nav.Link as={NavLink} to="/account/wishlist" className="text-nowrap">
+                <BsHeart size={16} /> {t("nav.wishlist")}
               </Nav.Link>
               <Nav.Link as={NavLink} to="/account/addresses" className="text-nowrap">
                 <BsGeoAlt size={16} /> {t("account.addresses")}

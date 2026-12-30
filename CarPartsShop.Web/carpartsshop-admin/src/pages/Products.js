@@ -20,10 +20,13 @@ import {
   FiRefreshCw,
   FiUploadCloud,
   FiInfo,
+  FiDownload,
+  FiStar,
 } from "react-icons/fi";
 import { FaCarSide } from "react-icons/fa";
 import { useAuth } from "../auth/AuthContext";
 import { useI18n } from "../i18n/I18nContext";
+import { downloadCsv } from "../utilities/csv";
 import http from "../api/http";
 import ProductThumb from "../components/ProductThumb";
 import ConfirmModal from "../components/ConfirmModal";
@@ -82,6 +85,11 @@ function mapProduct(p) {
     vehicleModel: p.vehicleModel ?? p.VehicleModel ?? "",
     vehicleYearFrom: p.vehicleYearFrom ?? p.VehicleYearFrom ?? null,
     vehicleYearTo: p.vehicleYearTo ?? p.VehicleYearTo ?? null,
+    brand: p.brand ?? p.Brand ?? "",
+    oemNumber: p.oemNumber ?? p.OemNumber ?? "",
+    warrantyMonths: p.warrantyMonths ?? p.WarrantyMonths ?? null,
+    averageRating: Number(p.averageRating ?? p.AverageRating ?? 0),
+    reviewCount: Number(p.reviewCount ?? p.ReviewCount ?? 0),
   };
 }
 
@@ -128,6 +136,9 @@ export default function Products() {
     vehicleModel: "",
     vehicleYearFrom: "",
     vehicleYearTo: "",
+    brand: "",
+    oemNumber: "",
+    warrantyMonths: "",
   });
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -239,6 +250,12 @@ export default function Products() {
       vehicleModel: product?.vehicleModel ?? "",
       vehicleYearFrom: product?.vehicleYearFrom ? String(product.vehicleYearFrom) : "",
       vehicleYearTo: product?.vehicleYearTo ? String(product.vehicleYearTo) : "",
+      brand: product?.brand ?? "",
+      oemNumber: product?.oemNumber ?? "",
+      warrantyMonths:
+        product?.warrantyMonths !== null && product?.warrantyMonths !== undefined
+          ? String(product.warrantyMonths)
+          : "",
     });
     setShowModal(true);
   };
@@ -312,8 +329,10 @@ export default function Products() {
 
     const yearFromRaw = formState.vehicleYearFrom.trim();
     const yearToRaw = formState.vehicleYearTo.trim();
+    const warrantyRaw = formState.warrantyMonths.trim();
     const vehicleYearFrom = yearFromRaw ? Number(yearFromRaw) : null;
     const vehicleYearTo = yearToRaw ? Number(yearToRaw) : null;
+    const warrantyMonths = warrantyRaw ? Number(warrantyRaw) : null;
 
     const payload = {
       name: formState.name.trim(),
@@ -327,6 +346,9 @@ export default function Products() {
       vehicleModel: formState.vehicleModel.trim() || null,
       vehicleYearFrom: Number.isInteger(vehicleYearFrom) ? vehicleYearFrom : null,
       vehicleYearTo: Number.isInteger(vehicleYearTo) ? vehicleYearTo : null,
+      brand: formState.brand.trim() || null,
+      oemNumber: formState.oemNumber.trim() || null,
+      warrantyMonths: Number.isInteger(warrantyMonths) ? warrantyMonths : null,
     };
 
     if (!payload.name || (!editingProduct && !payload.sku)) {
@@ -356,6 +378,13 @@ export default function Products() {
       setFormError(t("products.validationYears"));
       return;
     }
+    if (
+      warrantyRaw &&
+      (!Number.isInteger(warrantyMonths) || warrantyMonths < 0 || warrantyMonths > 120)
+    ) {
+      setFormError(t("products.validationWarranty"));
+      return;
+    }
 
     setSaving(true);
     try {
@@ -373,6 +402,9 @@ export default function Products() {
           vehicleModel: payload.vehicleModel,
           vehicleYearFrom: payload.vehicleYearFrom,
           vehicleYearTo: payload.vehicleYearTo,
+          brand: payload.brand,
+          oemNumber: payload.oemNumber,
+          warrantyMonths: payload.warrantyMonths,
         });
         setProducts((prev) =>
           prev.map((p) =>
@@ -390,6 +422,9 @@ export default function Products() {
                   vehicleModel: payload.vehicleModel || "",
                   vehicleYearFrom: payload.vehicleYearFrom,
                   vehicleYearTo: payload.vehicleYearTo,
+                  brand: payload.brand || "",
+                  oemNumber: payload.oemNumber || "",
+                  warrantyMonths: payload.warrantyMonths,
                 }
               : p
           )
@@ -431,6 +466,37 @@ export default function Products() {
     }
   };
 
+  const handleExportCsv = () => {
+    if (!products.length) {
+      notify(t("common.exportEmpty"), "warning");
+      return;
+    }
+    const columns = [
+      { key: "id", label: t("common.id") },
+      { key: "name", label: t("products.colProduct") },
+      { key: "sku", label: t("products.colSku") },
+      { key: "brand", label: t("products.fieldBrand") },
+      { key: "oemNumber", label: t("products.fieldOem") },
+      {
+        key: "categoryName",
+        label: t("products.colCategory"),
+        format: (v, row) => v || categoryMap[String(row.categoryId)] || "",
+      },
+      {
+        key: "vehicleMake",
+        label: t("products.colCompatibility"),
+        format: (_, row) => formatCompatibility(row, t("common.universal")).label,
+      },
+      { key: "warrantyMonths", label: t("products.fieldWarranty") },
+      { key: "averageRating", label: t("products.colRating"), format: (v) => Number(v || 0).toFixed(2) },
+      { key: "reviewCount", label: t("nav.reviews") },
+      { key: "price", label: `${t("products.colPrice")} (EUR)`, format: (v) => Number(v || 0).toFixed(2) },
+      { key: "quantityInStock", label: t("products.colStock") },
+    ];
+    downloadCsv(`products-${new Date().toISOString().slice(0, 10)}.csv`, columns, products);
+    notify(t("common.exportedCsv", { count: products.length }), "success");
+  };
+
   return (
     <div className="adm-page-enter">
       <ToastBar toasts={toasts} onDismiss={dismiss} />
@@ -441,11 +507,21 @@ export default function Products() {
           <p className="adm-page-subtitle">{t("products.subtitle")}</p>
         </div>
 
-        <div className="d-flex gap-2">
+        <div className="d-flex gap-2 flex-wrap">
           <Button
             variant="outline-secondary"
             size="sm"
-            className="d-inline-flex align-items-center gap-2 bg-white"
+            className="d-inline-flex align-items-center gap-2 adm-btn-surface"
+            onClick={handleExportCsv}
+            disabled={loading || products.length === 0}
+          >
+            <FiDownload size={14} aria-hidden="true" />
+            <span>{t("common.exportCsv")}</span>
+          </Button>
+          <Button
+            variant="outline-secondary"
+            size="sm"
+            className="d-inline-flex align-items-center gap-2 adm-btn-surface"
             onClick={loadProducts}
             disabled={loading}
           >
@@ -542,6 +618,7 @@ export default function Products() {
                 <th>{t("products.colSku")}</th>
                 <th>{t("products.colCategory")}</th>
                 <th>{t("products.colCompatibility")}</th>
+                <th>{t("products.colRating")}</th>
                 <th className="text-end">{t("products.colPrice")}</th>
                 <th>{t("products.colStock")}</th>
                 {(canEdit || isAdmin) && (
@@ -567,6 +644,7 @@ export default function Products() {
                     <td><span className="adm-skeleton" style={{ width: 80, height: 20 }} /></td>
                     <td><span className="adm-skeleton" style={{ width: 100, height: 20 }} /></td>
                     <td><span className="adm-skeleton" style={{ width: 110, height: 20, borderRadius: 999 }} /></td>
+                    <td><span className="adm-skeleton" style={{ width: 68, height: 18 }} /></td>
                     <td className="text-end"><span className="adm-skeleton" style={{ width: 62, height: 18 }} /></td>
                     <td><span className="adm-skeleton" style={{ width: 92, height: 24, borderRadius: 999 }} /></td>
                     <td className="text-end"><span className="adm-skeleton" style={{ width: 84, height: 28 }} /></td>
@@ -574,7 +652,7 @@ export default function Products() {
                 ))
               ) : products.length === 0 ? (
                 <tr>
-                  <td colSpan={canEdit || isAdmin ? 7 : 6}>
+                  <td colSpan={canEdit || isAdmin ? 8 : 7}>
                     <div className="adm-empty">
                       <div className="adm-empty-icon"><FiPackage /></div>
                       <div className="adm-empty-title">{t("products.noProductsTitle")}</div>
@@ -601,7 +679,9 @@ export default function Products() {
                             </div>
                             <div className="small text-muted text-truncate" style={{ maxWidth: 250 }}>
                               #{p.id}
-                              {p.description ? ` · ${p.description}` : ""}
+                              {p.brand ? ` · ${p.brand}` : ""}
+                              {p.oemNumber ? ` · OEM: ${p.oemNumber}` : ""}
+                              {!p.brand && !p.oemNumber && p.description ? ` · ${p.description}` : ""}
                             </div>
                           </div>
                         </div>
@@ -624,6 +704,21 @@ export default function Products() {
                           <FaCarSide size={11} aria-hidden="true" />
                           <span>{compat.label}</span>
                         </span>
+                      </td>
+                      <td className="text-nowrap">
+                        {p.reviewCount > 0 ? (
+                          <span className="adm-rating-compact" title={`${p.averageRating.toFixed(2)} / 5`}>
+                            <FiStar size={13} className="adm-star-filled" aria-hidden="true" />
+                            <span className="fw-semibold tabular-nums">
+                              {p.averageRating.toFixed(1)}
+                            </span>
+                            <span className="text-muted small tabular-nums">
+                              {t("products.reviewsCount", { count: p.reviewCount })}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="small text-muted">—</span>
+                        )}
                       </td>
                       <td className="text-end fw-bold tabular-nums">
                         {formatCurrency(p.price)}
@@ -808,6 +903,46 @@ export default function Products() {
                     required
                   />
                 </Form.Group>
+              </Col>
+
+              {/* Product Specifications */}
+              <Col md={12}>
+                <div className="adm-compat-section">
+                  <div className="small fw-semibold mb-2">{t("products.specsHeading")}</div>
+                  <Row className="g-2">
+                    <Col sm={4}>
+                      <Form.Control
+                        size="sm"
+                        value={formState.brand}
+                        onChange={handleField("brand")}
+                        placeholder={t("products.fieldBrandPlaceholder")}
+                        aria-label={t("products.fieldBrand")}
+                      />
+                    </Col>
+                    <Col sm={5}>
+                      <Form.Control
+                        size="sm"
+                        value={formState.oemNumber}
+                        onChange={handleField("oemNumber")}
+                        placeholder={t("products.fieldOemPlaceholder")}
+                        aria-label={t("products.fieldOem")}
+                      />
+                    </Col>
+                    <Col sm={3}>
+                      <Form.Control
+                        size="sm"
+                        type="number"
+                        min="0"
+                        max="120"
+                        step="1"
+                        value={formState.warrantyMonths}
+                        onChange={handleField("warrantyMonths")}
+                        placeholder={t("products.fieldWarrantyPlaceholder")}
+                        aria-label={t("products.fieldWarranty")}
+                      />
+                    </Col>
+                  </Row>
+                </div>
               </Col>
 
               {/* Vehicle Compatibility */}

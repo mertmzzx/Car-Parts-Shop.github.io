@@ -5,16 +5,6 @@ const PAGE_PARAM = "page";
 const SIZE_PARAM = "pageSize";
 const SEARCH_PARAM = "q";
 
-/**
- * List parts (products)
- * Supports:
- * - page, size
- * - search (q)
- * - categoryId
- * - minPrice, maxPrice
- * - make, model, year
- * - sort: "newest" | "name" | "price" | "price_desc"
- */
 export async function getProducts({
   page = 1,
   size = 12,
@@ -52,22 +42,48 @@ export async function getProducts({
 
 export const getParts = getProducts;
 
-/** Single part by id */
 export async function getProductById(id) {
   const { data } = await api.get(`${PRODUCTS_PATH}/${id}`);
   return data;
 }
 
-/**
- * Vehicle fitment options
- * GET /api/parts/vehicles -> { makes, modelsByMake, minYear, maxYear }
- */
 export async function getVehicles() {
   const { data } = await api.get(`${PRODUCTS_PATH}/vehicles`);
   return {
     makes: Array.isArray(data?.makes) ? data.makes : [],
-    modelsByMake: data?.modelsByMake && typeof data.modelsByMake === "object" ? data.modelsByMake : {},
+    modelsByMake:
+      data?.modelsByMake && typeof data.modelsByMake === "object" ? data.modelsByMake : {},
     minYear: Number(data?.minYear) || 1995,
     maxYear: Number(data?.maxYear) || new Date().getFullYear(),
   };
+}
+
+/**
+ * GET /api/parts/{id}/reviews
+ * -> { averageRating, reviewCount, distribution: { "1": n, ..., "5": n }, items: [...] }
+ */
+export async function getPartReviews(partId) {
+  const { data } = await api.get(`${PRODUCTS_PATH}/${partId}/reviews`);
+  return {
+    averageRating: Number(data?.averageRating ?? data?.AverageRating ?? 0),
+    reviewCount: Number(data?.reviewCount ?? data?.ReviewCount ?? 0),
+    distribution: data?.distribution ?? data?.Distribution ?? {},
+    items: Array.isArray(data?.items ?? data?.Items) ? (data.items ?? data.Items) : [],
+  };
+}
+
+/** POST /api/parts/{id}/reviews ({ rating, title, comment }) -> 201 or 409 */
+export async function createPartReview(partId, { rating, title, comment }) {
+  const { data } = await api.post(`${PRODUCTS_PATH}/${partId}/reviews`, {
+    rating: Number(rating),
+    title: title?.trim() || "",
+    comment: comment?.trim() || "",
+  });
+  return data;
+}
+
+/** DELETE /api/parts/{id}/reviews/{reviewId} */
+export async function deletePartReview(partId, reviewId) {
+  const { data } = await api.delete(`${PRODUCTS_PATH}/${partId}/reviews/${reviewId}`);
+  return data;
 }

@@ -38,5 +38,14 @@ namespace CarPartsShop.API.DTOs.Parts
 
         [Range(1900, 2100)]
         public int? VehicleYearTo { get; set; }
+
+        [MaxLength(80)]
+        public string? Brand { get; set; }
+
+        [MaxLength(80)]
+        public string? OemNumber { get; set; }
+
+        [Range(0, 120)]
+        public int? WarrantyMonths { get; set; }
     }
 }

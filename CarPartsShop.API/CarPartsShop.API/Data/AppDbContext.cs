@@ -17,6 +17,8 @@ namespace CarPartsShop.API.Data
         public DbSet<OrderStatusHistory> OrderStatusHistory => Set<OrderStatusHistory>();
         public DbSet<AdminLog> AdminLogs => Set<AdminLog>();
         public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+        public DbSet<ProductReview> ProductReviews => Set<ProductReview>();
+        public DbSet<WishlistItem> WishlistItems => Set<WishlistItem>();
 
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -46,6 +48,8 @@ namespace CarPartsShop.API.Data
 
                 e.Property(x => x.VehicleMake).HasMaxLength(80);
                 e.Property(x => x.VehicleModel).HasMaxLength(100);
+                e.Property(x => x.Brand).HasMaxLength(80);
+                e.Property(x => x.OemNumber).HasMaxLength(80);
 
                 // PostgreSQL system column xmin optimistic concurrency token
                 e.Property<uint>("xmin").IsRowVersion();
@@ -102,6 +106,39 @@ namespace CarPartsShop.API.Data
                 e.HasOne(x => x.User)
                     .WithMany()
                     .HasForeignKey(x => x.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            // ProductReview
+            modelBuilder.Entity<ProductReview>(e =>
+            {
+                e.Property(x => x.UserId).IsRequired();
+                e.Property(x => x.AuthorName).IsRequired().HasMaxLength(120);
+                e.Property(x => x.Title).IsRequired().HasMaxLength(120);
+                e.Property(x => x.Comment).IsRequired().HasMaxLength(1500);
+                e.Property(x => x.CreatedAt).IsRequired();
+
+                e.HasIndex(x => new { x.PartId, x.UserId }).IsUnique();
+                e.HasIndex(x => x.CreatedAt);
+
+                e.HasOne(r => r.Part)
+                    .WithMany(p => p.Reviews)
+                    .HasForeignKey(r => r.PartId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            // WishlistItem
+            modelBuilder.Entity<WishlistItem>(e =>
+            {
+                e.Property(x => x.UserId).IsRequired();
+                e.Property(x => x.CreatedAt).IsRequired();
+
+                e.HasIndex(x => new { x.UserId, x.PartId }).IsUnique();
+                e.HasIndex(x => x.CreatedAt);
+
+                e.HasOne(w => w.Part)
+                    .WithMany()
+                    .HasForeignKey(w => w.PartId)
                     .OnDelete(DeleteBehavior.Cascade);
             });
 

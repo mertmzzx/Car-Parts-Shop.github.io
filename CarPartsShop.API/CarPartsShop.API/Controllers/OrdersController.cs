@@ -289,7 +289,7 @@ namespace CarPartsShop.API.Controllers
             var groupedItems = OrderDomainRules.AggregateItems(dto.Items);
 
             var pm = (dto.PaymentMethod ?? "Cash").Trim();
-            if (!string.Equals(pm, "Cash", StringComparison.OrdinalIgnoreCase))
+            if (!OrderDomainRules.IsSupportedPaymentMethod(pm))
                 return BadRequest("Unsupported payment method.");
 
             var shippingMethod = string.IsNullOrWhiteSpace(dto.ShippingMethod)
@@ -386,7 +386,14 @@ namespace CarPartsShop.API.Controllers
                 Items = orderItems,
                 StatusHistory = new List<OrderStatusHistory>
                 {
-                    new OrderStatusHistory { Status = OrderStatus.Pending, ChangedAt = DateTime.UtcNow }
+                    new OrderStatusHistory
+                    {
+                        Status = OrderStatus.Pending,
+                        ChangedAt = DateTime.UtcNow,
+                        Note = OrderDomainRules.IsDemoCardPayment(pm)
+                            ? OrderDomainRules.BuildDemoCardHistoryNote()
+                            : null
+                    }
                 },
                 ShipFirstName = shipFirst,
                 ShipLastName = shipLast,

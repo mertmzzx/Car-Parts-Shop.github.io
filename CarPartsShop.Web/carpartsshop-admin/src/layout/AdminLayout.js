@@ -4,11 +4,13 @@ import { useAuth } from "../auth/AuthContext";
 import { useI18n } from "../i18n/I18nContext";
 import RoleBadge from "../components/RoleBadge";
 import LanguageSwitcher from "../components/LanguageSwitcher";
+import ThemeToggle from "../components/ThemeToggle";
 import {
   FiGrid,
   FiShoppingBag,
   FiPackage,
   FiUsers,
+  FiMessageSquare,
   FiLogOut,
   FiMenu,
   FiX,
@@ -45,6 +47,7 @@ export default function AdminLayout() {
       { to: "/dashboard", label: t("nav.dashboard"), icon: <FiGrid /> },
       { to: "/orders", label: t("nav.orders"), icon: <FiShoppingBag /> },
       { to: "/products", label: t("nav.products"), icon: <FiPackage /> },
+      { to: "/reviews", label: t("nav.reviews"), icon: <FiMessageSquare /> },
       ...(isAdmin ? [{ to: "/users", label: t("nav.users"), icon: <FiUsers /> }] : []),
     ],
     [isAdmin, t]
@@ -60,6 +63,9 @@ export default function AdminLayout() {
     }
     if (p.startsWith("/products")) {
       return { title: t("nav.products"), section: t("nav.sections.products") };
+    }
+    if (p.startsWith("/reviews")) {
+      return { title: t("nav.reviews"), section: t("nav.sections.reviews") };
     }
     if (p.startsWith("/users")) {
       return { title: t("nav.users"), section: t("nav.sections.users") };
@@ -184,6 +190,7 @@ export default function AdminLayout() {
           </div>
 
           <div className="adm-topbar-right">
+            <ThemeToggle />
             <LanguageSwitcher />
             {user && (
               <div className="adm-topbar-user">

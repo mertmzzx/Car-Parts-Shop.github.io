@@ -1,9 +1,12 @@
 ﻿using CarPartsShop.API.Auth;
+using CarPartsShop.API.Enums;
 using CarPartsShop.API.Models;
 using CarPartsShop.API.Models.Identity;
+using CarPartsShop.API.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using System.Net;
+using System.Security.Cryptography;
 
 namespace CarPartsShop.API.Data
 {
@@ -319,6 +322,266 @@ $@"<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'>
 
             if (updatedVehicles)
                 await db.SaveChangesAsync();
+
+            // Backfill realistic demo specs (Brand, OemNumber, WarrantyMonths) for all seeded parts
+            // only where all 3 fields are null so admin edits are never overwritten.
+            var specDefaults = new Dictionary<string, (string Brand, string Oem, int WarrantyMonths)>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["BRK-001"] = ("Brembo", "34116794300", 24),
+                ["BRK-002"] = ("Bosch", "34116854998", 24),
+                ["BRK-101"] = ("Brembo", "A0074207520", 36),
+                ["BRK-102"] = ("Bosch", "8K0698451A", 24),
+                ["BRK-201"] = ("Valeo", "5G0615123D", 24),
+                ["ENG-OF-100"] = ("Mann-Filter", "04152-YZZA6", 12),
+                ["ENG-OF-200"] = ("Mahle", "11427640862", 12),
+                ["ENG-TB-200"] = ("Bosch", "04L109119A", 24),
+                ["ENG-SP-010"] = ("NGK", "90919-01253", 24),
+                ["ENG-TC-300"] = ("SKF", "06H109158J", 36),
+                ["SUS-003"] = ("Sachs", "A2053204930", 24),
+                ["SUS-STR-110"] = ("Sachs", "31316791551", 36),
+                ["SUS-CA-210"] = ("SKF", "8K0407694S", 24),
+                ["FLT-AF-001"] = ("Mann-Filter", "17801-0T030", 12),
+                ["FLT-CF-050"] = ("Mahle", "A2058350147", 12),
+                ["FLT-FF-070"] = ("Bosch", "5Q0127177", 12),
+                ["ELE-ALT-001"] = ("Valeo", "12317605478", 24),
+                ["ELE-STA-040"] = ("Bosch", "02Z911023H", 24),
+                ["ELE-BAT-060"] = ("Varta", "560408054", 36),
+                ["LGT-H7-055"] = ("Osram", "64210", 12),
+                ["LGT-H7-LED"] = ("Osram", "64210DWX", 24),
+                ["LGT-HL-200"] = ("Valeo", "8W0941043", 24)
+            };
+
+            var partsNeedingSpecs = await db.Parts
+                .Where(p => p.Brand == null && p.OemNumber == null && p.WarrantyMonths == null)
+                .ToListAsync();
+
+            var updatedSpecs = false;
+            foreach (var p in partsNeedingSpecs)
+            {
+                if (specDefaults.TryGetValue(p.Sku, out var spec))
+                {
+                    p.Brand = spec.Brand;
+                    p.OemNumber = spec.Oem;
+                    p.WarrantyMonths = spec.WarrantyMonths;
+                    updatedSpecs = true;
+                }
+            }
+
+            if (updatedSpecs)
+                await db.SaveChangesAsync();
+
+            // Helper to generate a strong random password for non-privileged demo accounts
+            static string GenerateDemoPassword(string? configured)
+            {
+                if (!string.IsNullOrWhiteSpace(configured))
+                    return configured.Trim();
+                var random = Convert.ToBase64String(RandomNumberGenerator.GetBytes(18));
+                return $"Dm!{random}a9";
+            }
+
+            var demoPassword = config["DemoSeed:Password"];
+
+            // Ensure non-privileged simulated demo accounts exist
+            async Task<AppUser> EnsureDemoAccountAsync(string email, string firstName, string lastName, string role)
+            {
+                var existing = await userMgr.FindByEmailAsync(email);
+                if (existing != null)
+                {
+                    if (!await userMgr.IsInRoleAsync(existing, role))
+                        await userMgr.AddToRoleAsync(existing, role);
+                    return existing;
+                }
+
+                var created = new AppUser
+                {
+                    UserName = email,
+                    Email = email,
+                    FirstName = firstName,
+                    LastName = lastName,
+                    EmailConfirmed = true
+                };
+
+                var res = await userMgr.CreateAsync(created, GenerateDemoPassword(demoPassword));
+                if (res.Succeeded)
+                {
+                    await userMgr.AddToRoleAsync(created, role);
+                }
+                else
+                {
+                    logger.LogWarning("Failed to seed demo user {Email}: {Errors}",
+                        email, string.Join("; ", res.Errors.Select(e => e.Description)));
+                }
+                return created;
+            }
+
+            var demoCustomerUser = await EnsureDemoAccountAsync("customer@demo.shop", "Alex", "Mercer", Roles.Customer);
+            await EnsureDemoAccountAsync("sales@demo.shop", "Maya", "Lin", Roles.SalesAssistant);
+
+            var demoCustomer = await db.Customers.FirstOrDefaultAsync(c => c.UserId == demoCustomerUser.Id);
+            if (demoCustomer == null && !string.IsNullOrEmpty(demoCustomerUser.Id))
+            {
+                demoCustomer = new Customer
+                {
+                    UserId = demoCustomerUser.Id,
+                    FirstName = demoCustomerUser.FirstName ?? "Alex",
+                    LastName = demoCustomerUser.LastName ?? "Mercer",
+                    Email = demoCustomerUser.Email ?? "customer@demo.shop",
+                    Phone = "+1 555-0148",
+                    AddressLine1 = "742 Evergreen Terrace",
+                    City = "Austin",
+                    State = "TX",
+                    PostalCode = "78701",
+                    Country = "USA"
+                };
+                db.Customers.Add(demoCustomer);
+                await db.SaveChangesAsync();
+            }
+
+            // Seed ~18 realistic simulated orders across the past 30 days (only when Orders table is empty)
+            if (!await db.Orders.AnyAsync() && demoCustomer != null)
+            {
+                var allParts = await db.Parts.AsNoTracking().ToDictionaryAsync(p => p.Sku, StringComparer.OrdinalIgnoreCase);
+                var now = DateTime.UtcNow;
+
+                var orderTemplates = new[]
+                {
+                    new { DaysAgo = 29, Status = OrderStatus.Delivered, Method = "DemoCard", ShipName = ("Marcus", "Vance"), City = "Denver", State = "CO", Zip = "80202", Items = new[] { ("BRK-001", 2), ("BRK-002", 2) } },
+                    new { DaysAgo = 27, Status = OrderStatus.Delivered, Method = "Cash", ShipName = ("Elena", "Rostova"), City = "Seattle", State = "WA", Zip = "98101", Items = new[] { ("ENG-OF-100", 3), ("ENG-SP-010", 1) } },
+                    new { DaysAgo = 25, Status = OrderStatus.Delivered, Method = "DemoCard", ShipName = ("Liam", "O'Connor"), City = "Chicago", State = "IL", Zip = "60601", Items = new[] { ("SUS-003", 2) } },
+                    new { DaysAgo = 23, Status = OrderStatus.Cancelled, Method = "Cash", ShipName = ("Noah", "Patel"), City = "Miami", State = "FL", Zip = "33101", Items = new[] { ("ELE-ALT-001", 1) } },
+                    new { DaysAgo = 21, Status = OrderStatus.Delivered, Method = "DemoCard", ShipName = ("Sofia", "Martinez"), City = "Phoenix", State = "AZ", Zip = "85001", Items = new[] { ("BRK-101", 1), ("FLT-CF-050", 2) } },
+                    new { DaysAgo = 19, Status = OrderStatus.Delivered, Method = "DemoCard", ShipName = ("Daniel", "Kim"), City = "Boston", State = "MA", Zip = "02108", Items = new[] { ("ENG-TC-300", 1), ("BRK-102", 1) } },
+                    new { DaysAgo = 18, Status = OrderStatus.Delivered, Method = "Cash", ShipName = ("Chloe", "Bennett"), City = "Portland", State = "OR", Zip = "97201", Items = new[] { ("LGT-H7-055", 4), ("FLT-AF-001", 2) } },
+                    new { DaysAgo = 16, Status = OrderStatus.Shipped, Method = "DemoCard", ShipName = ("Lucas", "Fischer"), City = "Atlanta", State = "GA", Zip = "30301", Items = new[] { ("SUS-STR-110", 2), ("ENG-OF-200", 2) } },
+                    new { DaysAgo = 14, Status = OrderStatus.Delivered, Method = "DemoCard", ShipName = ("Amara", "Okafor"), City = "Dallas", State = "TX", Zip = "75201", Items = new[] { ("ELE-BAT-060", 1), ("LGT-H7-LED", 2) } },
+                    new { DaysAgo = 12, Status = OrderStatus.Shipped, Method = "Cash", ShipName = ("Ethan", "Wright"), City = "San Diego", State = "CA", Zip = "92101", Items = new[] { ("BRK-201", 1), ("FLT-FF-070", 2) } },
+                    new { DaysAgo = 10, Status = OrderStatus.Delivered, Method = "DemoCard", ShipName = ("Hannah", "Weber"), City = "Nashville", State = "TN", Zip = "37201", Items = new[] { ("BRK-001", 1), ("ENG-OF-200", 3) } },
+                    new { DaysAgo = 9, Status = OrderStatus.Cancelled, Method = "DemoCard", ShipName = ("Owen", "Brooks"), City = "Detroit", State = "MI", Zip = "48201", Items = new[] { ("LGT-HL-200", 1) } },
+                    new { DaysAgo = 7, Status = OrderStatus.Shipped, Method = "DemoCard", ShipName = ("Zara", "Ali"), City = "Charlotte", State = "NC", Zip = "28201", Items = new[] { ("SUS-CA-210", 1), ("BRK-102", 2) } },
+                    new { DaysAgo = 6, Status = OrderStatus.Processing, Method = "DemoCard", ShipName = ("Ryan", "Cooper"), City = "Minneapolis", State = "MN", Zip = "55401", Items = new[] { ("ENG-TB-200", 2), ("FLT-FF-070", 1) } },
+                    new { DaysAgo = 4, Status = OrderStatus.Shipped, Method = "Cash", ShipName = ("Mia", "Tanaka"), City = "San Jose", State = "CA", Zip = "95101", Items = new[] { ("LGT-H7-LED", 3), ("ENG-SP-010", 2) } },
+                    new { DaysAgo = 3, Status = OrderStatus.Processing, Method = "DemoCard", ShipName = ("Julian", "Ross"), City = "Raleigh", State = "NC", Zip = "27601", Items = new[] { ("BRK-101", 2), ("SUS-003", 1) } },
+                    new { DaysAgo = 1, Status = OrderStatus.Pending, Method = "DemoCard", ShipName = ("Nora", "Lindqvist"), City = "Columbus", State = "OH", Zip = "43004", Items = new[] { ("ELE-STA-040", 1), ("ELE-BAT-060", 1) } },
+                    new { DaysAgo = 0, Status = OrderStatus.Pending, Method = "DemoCard", ShipName = ("Alex", "Mercer"), City = "Austin", State = "TX", Zip = "78701", Items = new[] { ("BRK-001", 1), ("FLT-AF-001", 1), ("LGT-H7-055", 2) } }
+                };
+
+                var refIndex = 1001;
+                foreach (var tpl in orderTemplates)
+                {
+                    var orderItems = new List<OrderItem>();
+                    decimal subtotal = 0m;
+                    foreach (var (sku, qty) in tpl.Items)
+                    {
+                        if (!allParts.TryGetValue(sku, out var part)) continue;
+                        orderItems.Add(new OrderItem
+                        {
+                            PartId = part.Id,
+                            Quantity = qty,
+                            UnitPrice = part.Price
+                        });
+                        subtotal += part.Price * qty;
+                    }
+                    if (orderItems.Count == 0) continue;
+
+                    var tax = Math.Round(subtotal * 0.20m, 2, MidpointRounding.AwayFromZero);
+                    var createdAt = now.AddDays(-tpl.DaysAgo).AddMinutes(-(refIndex % 90));
+
+                    var history = new List<OrderStatusHistory>
+                    {
+                        new OrderStatusHistory
+                        {
+                            Status = OrderStatus.Pending,
+                            ChangedAt = createdAt,
+                            Note = OrderDomainRules.IsDemoCardPayment(tpl.Method)
+                                ? OrderDomainRules.BuildDemoCardHistoryNote($"DEMO{refIndex}")
+                                : null
+                        }
+                    };
+
+                    if (tpl.Status is OrderStatus.Processing or OrderStatus.Shipped or OrderStatus.Delivered)
+                        history.Add(new OrderStatusHistory { Status = OrderStatus.Processing, ChangedAt = createdAt.AddHours(2) });
+                    if (tpl.Status is OrderStatus.Shipped or OrderStatus.Delivered)
+                        history.Add(new OrderStatusHistory { Status = OrderStatus.Shipped, ChangedAt = createdAt.AddHours(18) });
+                    if (tpl.Status == OrderStatus.Delivered)
+                        history.Add(new OrderStatusHistory { Status = OrderStatus.Delivered, ChangedAt = createdAt.AddDays(2) });
+                    if (tpl.Status == OrderStatus.Cancelled)
+                        history.Add(new OrderStatusHistory { Status = OrderStatus.Cancelled, ChangedAt = createdAt.AddHours(4), Note = "Simulated cancellation (demo order)." });
+
+                    db.Orders.Add(new Order
+                    {
+                        CustomerId = demoCustomer.Id,
+                        CreatedAt = createdAt,
+                        Subtotal = subtotal,
+                        Tax = tax,
+                        Total = subtotal + tax,
+                        Status = tpl.Status,
+                        Items = orderItems,
+                        StatusHistory = history,
+                        ShipFirstName = tpl.ShipName.Item1,
+                        ShipLastName = tpl.ShipName.Item2,
+                        ShipAddressLine1 = $"{100 + (refIndex % 800)} Demo Parkway",
+                        ShipCity = tpl.City,
+                        ShipState = tpl.State,
+                        ShipPostalCode = tpl.Zip,
+                        ShipCountry = "USA",
+                        ShipPhone = "+1 555-0199",
+                        ShippingMethod = "Standard",
+                        PaymentMethod = tpl.Method
+                    });
+                    refIndex++;
+                }
+
+                await db.SaveChangesAsync();
+            }
+
+            // Seed ~20 realistic simulated product reviews (only when ProductReviews table is empty)
+            if (!await db.ProductReviews.AnyAsync())
+            {
+                var partsBySku = await db.Parts.AsNoTracking().ToDictionaryAsync(p => p.Sku, p => p.Id, StringComparer.OrdinalIgnoreCase);
+                var now = DateTime.UtcNow;
+
+                var reviewSeeds = new[]
+                {
+                    ("BRK-001", "seed-rev-01", "Marcus Vance", 5, "Silent and strong braking", "Installed on my F30 328i in under an hour. Zero squeal and much less dust than OEM.", true, 26),
+                    ("BRK-001", "seed-rev-02", "Elena Rostova", 5, "Exact OEM fitment", "Clipped right into the factory calipers. Braking feel is progressive and solid.", true, 18),
+                    ("BRK-001", "seed-rev-03", "Daniel Kim", 4, "Great pads for the price", "Very happy after 1,500 miles. Slightly firmer bite once warmed up.", false, 9),
+                    ("BRK-002", "seed-rev-04", "Liam O'Connor", 5, "Smooth rotors, no warping", "Coating kept the hats rust-free and paired seamlessly with ceramic pads.", true, 22),
+                    ("BRK-101", "seed-rev-05", "Sofia Martinez", 5, "Low dust on my C300", "Wheels stay noticeably cleaner and highway stops feel rock solid.", true, 19),
+                    ("BRK-101", "seed-rev-06", "Julian Ross", 4, "Solid daily driver upgrade", "Good stopping power and came with fresh hardware.", true, 4),
+                    ("BRK-102", "seed-rev-07", "Zara Ali", 4, "Reliable rear pads", "Clean packaging and easy swap on the rear axle of my A4.", true, 8),
+                    ("ENG-OF-100", "seed-rev-08", "Hannah Weber", 5, "Top-quality filter media", "Mann-Filter never disappoints. Gasket seals cleanly with no drips.", true, 21),
+                    ("ENG-OF-100", "seed-rev-09", "Chloe Bennett", 5, "Always keep spares on hand", "Bought three for regular Corolla oil changes. Genuine spec.", true, 11),
+                    ("ENG-OF-200", "seed-rev-10", "Owen Brooks", 5, "Clean fit and O-rings included", "Mahle quality matches dealer parts at half the cost.", true, 15),
+                    ("ENG-SP-010", "seed-rev-11", "Mia Tanaka", 5, "Smoother cold starts", "Pre-gapped accurately and engine idles noticeably smoother.", true, 7),
+                    ("ENG-TB-200", "seed-rev-12", "Ryan Cooper", 4, "Good reinforcement", "Teeth profile looks sharp and belt runs quiet after install.", false, 6),
+                    ("ENG-TC-300", "seed-rev-13", "Daniel Kim", 5, "Complete kit saved time", "Every guide and tensioner matched factory torque specs.", true, 14),
+                    ("SUS-003", "seed-rev-14", "Liam O'Connor", 5, "Restored factory ride", "Night and day difference over potholes on my C-Class.", true, 20),
+                    ("SUS-STR-110", "seed-rev-15", "Lucas Fischer", 4, "Quick strut saved hours", "No spring compressor needed. Ride height settled evenly.", true, 13),
+                    ("FLT-AF-001", "seed-rev-16", "Chloe Bennett", 5, "Crisp fit in the airbox", "Direct drop-in replacement. Noticeably cleaner airflow.", true, 16),
+                    ("FLT-CF-050", "seed-rev-17", "Sofia Martinez", 5, "Fresh cabin air immediately", "HEPA pleating is thick and eliminated musty AC smells.", true, 12),
+                    ("ELE-BAT-060", "seed-rev-18", "Amara Okafor", 5, "Strong cold cranking", "Dropped right in and spun the starter instantly at 28F.", true, 10),
+                    ("LGT-H7-055", "seed-rev-19", "Alex Mercer", 4, "Good stock halogen output", "Easy backup bulbs to keep in the glovebox.", true, 5),
+                    ("LGT-H7-LED", "seed-rev-20", "Mia Tanaka", 5, "Clean beam, no canbus errors", "Big visibility boost at night with crisp white color temperature.", true, 3)
+                };
+
+                foreach (var (sku, userId, author, rating, title, comment, verified, daysAgo) in reviewSeeds)
+                {
+                    if (!partsBySku.TryGetValue(sku, out var partId)) continue;
+                    db.ProductReviews.Add(new ProductReview
+                    {
+                        PartId = partId,
+                        UserId = userId,
+                        AuthorName = author,
+                        Rating = rating,
+                        Title = title,
+                        Comment = comment,
+                        VerifiedPurchase = verified,
+                        CreatedAt = now.AddDays(-daysAgo)
+                    });
+                }
+
+                await db.SaveChangesAsync();
+            }
         }
     }
 }

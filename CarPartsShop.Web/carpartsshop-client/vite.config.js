@@ -33,5 +33,23 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
     sourcemap: false,
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("node_modules")) {
+            if (id.includes("react-dom") || id.includes("react-router") || id.includes("/react/")) {
+              return "react-vendor";
+            }
+            if (id.includes("react-bootstrap") || id.includes("bootstrap") || id.includes("@restart")) {
+              return "ui-vendor";
+            }
+            if (id.includes("@tanstack") || id.includes("axios")) {
+              return "data-vendor";
+            }
+          }
+          return undefined;
+        },
+      },
+    },
   },
 });

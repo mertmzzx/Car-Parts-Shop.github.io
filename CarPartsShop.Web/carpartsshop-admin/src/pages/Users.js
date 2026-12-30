@@ -15,10 +15,12 @@ import {
   FiTrash2,
   FiUsers,
   FiRefreshCw,
+  FiDownload,
 } from "react-icons/fi";
 import http from "../api/http";
 import { useAuth } from "../auth/AuthContext";
 import { useI18n } from "../i18n/I18nContext";
+import { downloadCsv } from "../utilities/csv";
 import RoleBadge from "../components/RoleBadge";
 import ConfirmModal from "../components/ConfirmModal";
 import ToastBar, { useToasts } from "../components/ToastBar";
@@ -228,6 +230,26 @@ export default function Users() {
   const firstItem = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const lastItem = Math.min(page * pageSize, total);
 
+  const handleExportCsv = () => {
+    if (!users.length) {
+      notify(t("common.exportEmpty"), "warning");
+      return;
+    }
+    const columns = [
+      { key: "id", label: t("users.colId") },
+      { key: "name", label: t("users.colUser") },
+      { key: "email", label: t("auth.emailLabel") },
+      { key: "role", label: t("users.colRole"), format: (v) => t(`roles.${v}`) || v },
+      {
+        key: "isBlocked",
+        label: t("users.colStatus"),
+        format: (v) => (v ? t("users.blocked") : t("users.active")),
+      },
+    ];
+    downloadCsv(`users-${new Date().toISOString().slice(0, 10)}.csv`, columns, users);
+    notify(t("common.exportedCsv", { count: users.length }), "success");
+  };
+
   return (
     <div className="adm-page-enter">
       <ToastBar toasts={toasts} onDismiss={dismiss} />
@@ -238,16 +260,28 @@ export default function Users() {
           <p className="adm-page-subtitle">{t("users.subtitle")}</p>
         </div>
 
-        <Button
-          variant="outline-secondary"
-          size="sm"
-          className="d-inline-flex align-items-center gap-2 bg-white"
-          onClick={loadUsers}
-          disabled={loading}
-        >
-          <FiRefreshCw size={14} className={loading ? "spin-slow" : ""} aria-hidden="true" />
-          <span>{t("common.refresh")}</span>
-        </Button>
+        <div className="d-flex gap-2 flex-wrap">
+          <Button
+            variant="outline-secondary"
+            size="sm"
+            className="d-inline-flex align-items-center gap-2 adm-btn-surface"
+            onClick={handleExportCsv}
+            disabled={loading || users.length === 0}
+          >
+            <FiDownload size={14} aria-hidden="true" />
+            <span>{t("common.exportCsv")}</span>
+          </Button>
+          <Button
+            variant="outline-secondary"
+            size="sm"
+            className="d-inline-flex align-items-center gap-2 adm-btn-surface"
+            onClick={loadUsers}
+            disabled={loading}
+          >
+            <FiRefreshCw size={14} className={loading ? "spin-slow" : ""} aria-hidden="true" />
+            <span>{t("common.refresh")}</span>
+          </Button>
+        </div>
       </div>
 
       {error && (

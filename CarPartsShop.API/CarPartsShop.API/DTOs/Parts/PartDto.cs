@@ -18,5 +18,12 @@
         public string? VehicleModel { get; set; }
         public int? VehicleYearFrom { get; set; }
         public int? VehicleYearTo { get; set; }
+
+        public string? Brand { get; set; }
+        public string? OemNumber { get; set; }
+        public int? WarrantyMonths { get; set; }
+
+        public double AverageRating { get; set; }
+        public int ReviewCount { get; set; }
     }
 }

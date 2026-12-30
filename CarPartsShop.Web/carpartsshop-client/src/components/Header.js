@@ -3,6 +3,9 @@ import { Navbar, Nav, Container, Dropdown, Form } from "react-bootstrap";
 import { NavLink, Link, useNavigate, useLocation } from "react-router-dom";
 import {
   BsCart3,
+  BsHeart,
+  BsSun,
+  BsMoonStars,
   BsSearch,
   BsStarFill,
   BsPerson,
@@ -13,6 +16,8 @@ import {
 } from "react-icons/bs";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
+import { useWishlist } from "../context/WishlistContext";
+import { useTheme } from "../context/ThemeContext";
 import { useI18n } from "../context/I18nContext";
 
 function getInitials(user) {
@@ -61,6 +66,8 @@ function LangSwitcher({ lang, setLang, ariaLabel, compact = false }) {
 export default function Header() {
   const { isAuthenticated, user, logout } = useAuth();
   const { count } = useCart();
+  const { count: wishlistCount } = useWishlist();
+  const { isDark, toggleTheme } = useTheme();
   const { lang, setLang, t } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
@@ -121,15 +128,30 @@ export default function Header() {
         </Navbar.Brand>
 
         {/* Mobile right controls */}
-        <div className="d-flex align-items-center gap-2 d-lg-none">
-          <LangSwitcher
-            lang={lang}
-            setLang={setLang}
-            ariaLabel={t("nav.languageToggle")}
-            compact
-          />
+        <div className="d-flex align-items-center gap-1 gap-sm-2 d-lg-none">
+          <button
+            type="button"
+            className="header-icon-btn"
+            onClick={toggleTheme}
+            aria-label={t("nav.themeToggle")}
+            title={t("nav.themeToggle")}
+          >
+            {isDark ? <BsSun size={16} /> : <BsMoonStars size={15} />}
+          </button>
+          <Link
+            to="/wishlist"
+            className="header-cart-link"
+            aria-label={t("nav.wishlistLabel", { count: wishlistCount })}
+          >
+            <BsHeart size={16} />
+            {wishlistCount > 0 && (
+              <span key={wishlistCount} className="header-cart-badge wishlist-badge">
+                {wishlistCount > 99 ? "99+" : wishlistCount}
+              </span>
+            )}
+          </Link>
           <Link to="/cart" className="header-cart-link" aria-label={t("nav.cartLabel", { count })}>
-            <BsCart3 size={18} />
+            <BsCart3 size={17} />
             {count > 0 && (
               <span key={count} className="header-cart-badge">
                 {count > 99 ? "99+" : count}
@@ -188,28 +210,63 @@ export default function Header() {
 
           {/* Right controls */}
           <Nav className="align-items-lg-center gap-2 mt-2 mt-lg-0">
-            {/* Desktop Language Switcher */}
-            <div className="d-none d-lg-inline-flex">
+            {/* Mobile Language Switcher inside menu */}
+            <div className="d-flex align-items-center justify-content-between d-lg-none pb-2 mb-1 border-bottom">
+              <span className="small text-muted">{t("nav.languageToggle")}</span>
+              <LangSwitcher
+                lang={lang}
+                setLang={setLang}
+                ariaLabel={t("nav.languageToggle")}
+                compact
+              />
+            </div>
+
+            {/* Desktop controls */}
+            <div className="d-none d-lg-inline-flex align-items-center gap-2">
               <LangSwitcher
                 lang={lang}
                 setLang={setLang}
                 ariaLabel={t("nav.languageToggle")}
               />
-            </div>
 
-            {/* Desktop Cart */}
-            <Link
-              to="/cart"
-              className="header-cart-link d-none d-lg-inline-flex"
-              aria-label={t("nav.cartLabel", { count })}
-            >
-              <BsCart3 size={18} />
-              {count > 0 && (
-                <span key={count} className="header-cart-badge">
-                  {count > 99 ? "99+" : count}
-                </span>
-              )}
-            </Link>
+              <button
+                type="button"
+                className="header-icon-btn"
+                onClick={toggleTheme}
+                aria-label={t("nav.themeToggle")}
+                title={t("nav.themeToggle")}
+              >
+                {isDark ? <BsSun size={17} /> : <BsMoonStars size={16} />}
+              </button>
+
+              <Link
+                to="/wishlist"
+                className="header-cart-link"
+                aria-label={t("nav.wishlistLabel", { count: wishlistCount })}
+                title={t("nav.wishlist")}
+              >
+                <BsHeart size={17} />
+                {wishlistCount > 0 && (
+                  <span key={wishlistCount} className="header-cart-badge wishlist-badge">
+                    {wishlistCount > 99 ? "99+" : wishlistCount}
+                  </span>
+                )}
+              </Link>
+
+              <Link
+                to="/cart"
+                className="header-cart-link"
+                aria-label={t("nav.cartLabel", { count })}
+                title={t("footer.cart")}
+              >
+                <BsCart3 size={18} />
+                {count > 0 && (
+                  <span key={count} className="header-cart-badge">
+                    {count > 99 ? "99+" : count}
+                  </span>
+                )}
+              </Link>
+            </div>
 
             {!isAuthenticated ? (
               <div className="d-flex flex-column flex-lg-row gap-2 w-100 w-lg-auto">
@@ -259,6 +316,9 @@ export default function Header() {
                   </Dropdown.Item>
                   <Dropdown.Item as={Link} to="/account/orders">
                     <BsBoxSeam size={15} /> {t("nav.myOrders")}
+                  </Dropdown.Item>
+                  <Dropdown.Item as={Link} to="/account/wishlist">
+                    <BsHeart size={15} /> {t("nav.wishlist")}
                   </Dropdown.Item>
                   <Dropdown.Item as={Link} to="/account/addresses">
                     <BsGeoAlt size={15} /> {t("nav.addresses")}

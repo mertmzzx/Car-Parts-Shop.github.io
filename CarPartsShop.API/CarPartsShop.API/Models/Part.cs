@@ -38,9 +38,21 @@
 
             public int? VehicleYearTo { get; set; }
 
+            // Product specifications
+            [MaxLength(80)]
+            public string? Brand { get; set; }
+
+            [MaxLength(80)]
+            public string? OemNumber { get; set; }
+
+            [Range(0, 120)]
+            public int? WarrantyMonths { get; set; }
+
             // FK
             [Required]
             public int CategoryId { get; set; }
             public Category? Category { get; set; }
+
+            public ICollection<ProductReview> Reviews { get; set; } = new List<ProductReview>();
         }
     }

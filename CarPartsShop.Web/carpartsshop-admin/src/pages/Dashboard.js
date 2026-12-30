@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Row, Col, Button, Alert } from "react-bootstrap";
+import { Row, Col, Button, Alert, Spinner } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import {
   FiShoppingBag,
@@ -24,6 +24,7 @@ import http from "../api/http";
 import { useAuth } from "../auth/AuthContext";
 import { useI18n } from "../i18n/I18nContext";
 import ProductThumb from "../components/ProductThumb";
+import ToastBar, { useToasts } from "../components/ToastBar";
 
 const STATUS_META = [
   { key: "Pending", color: "#d97706" },
@@ -439,6 +440,7 @@ function TopPartsLeaderboard({ parts, days, formatCurrency, t }) {
 export default function Dashboard() {
   const { user } = useAuth();
   const { t, locale, formatCurrency } = useI18n();
+  const { toasts, notify, dismiss } = useToasts();
   const navigate = useNavigate();
 
   const roles = useMemo(() => (Array.isArray(user?.roles) ? user.roles : []), [user]);
@@ -456,6 +458,8 @@ export default function Dashboard() {
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
 
   const [catalogTotal, setCatalogTotal] = useState(0);
+  const [lowStockParts, setLowStockParts] = useState([]);
+  const [restockingKey, setRestockingKey] = useState(null);
   const [recentOrders, setRecentOrders] = useState([]);
   const [adminLogs, setAdminLogs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -492,10 +496,33 @@ export default function Dashboard() {
         .then((res) => setRecentOrders(Array.isArray(res.data) ? res.data : []))
         .catch(() => failed.push(t("dashboard.itemNames.recentOrders"))),
       http
-        .get("/api/parts", { params: { page: 1, pageSize: 1 } })
+        .get("/api/parts", { params: { page: 1, pageSize: 100 } })
         .then((res) => {
-          const total = Number(res.headers?.["x-total-count"] ?? res.data?.total ?? 0);
-          setCatalogTotal(Number.isFinite(total) ? total : 0);
+          const items = Array.isArray(res.data) ? res.data : res.data?.items ?? [];
+          const headerTotal = Number(res.headers?.["x-total-count"] ?? res.data?.total ?? items.length);
+          setCatalogTotal(Number.isFinite(headerTotal) ? headerTotal : items.length);
+
+          const low = items
+            .map((p) => ({
+              id: p.id ?? p.Id,
+              name: p.name ?? p.Name ?? "",
+              sku: p.sku ?? p.Sku ?? "",
+              description: p.description ?? p.Description ?? "",
+              imageUrl: p.imageUrl ?? p.ImageUrl ?? "",
+              price: Number(p.price ?? p.Price ?? 0),
+              quantityInStock: Number(p.quantityInStock ?? p.QuantityInStock ?? 0),
+              categoryId: Number(p.categoryId ?? p.CategoryId ?? 0),
+              vehicleMake: p.vehicleMake ?? p.VehicleMake ?? null,
+              vehicleModel: p.vehicleModel ?? p.VehicleModel ?? null,
+              vehicleYearFrom: p.vehicleYearFrom ?? p.VehicleYearFrom ?? null,
+              vehicleYearTo: p.vehicleYearTo ?? p.VehicleYearTo ?? null,
+              brand: p.brand ?? p.Brand ?? null,
+              oemNumber: p.oemNumber ?? p.OemNumber ?? null,
+              warrantyMonths: p.warrantyMonths ?? p.WarrantyMonths ?? null,
+            }))
+            .filter((p) => p.quantityInStock <= 10)
+            .sort((a, b) => a.quantityInStock - b.quantityInStock);
+          setLowStockParts(low);
         })
         .catch(() => failed.push(t("dashboard.itemNames.catalogCount"))),
     ];
@@ -533,6 +560,61 @@ export default function Dashboard() {
   const handleRefresh = () => {
     loadDashboard();
     loadAnalytics(analyticsDays);
+  };
+
+  const handleQuickRestock = async (part, delta) => {
+    const busyKey = `${part.id}-${delta}`;
+    const nextStock = part.quantityInStock + delta;
+    setRestockingKey(busyKey);
+    try {
+      await http.put(`/api/parts/${part.id}`, {
+        name: part.name,
+        description: part.description || "",
+        imageUrl: part.imageUrl || null,
+        price: part.price,
+        quantityInStock: nextStock,
+        categoryId: part.categoryId,
+        vehicleMake: part.vehicleMake || null,
+        vehicleModel: part.vehicleModel || null,
+        vehicleYearFrom: part.vehicleYearFrom ?? null,
+        vehicleYearTo: part.vehicleYearTo ?? null,
+        brand: part.brand || null,
+        oemNumber: part.oemNumber || null,
+        warrantyMonths: part.warrantyMonths ?? null,
+      });
+
+      setLowStockParts((prev) =>
+        prev
+          .map((p) => (p.id === part.id ? { ...p, quantityInStock: nextStock } : p))
+          .filter((p) => p.quantityInStock <= 10)
+          .sort((a, b) => a.quantityInStock - b.quantityInStock)
+      );
+
+      if (isAdmin && part.quantityInStock <= 5 && nextStock > 5) {
+        setSummary((prev) => ({
+          ...prev,
+          lowStockCount: Math.max(0, Number(prev.lowStockCount || 0) - 1),
+        }));
+      }
+
+      notify(
+        t("dashboard.lowStockWidget.restockSuccess", {
+          name: part.name,
+          delta,
+          stock: nextStock,
+        }),
+        "success"
+      );
+    } catch (err) {
+      const msg =
+        err?.response?.data?.detail ||
+        err?.response?.data?.message ||
+        err?.message ||
+        "Network error";
+      notify(t("dashboard.lowStockWidget.restockFailed", { error: msg }), "error");
+    } finally {
+      setRestockingKey(null);
+    }
   };
 
   const statusCounts = useMemo(() => {
@@ -656,6 +738,8 @@ export default function Dashboard() {
 
   return (
     <div className="adm-page-enter">
+      <ToastBar toasts={toasts} onDismiss={dismiss} />
+
       {/* Page Header */}
       <div className="adm-page-header">
         <div>
@@ -674,7 +758,7 @@ export default function Dashboard() {
         <Button
           variant="outline-secondary"
           size="sm"
-          className="d-inline-flex align-items-center gap-2 bg-white"
+          className="d-inline-flex align-items-center gap-2 adm-btn-surface"
           onClick={handleRefresh}
           disabled={loading || analyticsLoading}
         >
@@ -926,6 +1010,115 @@ export default function Dashboard() {
                   </div>
                   <FiArrowRight className="adm-quick-action-arrow" />
                 </button>
+              )}
+            </div>
+          </div>
+        </Col>
+      </Row>
+
+      {/* Low Stock Alerts & Quick Restock */}
+      <Row className="g-3 mb-4">
+        <Col xs={12}>
+          <div className="adm-card">
+            <div className="adm-card-header flex-wrap">
+              <div>
+                <h2 className="adm-card-title">
+                  <FiAlertTriangle
+                    size={17}
+                    style={{ color: lowStockParts.length > 0 ? "var(--adm-rose)" : "var(--adm-emerald)" }}
+                    aria-hidden="true"
+                  />
+                  <span>{t("dashboard.lowStockWidget.title")}</span>
+                </h2>
+                <div className="small text-muted mt-1">
+                  {t("dashboard.lowStockWidget.subtitle")}
+                </div>
+              </div>
+              <div className="d-flex align-items-center gap-2">
+                <span className={`adm-pill ${lowStockParts.length > 0 ? "adm-pill-amber" : "adm-pill-emerald"}`}>
+                  <span className="adm-pill-dot" />
+                  {t("dashboard.lowStockWidget.countBadge", { count: lowStockParts.length })}
+                </span>
+                <Button
+                  variant="outline-primary"
+                  size="sm"
+                  className="d-inline-flex align-items-center gap-1"
+                  onClick={() => navigate("/products")}
+                >
+                  <span>{t("dashboard.lowStockWidget.viewCatalog")}</span>
+                  <FiArrowRight size={13} aria-hidden="true" />
+                </Button>
+              </div>
+            </div>
+
+            <div className="adm-card-body">
+              {loading ? (
+                <div className="d-flex flex-column gap-2">
+                  {[0, 1, 2].map((idx) => (
+                    <span key={idx} className="adm-skeleton d-block" style={{ width: "100%", height: 50, borderRadius: 10 }} />
+                  ))}
+                </div>
+              ) : lowStockParts.length === 0 ? (
+                <div className="adm-empty py-3">
+                  <div className="adm-empty-icon" style={{ background: "var(--adm-emerald-soft)", color: "var(--adm-emerald)" }}>
+                    <FiCheckCircle />
+                  </div>
+                  <div className="adm-empty-title">{t("dashboard.lowStockWidget.allGoodTitle")}</div>
+                  <div className="adm-empty-desc">{t("dashboard.lowStockWidget.allGoodDesc")}</div>
+                </div>
+              ) : (
+                <div className="adm-lowstock-grid">
+                  {lowStockParts.slice(0, 8).map((part) => {
+                    const out = part.quantityInStock <= 0;
+                    const busy10 = restockingKey === `${part.id}-10`;
+                    const busy25 = restockingKey === `${part.id}-25`;
+                    const rowBusy = busy10 || busy25;
+                    return (
+                      <div className="adm-lowstock-item" key={part.id}>
+                        <ProductThumb src={part.imageUrl} alt={part.name} size={40} />
+                        <div className="adm-min-w-0 flex-grow-1">
+                          <div className="fw-semibold text-truncate" style={{ fontSize: "0.86rem" }} title={part.name}>
+                            {part.name}
+                          </div>
+                          <div className="d-flex align-items-center gap-2 mt-1 flex-wrap">
+                            <span className="adm-code-chip">{part.sku}</span>
+                            <span
+                              className={`adm-pill ${out ? "adm-pill-rose" : "adm-pill-amber"}`}
+                              style={{ padding: "1px 8px", fontSize: "0.7rem" }}
+                            >
+                              {out
+                                ? t("dashboard.lowStockWidget.outOfStock")
+                                : t("dashboard.lowStockWidget.leftCount", { count: part.quantityInStock })}
+                            </span>
+                          </div>
+                        </div>
+
+                        {isAdmin && (
+                          <div className="d-flex align-items-center gap-1 flex-shrink-0">
+                            <button
+                              type="button"
+                              className="adm-restock-btn"
+                              disabled={rowBusy}
+                              onClick={() => handleQuickRestock(part, 10)}
+                              title={`+10 ${part.name}`}
+                            >
+                              {busy10 ? <Spinner size="sm" animation="border" /> : "+10"}
+                            </button>
+                            <button
+                              type="button"
+                              className="adm-restock-btn is-primary"
+                              disabled={rowBusy}
+                              onClick={() => handleQuickRestock(part, 25)}
+                              title={`+25 ${part.name}`}
+                            >
+                              {busy25 ? <Spinner size="sm" animation="border" /> : "+25"}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </div>
           </div>

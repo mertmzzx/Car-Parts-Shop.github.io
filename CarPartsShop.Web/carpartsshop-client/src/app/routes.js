@@ -1,26 +1,29 @@
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { Routes, Route, useLocation } from "react-router-dom";
+import { Container, Spinner } from "react-bootstrap";
 import ProtectedRoute from "../components/ProtectedRoute";
-
 import Home from "../pages/Home/Home";
-import About from "../pages/Home/About";
-import Contact from "../pages/Home/Contact";
-import Products from "../pages/Products/Products";
-import ProductDetail from "../pages/ProductDetail/ProductDetail";
-import Cart from "../pages/Cart/Cart";
-import Checkout from "../pages/Checkout/Checkout";
-import Login from "../pages/Auth/Login";
-import Register from "../pages/Auth/Register";
-import ForgotPassword from "../pages/Auth/ForgotPassword";
-import ResetPassword from "../pages/Auth/ResetPassword";
-import StatusPage from "../pages/Status/StatusPage";
 
-import AccountLayout from "../pages/Account/AccountLayout";
-import AccountOverview from "../pages/Account/AccountOverview";
-import Profile from "../pages/Account/Profile";
-import Orders from "../pages/Account/Orders";
-import OrderDetail from "../pages/Account/OrderDetail";
-import Addresses from "../pages/Account/Addresses";
+// Lazy-loaded route chunks for lean initial bundle
+const About = lazy(() => import("../pages/Home/About"));
+const Contact = lazy(() => import("../pages/Home/Contact"));
+const Products = lazy(() => import("../pages/Products/Products"));
+const ProductDetail = lazy(() => import("../pages/ProductDetail/ProductDetail"));
+const Wishlist = lazy(() => import("../pages/Wishlist/Wishlist"));
+const Cart = lazy(() => import("../pages/Cart/Cart"));
+const Checkout = lazy(() => import("../pages/Checkout/Checkout"));
+const Login = lazy(() => import("../pages/Auth/Login"));
+const Register = lazy(() => import("../pages/Auth/Register"));
+const ForgotPassword = lazy(() => import("../pages/Auth/ForgotPassword"));
+const ResetPassword = lazy(() => import("../pages/Auth/ResetPassword"));
+const StatusPage = lazy(() => import("../pages/Status/StatusPage"));
+
+const AccountLayout = lazy(() => import("../pages/Account/AccountLayout"));
+const AccountOverview = lazy(() => import("../pages/Account/AccountOverview"));
+const Profile = lazy(() => import("../pages/Account/Profile"));
+const Orders = lazy(() => import("../pages/Account/Orders"));
+const OrderDetail = lazy(() => import("../pages/Account/OrderDetail"));
+const Addresses = lazy(() => import("../pages/Account/Addresses"));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -30,53 +33,71 @@ function ScrollToTop() {
   return null;
 }
 
+function RouteFallback() {
+  return (
+    <Container fluid="xl" className="px-3 px-md-4 py-5">
+      <div className="d-flex flex-column align-items-center justify-content-center py-5 gap-3">
+        <Spinner animation="border" variant="primary" style={{ width: 32, height: 32 }} />
+        <div className="d-flex flex-column gap-2 w-100" style={{ maxWidth: 520 }}>
+          <div className="skeleton skeleton-text lg mx-auto" style={{ width: "45%" }} />
+          <div className="skeleton skeleton-text mx-auto" style={{ width: "75%" }} />
+        </div>
+      </div>
+    </Container>
+  );
+}
+
 export default function RoutesConfig() {
   return (
     <>
       <ScrollToTop />
-      <Routes>
-        {/* Public pages */}
-        <Route path="/" element={<Home />} />
-        <Route path="/products" element={<Products />} />
-        <Route path="/products/:id" element={<ProductDetail />} />
-        <Route path="/about" element={<About />} />
-        <Route path="/contact" element={<Contact />} />
-        <Route path="/cart" element={<Cart />} />
+      <Suspense fallback={<RouteFallback />}>
+        <Routes>
+          {/* Public pages */}
+          <Route path="/" element={<Home />} />
+          <Route path="/products" element={<Products />} />
+          <Route path="/products/:id" element={<ProductDetail />} />
+          <Route path="/wishlist" element={<Wishlist />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/contact" element={<Contact />} />
+          <Route path="/cart" element={<Cart />} />
 
-        <Route
-          path="/checkout"
-          element={
-            <ProtectedRoute roles={["Customer"]}>
-              <Checkout />
-            </ProtectedRoute>
-          }
-        />
+          <Route
+            path="/checkout"
+            element={
+              <ProtectedRoute roles={["Customer"]}>
+                <Checkout />
+              </ProtectedRoute>
+            }
+          />
 
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
-        <Route path="/reset-password" element={<ResetPassword />} />
-        <Route path="/forbidden" element={<StatusPage code="403" variant="forbidden" />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/forbidden" element={<StatusPage code="403" variant="forbidden" />} />
 
-        {/* Account pages (protected) */}
-        <Route
-          path="/account"
-          element={
-            <ProtectedRoute>
-              <AccountLayout />
-            </ProtectedRoute>
-          }
-        >
-          <Route index element={<AccountOverview />} />
-          <Route path="profile" element={<Profile />} />
-          <Route path="orders" element={<Orders />} />
-          <Route path="orders/:id" element={<OrderDetail />} />
-          <Route path="addresses" element={<Addresses />} />
-        </Route>
+          {/* Account pages (protected) */}
+          <Route
+            path="/account"
+            element={
+              <ProtectedRoute>
+                <AccountLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<AccountOverview />} />
+            <Route path="profile" element={<Profile />} />
+            <Route path="orders" element={<Orders />} />
+            <Route path="orders/:id" element={<OrderDetail />} />
+            <Route path="addresses" element={<Addresses />} />
+            <Route path="wishlist" element={<Wishlist />} />
+          </Route>
 
-        {/* Fallback route */}
-        <Route path="*" element={<StatusPage code="404" />} />
-      </Routes>
+          {/* Fallback route */}
+          <Route path="*" element={<StatusPage code="404" />} />
+        </Routes>
+      </Suspense>
     </>
   );
 }

@@ -22,6 +22,7 @@ import { useCart } from "../../context/CartContext";
 import { useI18n } from "../../context/I18nContext";
 import ProductCard from "../../components/ProductCard";
 import VehicleSelectorBar from "../../components/VehicleSelector";
+import RecentlyViewedStrip from "../../components/RecentlyViewedStrip";
 
 export default function Home() {
   const navigate = useNavigate();
@@ -319,6 +320,13 @@ export default function Home() {
                   </Col>
                 ))}
           </Row>
+        </Container>
+      </section>
+
+      {/* Recently Viewed */}
+      <section className="pb-4">
+        <Container fluid="xl" className="px-3 px-md-4">
+          <RecentlyViewedStrip />
         </Container>
       </section>
 
