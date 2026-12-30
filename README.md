@@ -21,18 +21,18 @@
 - **Shopping & Account:**
   - **Wishlist** (`/wishlist`, guest + server sync, *Move All to Cart*).
   - **Promo / Coupon Codes** (`WELCOME10`, `GARAGE15`, `VIP20`), **Free Shipping Progress Bar** (`€150` threshold), **3D Interactive Demo Card (`DemoCard`)** checkout simulator, and optional Stripe Test Mode integration.
-  - **Back-in-Stock Alerts** (*Notify Me*) on out-of-stock parts, **Customer Reviews & Ratings** with verified-purchase badges, **One-Click Reorder**, **Printable / PDF Invoices**, **Public Order Tracking** (`/track`), and **Searchable FAQ** (`/faq`).
+  - **Back-in-Stock Alerts** (*Notify Me*) on out-of-stock parts, **Customer Reviews & Ratings** with verified-purchase badges, **One-Click Reorder**, **Printable / PDF Invoices**, **Return / RMA Requests**, **Loyalty / Rewards Tier Card** (`Bronze` / `Silver` / `Gold` / `Platinum`), **Public Order Tracking** (`/track`), **Recent Orders Activity Strip**, and **Searchable FAQ** (`/faq`).
 
 ### Admin Console (`CarPartsShop.Web/carpartsshop-admin`)
 - **Executive Workspace:** Collapsible dark graphite sidebar, **Dark / Light Mode**, **BG / EN** toggle, **`Ctrl+K` Command Palette**, **`?` Keyboard Shortcuts modal**, and live **API Healthy** indicator dot.
 - **Analytics Dashboard:** Revenue Over Time SVG chart (`7d` / `30d` / `90d`), Order Status Donut, **Order Funnel & Conversion** card, **Category Stock Value** chart, **Top-Selling Parts** leaderboard, **AOV & Inventory Value**, **Low Stock Alerts** (`+10`/`+25` quick restock), **Back-in-Stock Alerts**, one-click **`Simulate Order`** (Demo), and **`Export JSON`** summary report.
-- **Full Management:** Orders (detail modal, status stepper, copy tracking link, printable invoice, CSV), Products (specs, vehicle fitment, inline stock edit, bulk restock/CSV, drag-and-drop image upload abstraction), Users (roles, lock/unlock, CSV), Reviews Moderation (`/reviews`), Promo Codes (`/promos`), Service Bundles (`/bundles`), and Audit Logs (`/logs`, table/timeline view, CSV).
+- **Full Management:** Orders (detail modal, status stepper, copy tracking link, printable invoice, CSV), Products (specs, vehicle fitment, inline stock edit, bulk restock/CSV, drag-and-drop image upload abstraction), Users (roles, lock/unlock, CSV), Reviews Moderation (`/reviews`), Promo Codes (`/promos`), Service Bundles (`/bundles`), Returns & RMA (`/returns`), and Audit Logs (`/logs`, table/timeline view, CSV).
 
 ### Backend API (`CarPartsShop.API`)
 - **Stack:** ASP.NET Core 8 (`net8.0`), Entity Framework Core 9, PostgreSQL 18 (Neon, `aws-eu-central-1`), ASP.NET Identity, JWT + **SHA-256 Refresh Token Rotation**.
 - **Security & Reliability:** Per-IP rate limiting (`429 ProblemDetails`), ownership/role enforcement, atomic stock/order/promo transactions, PostgreSQL `xmin` concurrency tokens, global exception handler, Brotli/Gzip compression, security headers, and `/health` + `/health/ready`.
 - **Integrations (Graceful Fallbacks):** Resend Email (`IEmailService`), S3 / Neon Object Storage (`IFileStorageService` with magic-byte validation), Stripe Test Mode Checkout & HMAC Webhook, Simulated VIN Decoder, Maintenance Schedule Simulator, and Order/Shipping Cost Estimator.
-- **Automated Tests:** `CarPartsShop.API.Tests` (xUnit) — **118+ passing unit & domain tests**, verified automatically in GitHub Actions before deployment.
+- **Automated Tests:** `CarPartsShop.API.Tests` (xUnit) — **161 passing unit & domain tests**, verified automatically in GitHub Actions before deployment.
 
 ---
 
