@@ -10,11 +10,13 @@ import {
   BsTruck,
   BsTag,
   BsX,
+  BsCartPlus,
 } from "react-icons/bs";
 import { useCart } from "../../context/CartContext";
 import { useToast } from "../../context/ToastContext";
 import { useI18n } from "../../context/I18nContext";
 import { validatePromoCode } from "../../services/promoService";
+import { getPartRecommendations } from "../../services/productService";
 import { formatMoney } from "../../utilities/format";
 import { resolveImageUrl, handleImageError } from "../../utilities/image";
 import FreeShippingBar from "../../components/FreeShippingBar";
@@ -25,7 +27,7 @@ const DEMO_PROMO_CODES = ["WELCOME10", "GARAGE15", "VIP20"];
 
 export default function Cart() {
   const navigate = useNavigate();
-  const { items, remove, clear, setQty, count } = useCart();
+  const { items, add, remove, clear, setQty, count } = useCart();
   const toast = useToast();
   const { t, lang } = useI18n();
 
@@ -59,6 +61,20 @@ export default function Cart() {
     enabled: (items || []).length > 0,
     staleTime: 15_000,
   });
+
+  const firstItemId = items?.[0]?.id ?? null;
+
+  const { data: rawRecs = [] } = useQuery({
+    queryKey: ["cart-cross-sell", firstItemId],
+    queryFn: () => getPartRecommendations(firstItemId, 4),
+    enabled: firstItemId != null,
+    staleTime: 2 * 60_000,
+  });
+
+  const crossSell = useMemo(() => {
+    const inCart = new Set((items || []).map((i) => String(i.id)));
+    return rawRecs.filter((r) => !inCart.has(String(r.id ?? r.Id))).slice(0, 3);
+  }, [rawRecs, items]);
 
   const taxRate = 0.0;
   const shipping = estimate?.shippingCost ?? 0;
@@ -262,6 +278,62 @@ export default function Cart() {
               <BsArrowLeft size={14} /> {t("cart.continueShopping")}
             </Button>
           </div>
+
+          {/* Smart Cross-Sell Strip */}
+          {crossSell.length > 0 && (
+            <div className="surface-card p-3 p-md-4 mt-4">
+              <div className="section-eyebrow">{t("cart.crossSellEyebrow")}</div>
+              <h2 className="h5 fw-bold mb-3">{t("cart.crossSellTitle")}</h2>
+              <Row xs={1} sm={3} className="g-3">
+                {crossSell.map((rec) => {
+                  const rid = rec.id ?? rec.Id;
+                  const rname = rec.name ?? rec.Name ?? "Auto Part";
+                  const rprice = Number(rec.price ?? rec.Price ?? 0);
+                  const rcat = rec.categoryName ?? rec.CategoryName ?? "";
+                  const rsku = rec.sku ?? rec.Sku ?? "";
+                  return (
+                    <Col key={rid}>
+                      <div className="cross-sell-card h-100 d-flex flex-column">
+                        <Link to={`/products/${rid}`} className="cross-sell-media">
+                          <img
+                            src={resolveImageUrl(rec.imageUrl ?? rec.ImageUrl, rname, rcat, rsku)}
+                            alt={rname}
+                            onError={handleImageError(rname)}
+                            className="w-100 h-100 object-fit-cover"
+                          />
+                        </Link>
+                        <div className="p-2 d-flex flex-column flex-grow-1">
+                          <Link
+                            to={`/products/${rid}`}
+                            className="fw-semibold small text-truncate-2 cross-sell-title text-decoration-none mb-2"
+                          >
+                            {rname}
+                          </Link>
+                          <div className="mt-auto d-flex align-items-center justify-content-between gap-2">
+                            <span className="fw-bold small text-primary tabular-nums">
+                              {formatMoney(rprice, lang)}
+                            </span>
+                            <Button
+                              type="button"
+                              size="sm"
+                              className="btn-brand rounded-pill px-2 py-1 d-inline-flex align-items-center gap-1"
+                              style={{ fontSize: "0.74rem" }}
+                              onClick={() => {
+                                add(rec, 1);
+                                toast.success(t("toasts.addedToCart", { name: rname }));
+                              }}
+                            >
+                              <BsCartPlus size={12} /> + {t("common.add")}
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    </Col>
+                  );
+                })}
+              </Row>
+            </div>
+          )}
         </Col>
 
         {/* Summary */}

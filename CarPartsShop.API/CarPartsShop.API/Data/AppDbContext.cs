@@ -28,6 +28,7 @@ namespace CarPartsShop.API.Data
         public DbSet<ReturnRequest> ReturnRequests => Set<ReturnRequest>();
         public DbSet<NewsletterSubscriber> NewsletterSubscribers => Set<NewsletterSubscriber>();
         public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
+        public DbSet<PartQuestion> PartQuestions => Set<PartQuestion>();
 
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -270,6 +271,23 @@ namespace CarPartsShop.API.Data
                 e.Property(x => x.CreatedAt).IsRequired();
                 e.HasIndex(x => x.Status);
                 e.HasIndex(x => x.CreatedAt);
+            });
+
+            // PartQuestion
+            modelBuilder.Entity<PartQuestion>(e =>
+            {
+                e.Property(x => x.AuthorName).IsRequired().HasMaxLength(100);
+                e.Property(x => x.Question).IsRequired().HasMaxLength(600);
+                e.Property(x => x.Answer).HasMaxLength(1000);
+                e.Property(x => x.AnsweredBy).HasMaxLength(120);
+                e.Property(x => x.CreatedAt).IsRequired();
+                e.HasIndex(x => x.PartId);
+                e.HasIndex(x => x.CreatedAt);
+
+                e.HasOne(q => q.Part)
+                    .WithMany()
+                    .HasForeignKey(q => q.PartId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
             // OrderItem

@@ -32,7 +32,7 @@
 - **Stack:** ASP.NET Core 8 (`net8.0`), Entity Framework Core 9, PostgreSQL 18 (Neon, `aws-eu-central-1`), ASP.NET Identity, JWT + **SHA-256 Refresh Token Rotation**.
 - **Security & Reliability:** Per-IP rate limiting (`429 ProblemDetails`), ownership/role enforcement, atomic stock/order/promo transactions, PostgreSQL `xmin` concurrency tokens, global exception handler, Brotli/Gzip compression, security headers, and `/health` + `/health/ready`.
 - **Integrations (Graceful Fallbacks):** Resend Email (`IEmailService`), S3 / Neon Object Storage (`IFileStorageService` with magic-byte validation), Stripe Test Mode Checkout & HMAC Webhook, Simulated VIN Decoder, Maintenance Schedule Simulator, and Order/Shipping Cost Estimator.
-- **Automated Tests:** `CarPartsShop.API.Tests` (xUnit) — **161 passing unit & domain tests**, verified automatically in GitHub Actions before deployment.
+- **Automated Tests:** `CarPartsShop.API.Tests` (xUnit — `174` tests) + Client Vitest (`20` tests) + Admin Vitest (`6` tests) = **200 automated tests**, verified automatically in GitHub Actions before every deployment.
 
 ---
 

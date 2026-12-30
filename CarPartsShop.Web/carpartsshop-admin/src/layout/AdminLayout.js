@@ -112,6 +112,7 @@ export default function AdminLayout() {
       { to: "/bundles", label: t("nav.bundles"), icon: <FiLayers /> },
       { to: "/returns", label: t("nav.returns"), icon: <FiRotateCcw /> },
       { to: "/inbox", label: t("nav.inbox"), icon: <FiMail /> },
+      { to: "/questions", label: t("nav.questions"), icon: <FiHelpCircle /> },
       ...(isAdmin
         ? [
             { to: "/users", label: t("nav.users"), icon: <FiUsers /> },
@@ -147,6 +148,9 @@ export default function AdminLayout() {
     }
     if (p.startsWith("/inbox")) {
       return { title: t("nav.inbox"), section: t("nav.sections.inbox") };
+    }
+    if (p.startsWith("/questions")) {
+      return { title: t("nav.questions"), section: t("nav.sections.questions") };
     }
     if (p.startsWith("/users")) {
       return { title: t("nav.users"), section: t("nav.sections.users") };

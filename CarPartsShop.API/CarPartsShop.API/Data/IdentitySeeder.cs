@@ -726,6 +726,40 @@ namespace CarPartsShop.API.Data
 
                 await db.SaveChangesAsync();
             }
+
+            // Seed 6 realistic demo product Q&As (only when PartQuestions table is empty)
+            if (!await db.PartQuestions.AnyAsync())
+            {
+                var partsBySku = await db.Parts.AsNoTracking().ToDictionaryAsync(p => p.Sku, p => p.Id, StringComparer.OrdinalIgnoreCase);
+                var now = DateTime.UtcNow;
+
+                var questionSeeds = new[]
+                {
+                    ("BRK-001", "Martin K.", "Do these ceramic pads include wear sensors for the F30 328i?", "These pads match OEM calipers and include anti-rattle shims; the electronic wear sensor is sold separately.", "sales@demo.shop", 14, 13),
+                    ("BRK-002", "Elena P.", "Are the brake discs sold as a pair or individually?", "Listed price is per single vented disc. We recommend ordering quantity 2 for a full axle replacement.", "sales@demo.shop", 10, 9),
+                    ("ENG-OF-100", "Viktor D.", "Does this filter come with a replacement drain plug crush washer?", "It includes the full housing O-ring seal set. A fresh crush washer should be ordered separately if needed.", "sales@demo.shop", 8, 7),
+                    ("SUS-003", "Georgi S.", "Is a spring compressor required when installing this shock absorber?", "This unit is a gas-charged damper only; reuse your factory springs or consider a quick-strut assembly if available.", "sales@demo.shop", 5, 4),
+                    ("LGT-H7-LED", "Anna M.", "Will these LED bulbs trigger a bulb-out warning on my dashboard?", "They are CANBUS-ready and include built-in decoders compatible with most modern European vehicles.", "sales@demo.shop", 3, 2),
+                    ("ELE-BAT-060", "Nikolay T.", "Is this 60Ah battery AGM or standard lead-acid?", (string?)null, (string?)null, 1, 0)
+                };
+
+                foreach (var (sku, author, question, answer, answeredBy, askedDaysAgo, answeredDaysAgo) in questionSeeds)
+                {
+                    if (!partsBySku.TryGetValue(sku, out var partId)) continue;
+                    db.PartQuestions.Add(new PartQuestion
+                    {
+                        PartId = partId,
+                        AuthorName = author,
+                        Question = question,
+                        Answer = answer,
+                        AnsweredBy = answeredBy,
+                        CreatedAt = now.AddDays(-askedDaysAgo),
+                        AnsweredAt = answer != null ? now.AddDays(-answeredDaysAgo) : null
+                    });
+                }
+
+                await db.SaveChangesAsync();
+            }
         }
     }
 }

@@ -13,6 +13,7 @@ const Promos = lazy(() => import("./pages/Promos"));
 const Bundles = lazy(() => import("./pages/Bundles"));
 const Returns = lazy(() => import("./pages/Returns"));
 const Inbox = lazy(() => import("./pages/Inbox"));
+const Questions = lazy(() => import("./pages/Questions"));
 const Logs = lazy(() => import("./pages/Logs"));
 const Register = lazy(() => import("./pages/Register"));
 
@@ -74,6 +75,7 @@ function App() {
             <Route path="bundles" element={<Bundles />} />
             <Route path="returns" element={<Returns />} />
             <Route path="inbox" element={<Inbox />} />
+            <Route path="questions" element={<Questions />} />
             <Route
               path="logs"
               element={

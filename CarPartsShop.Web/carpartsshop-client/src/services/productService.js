@@ -193,3 +193,31 @@ export async function submitContactMessage({ name, email, subject, message }) {
   });
   return data;
 }
+
+/** GET /api/parts/{id}/questions -> { count, items: [...] } */
+export async function getPartQuestions(partId) {
+  const { data } = await api.get(`${PRODUCTS_PATH}/${partId}/questions`);
+  const rawItems = Array.isArray(data?.items ?? data?.Items) ? (data.items ?? data.Items) : [];
+  return {
+    count: Number(data?.count ?? data?.Count ?? rawItems.length),
+    items: rawItems.map((q) => ({
+      id: q.id ?? q.Id,
+      partId: q.partId ?? q.PartId ?? partId,
+      authorName: String(q.authorName ?? q.AuthorName ?? "Guest").trim(),
+      question: String(q.question ?? q.Question ?? "").trim(),
+      answer: q.answer ?? q.Answer ?? null,
+      answeredBy: q.answeredBy ?? q.AnsweredBy ?? null,
+      createdAt: q.createdAt ?? q.CreatedAt ?? null,
+      answeredAt: q.answeredAt ?? q.AnsweredAt ?? null,
+    })),
+  };
+}
+
+/** POST /api/parts/{id}/questions body { authorName, question } -> 201 */
+export async function askPartQuestion(partId, { authorName, question }) {
+  const { data } = await api.post(`${PRODUCTS_PATH}/${partId}/questions`, {
+    authorName: String(authorName || "").trim(),
+    question: String(question || "").trim(),
+  });
+  return data;
+}

@@ -10,6 +10,7 @@ import {
   FiLayers,
   FiRotateCcw,
   FiMail,
+  FiHelpCircle,
   FiFileText,
   FiUsers,
   FiSun,
@@ -112,6 +113,15 @@ export default function CommandPalette({ open, onClose }) {
         keywords: "inbox contact messages support email съобщения контакти запитвания",
         Icon: FiMail,
         run: () => navigate("/inbox"),
+      },
+      {
+        id: "nav-questions",
+        group: navGroup,
+        label: t("nav.questions"),
+        hint: "/questions",
+        keywords: "questions answers qa faq въпроси отговори",
+        Icon: FiHelpCircle,
+        run: () => navigate("/questions"),
       },
     ];
 

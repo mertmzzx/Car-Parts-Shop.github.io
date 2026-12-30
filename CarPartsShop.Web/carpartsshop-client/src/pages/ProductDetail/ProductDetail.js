@@ -31,12 +31,16 @@ import {
   BsTrash,
   BsArrowLeftRight,
   BsBell,
+  BsChatDots,
+  BsSend,
 } from "react-icons/bs";
 import {
   getProductById,
   getProducts,
   getPartReviews,
   getPartRecommendations,
+  getPartQuestions,
+  askPartQuestion,
   createPartReview,
   deletePartReview,
   subscribeStockAlert,
@@ -93,6 +97,22 @@ export default function ProductDetail() {
   const [alertDone, setAlertDone] = useState("");
   const [alertErr, setAlertErr] = useState("");
 
+  // Q&A state
+  const defaultAuthor = useMemo(() => {
+    if (user?.firstName && user?.lastName) return `${user.firstName} ${user.lastName}`;
+    if (user?.firstName) return user.firstName;
+    if (user?.email) return user.email.split("@")[0];
+    return "";
+  }, [user]);
+  const [qaAuthor, setQaAuthor] = useState(defaultAuthor);
+  const [qaText, setQaText] = useState("");
+  const [qaSubmitting, setQaSubmitting] = useState(false);
+  const [qaErr, setQaErr] = useState("");
+
+  useEffect(() => {
+    if (defaultAuthor && !qaAuthor) setQaAuthor(defaultAuthor);
+  }, [defaultAuthor, qaAuthor]);
+
   useEffect(() => {
     if (user?.email && !alertEmail) setAlertEmail(user.email);
   }, [user?.email, alertEmail]);
@@ -132,6 +152,12 @@ export default function ProductDetail() {
   const { data: reviewsData, isLoading: loadingReviews } = useQuery({
     queryKey: ["part-reviews", id],
     queryFn: () => getPartReviews(id),
+    enabled: !!id,
+  });
+
+  const { data: qaData, isLoading: loadingQa } = useQuery({
+    queryKey: ["part-questions", id],
+    queryFn: () => getPartQuestions(id),
     enabled: !!id,
   });
 
@@ -299,6 +325,26 @@ export default function ProductDetail() {
       setRevError(t("reviews.submitError"));
     } finally {
       setDeletingId(null);
+    }
+  }
+
+  async function handleAskQuestion(e) {
+    e.preventDefault();
+    setQaErr("");
+    if (!qaAuthor.trim() || !qaText.trim()) {
+      setQaErr(t("qa.validation"));
+      return;
+    }
+    setQaSubmitting(true);
+    try {
+      await askPartQuestion(id, { authorName: qaAuthor, question: qaText });
+      setQaText("");
+      toast.success(t("qa.submitted"));
+      await queryClient.invalidateQueries({ queryKey: ["part-questions", id] });
+    } catch {
+      setQaErr(t("qa.error"));
+    } finally {
+      setQaSubmitting(false);
     }
   }
 
@@ -868,6 +914,122 @@ export default function ProductDetail() {
                       </article>
                     );
                   })}
+                </div>
+              )}
+            </Col>
+          </Row>
+        </div>
+      </section>
+
+      {/* Product Q&A Section */}
+      <section id="qa" className="mt-5">
+        <div className="surface-card p-4">
+          <div className="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+            <div>
+              <div className="section-eyebrow">{t("qa.eyebrow")}</div>
+              <h2 className="h4 fw-bold mb-0 d-inline-flex align-items-center gap-2">
+                <BsChatDots className="text-primary" size={20} />
+                {t("qa.heading")}
+                {(qaData?.count ?? 0) > 0 && (
+                  <Badge bg="secondary" pill className="fs-6 fw-semibold">
+                    {qaData.count}
+                  </Badge>
+                )}
+              </h2>
+            </div>
+          </div>
+
+          <Row className="g-4">
+            <Col lg={4}>
+              <div className="review-summary-card h-100">
+                <h3 className="h6 fw-bold mb-2">{t("qa.askTitle")}</h3>
+                <p className="small text-muted mb-3">{t("qa.askSubtitle")}</p>
+                {qaErr && <Alert variant="danger" className="py-2 small">{qaErr}</Alert>}
+                <Form onSubmit={handleAskQuestion} noValidate>
+                  <Form.Group className="mb-2" controlId="qaAuthor">
+                    <Form.Label className="small mb-1">{t("qa.nameLabel")}</Form.Label>
+                    <Form.Control
+                      size="sm"
+                      value={qaAuthor}
+                      onChange={(e) => setQaAuthor(e.target.value)}
+                      placeholder={t("qa.namePlaceholder")}
+                      required
+                    />
+                  </Form.Group>
+                  <Form.Group className="mb-3" controlId="qaQuestion">
+                    <Form.Label className="small mb-1">{t("qa.questionLabel")}</Form.Label>
+                    <Form.Control
+                      as="textarea"
+                      rows={3}
+                      size="sm"
+                      value={qaText}
+                      onChange={(e) => setQaText(e.target.value)}
+                      placeholder={t("qa.questionPlaceholder")}
+                      maxLength={600}
+                      required
+                    />
+                  </Form.Group>
+                  <Button type="submit" size="sm" className="btn-brand w-100 d-inline-flex align-items-center justify-content-center gap-2" disabled={qaSubmitting}>
+                    {qaSubmitting ? (
+                      <>
+                        <Spinner as="span" animation="border" size="sm" />
+                        {t("qa.submitting")}
+                      </>
+                    ) : (
+                      <>
+                        <BsSend size={13} /> {t("qa.submit")}
+                      </>
+                    )}
+                  </Button>
+                </Form>
+              </div>
+            </Col>
+
+            <Col lg={8}>
+              {loadingQa ? (
+                <div className="skeleton" style={{ height: 110, borderRadius: 12 }} />
+              ) : (qaData?.items?.length ?? 0) === 0 ? (
+                <div className="empty-state py-5 h-100 d-flex flex-column justify-content-center">
+                  <div className="fw-bold mb-1">{t("qa.emptyTitle")}</div>
+                  <p className="text-muted small mb-0">{t("qa.emptyText")}</p>
+                </div>
+              ) : (
+                <div className="vstack gap-3">
+                  {qaData.items.map((item) => (
+                    <article key={item.id} className="review-card">
+                      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                        <span className="fw-bold small">{item.authorName}</span>
+                        <span className="text-muted" style={{ fontSize: "0.74rem" }}>
+                          {formatDateShort(item.createdAt, lang)}
+                        </span>
+                      </div>
+                      <div className="fw-semibold mb-2">
+                        Q: {item.question}
+                      </div>
+                      {item.answer ? (
+                        <div className="qa-answer-box">
+                          <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <Badge bg="success" pill style={{ fontSize: "0.68rem" }}>
+                              {t("qa.answeredBadge")}
+                            </Badge>
+                            {item.answeredBy && (
+                              <span className="small fw-semibold text-muted">{item.answeredBy}</span>
+                            )}
+                            {item.answeredAt && (
+                              <span className="text-muted ms-auto" style={{ fontSize: "0.72rem" }}>
+                                {formatDateShort(item.answeredAt, lang)}
+                              </span>
+                            )}
+                          </div>
+                          <div className="small">{item.answer}</div>
+                        </div>
+                      ) : (
+                        <Badge bg="warning" text="dark" pill style={{ fontSize: "0.68rem" }}>
+                          {t("qa.pendingBadge")}
+                        </Badge>
+                      )}
+                    </article>
+                  ))}
                 </div>
               )}
             </Col>

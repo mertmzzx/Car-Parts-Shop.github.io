@@ -3706,3 +3706,36 @@ select::-ms-expand {
   margin-bottom: 0.65rem;
   max-width: 100%;
 }
+
+/* ==========================================================================
+   Wave 16: Product Q&A & Cart Cross-Sell Strip
+   ========================================================================== */
+.qa-answer-box {
+  margin-top: 0.45rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--ssp-radius-sm);
+  background: var(--ssp-success-soft);
+  border-left: 3px solid #059669;
+  color: var(--ssp-text);
+}
+.cross-sell-card {
+  border-radius: var(--ssp-radius-md);
+  border: 1px solid var(--ssp-border);
+  background: var(--ssp-surface-soft);
+  overflow: hidden;
+  transition: transform var(--ssp-duration-fast) var(--ssp-ease), border-color var(--ssp-duration-fast) ease;
+}
+.cross-sell-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--ssp-primary);
+}
+.cross-sell-media {
+  display: block;
+  aspect-ratio: 4 / 3;
+  background: var(--ssp-surface-muted);
+  overflow: hidden;
+}
+.cross-sell-title {
+  color: var(--ssp-text);
+  line-height: 1.3;
+}
