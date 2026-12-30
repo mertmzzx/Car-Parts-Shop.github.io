@@ -138,5 +138,21 @@ namespace CarPartsShop.API.Services
                 FreeShippingThreshold,
                 remainingForFreeShipping);
         }
+
+        public static string AnonymizeCity(string? shipCity)
+        {
+            if (string.IsNullOrWhiteSpace(shipCity))
+                return "Bulgaria";
+
+            // Strip anything after a comma and remove digits/symbols that could leak street or postal numbers
+            var firstSegment = shipCity.Split(',')[0];
+            var chars = firstSegment
+                .Where(c => char.IsLetter(c) || c == ' ' || c == '-' || c == '\'')
+                .ToArray();
+            var cleaned = string.Join(" ", new string(chars)
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
+            return cleaned.Length < 2 ? "Bulgaria" : cleaned;
+        }
     }
 }

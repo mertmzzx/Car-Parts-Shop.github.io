@@ -26,6 +26,7 @@ import { getCategoryImageUrl } from "../../utilities/image";
 import ProductCard from "../../components/ProductCard";
 import VehicleSelectorBar from "../../components/VehicleSelector";
 import RecentlyViewedStrip from "../../components/RecentlyViewedStrip";
+import RecentActivityStrip from "../../components/RecentActivityStrip";
 
 export default function Home() {
   const navigate = useNavigate();
@@ -428,6 +429,11 @@ export default function Home() {
           </Container>
         </section>
       )}
+
+      {/* Recent Orders Across Bulgaria Activity Strip */}
+      <Container fluid="xl" className="px-3 px-md-4">
+        <RecentActivityStrip />
+      </Container>
 
       {/* Recently Viewed */}
       <section className="pb-4">

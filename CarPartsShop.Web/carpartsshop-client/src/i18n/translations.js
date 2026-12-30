@@ -810,6 +810,12 @@ export const translations = {
       saveError: "Could not save service record.",
       deleteError: "Could not delete service record.",
     },
+    activity: {
+      eyebrow: "Live store pulse",
+      title: "Recent Orders Across Bulgaria",
+      simBadge: "Anonymized demo feed",
+      defaultCity: "Sofia",
+    },
   },
   bg: {
     common: {
@@ -1622,6 +1628,12 @@ export const translations = {
       loadError: "Грешка при зареждане на сервизната история.",
       saveError: "Грешка при запазване на записа.",
       deleteError: "Грешка при изтриване на записа.",
+    },
+    activity: {
+      eyebrow: "Активност в магазина",
+      title: "Последни поръчки в България",
+      simBadge: "Анонимизиран демо поток",
+      defaultCity: "София",
     },
   },
 };

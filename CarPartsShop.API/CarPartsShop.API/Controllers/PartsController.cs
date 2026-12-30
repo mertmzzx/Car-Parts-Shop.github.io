@@ -122,6 +122,46 @@ namespace CarPartsShop.API.Controllers
         }
 
         [AllowAnonymous]
+        [HttpGet("recent-activity")]
+        public async Task<ActionResult<IEnumerable<RecentActivityItemDto>>> GetRecentActivity(
+            [FromQuery] int limit = 8,
+            CancellationToken ct = default)
+        {
+            limit = Math.Clamp(limit, 1, 20);
+
+            var rows = await _db.OrderItems
+                .AsNoTracking()
+                .Where(oi => oi.Order != null &&
+                             oi.Order.Status != CarPartsShop.API.Enums.OrderStatus.Cancelled &&
+                             oi.Part != null)
+                .OrderByDescending(oi => oi.Order!.CreatedAt)
+                .ThenByDescending(oi => oi.Id)
+                .Take(limit)
+                .Select(oi => new
+                {
+                    oi.Order!.ShipCity,
+                    oi.Order.CreatedAt,
+                    oi.PartId,
+                    PartName = oi.Part!.Name,
+                    CategoryName = oi.Part.Category != null ? oi.Part.Category.Name : string.Empty,
+                    PartSku = oi.Part.Sku
+                })
+                .ToListAsync(ct);
+
+            var result = rows.Select(r => new RecentActivityItemDto
+            {
+                City = OrderDomainRules.AnonymizeCity(r.ShipCity),
+                PartId = r.PartId,
+                PartName = r.PartName,
+                CategoryName = r.CategoryName,
+                PartSku = r.PartSku,
+                CreatedAt = r.CreatedAt
+            }).ToList();
+
+            return Ok(result);
+        }
+
+        [AllowAnonymous]
         [HttpGet("stats")]
         public async Task<ActionResult<CatalogStatsDto>> GetCatalogStats(CancellationToken ct)
         {

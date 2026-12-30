@@ -120,3 +120,19 @@ export async function getPartRecommendations(partId, limit = 4) {
   });
   return Array.isArray(data) ? data : (data?.items ?? []);
 }
+
+/** GET /api/parts/recent-activity?limit=6 -> anonymized public activity feed (no PII) */
+export async function getRecentActivity(limit = 6) {
+  const { data } = await api.get(`${PRODUCTS_PATH}/recent-activity`, {
+    params: { limit },
+  });
+  const list = Array.isArray(data) ? data : (data?.items ?? []);
+  return list.map((it, idx) => ({
+    id: it.id ?? it.Id ?? `${it.partId ?? it.PartId ?? idx}-${it.createdAt ?? it.CreatedAt ?? idx}`,
+    partId: it.partId ?? it.PartId ?? null,
+    partName: String(it.partName ?? it.PartName ?? "").trim(),
+    city: String(it.city ?? it.City ?? "").trim(),
+    categoryName: String(it.categoryName ?? it.CategoryName ?? "").trim(),
+    createdAt: it.createdAt ?? it.CreatedAt ?? null,
+  }));
+}
