@@ -4,6 +4,7 @@ using CarPartsShop.API.Data;
 using CarPartsShop.API.DTOs.Orders;
 using CarPartsShop.API.Enums;
 using CarPartsShop.API.Models;
+using CarPartsShop.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -15,9 +16,19 @@ namespace CarPartsShop.API.Controllers
     public class OrdersController : ControllerBase
     {
         private readonly AppDbContext _db;
+        private readonly IEmailService _emailService;
+        private readonly ILogger<OrdersController> _logger;
         private const decimal TAX_RATE = 0.20m;
 
-        public OrdersController(AppDbContext db) => _db = db;
+        public OrdersController(
+            AppDbContext db,
+            IEmailService emailService,
+            ILogger<OrdersController> logger)
+        {
+            _db = db;
+            _emailService = emailService;
+            _logger = logger;
+        }
 
         // --- helpers ---
 
@@ -75,20 +86,8 @@ namespace CarPartsShop.API.Controllers
             }
         }
 
-        private static bool IsValidTransition(OrderStatus current, OrderStatus next)
-        {
-            if (current == next) return true;
-
-            return current switch
-            {
-                OrderStatus.Pending => next is OrderStatus.Processing or OrderStatus.Shipped or OrderStatus.Delivered or OrderStatus.Cancelled,
-                OrderStatus.Processing => next is OrderStatus.Shipped or OrderStatus.Delivered or OrderStatus.Cancelled,
-                OrderStatus.Shipped => next is OrderStatus.Delivered,
-                OrderStatus.Delivered => false,
-                OrderStatus.Cancelled => false,
-                _ => false
-            };
-        }
+        private static bool IsValidTransition(OrderStatus current, OrderStatus next) =>
+            OrderDomainRules.IsValidTransition(current, next);
 
         private static (string name, string email, string phone, string address) MapCustomer(Customer? c)
         {
@@ -287,10 +286,7 @@ namespace CarPartsShop.API.Controllers
                     return BadRequest("Quantity must be positive.");
             }
 
-            var groupedItems = dto.Items
-                .GroupBy(i => i.PartId)
-                .Select(g => new { PartId = g.Key, Quantity = g.Sum(x => x.Quantity) })
-                .ToList();
+            var groupedItems = OrderDomainRules.AggregateItems(dto.Items);
 
             var pm = (dto.PaymentMethod ?? "Cash").Trim();
             if (!string.Equals(pm, "Cash", StringComparison.OrdinalIgnoreCase))
@@ -430,6 +426,36 @@ namespace CarPartsShop.API.Controllers
                 kv => kv.Key,
                 kv => new PartSummary(kv.Value.Id, kv.Value.Name, kv.Value.Sku));
 
+            // Best-effort order confirmation email; never fail order creation on email error
+            if (!string.IsNullOrWhiteSpace(customer.Email))
+            {
+                var emailItems = order.Items
+                    .Select(i =>
+                    {
+                        var name = partSummaries.TryGetValue(i.PartId, out var ps) ? ps.Name : $"Part #{i.PartId}";
+                        return new OrderEmailLineItem(name, i.Quantity, i.UnitPrice);
+                    })
+                    .ToList();
+
+                var customerName = string.Join(" ", new[] { shipFirst, shipLast }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                try
+                {
+                    await _emailService.SendOrderConfirmationEmailAsync(
+                        customer.Email,
+                        customerName,
+                        order.Id,
+                        order.Subtotal,
+                        order.Tax,
+                        order.Total,
+                        emailItems,
+                        CancellationToken.None);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Order confirmation email failed for Order #{OrderId}.", order.Id);
+                }
+            }
+
             var response = MapOrder(order, partSummaries);
             return CreatedAtAction(nameof(GetOrderById), new { id = order.Id }, response);
         }
@@ -445,12 +471,9 @@ namespace CarPartsShop.API.Controllers
 
             if (order == null) return NotFound();
 
-            if (!IsStaff())
-            {
-                var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-                if (string.IsNullOrEmpty(userId) || order.Customer?.UserId != userId)
-                    return Forbid();
-            }
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!OrderDomainRules.CanAccessOrder(IsStaff(), userId, order.Customer?.UserId))
+                return Forbid();
 
             return await CancelOrderCore(order, ct);
         }
@@ -475,12 +498,9 @@ namespace CarPartsShop.API.Controllers
             var order = await query.FirstOrDefaultAsync(o => o.Id == id, ct);
             if (order == null) return NotFound();
 
-            if (!IsStaff())
-            {
-                var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-                if (string.IsNullOrEmpty(userId) || order.Customer?.UserId != userId)
-                    return Forbid();
-            }
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!OrderDomainRules.CanAccessOrder(IsStaff(), userId, order.Customer?.UserId))
+                return Forbid();
 
             var parts = await LoadPartSummariesAsync(order.Items.Select(i => i.PartId), ct);
             return Ok(MapOrder(order, parts, includeHistory));

@@ -6,5 +6,6 @@
         public int TotalUsers { get; set; }
         public decimal TotalRevenue { get; set; }
         public int LowStockCount { get; set; }
+        public int CancelledOrders { get; set; }
     }
 }

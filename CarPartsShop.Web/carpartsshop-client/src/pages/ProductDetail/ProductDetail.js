@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useRef } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { Container, Row, Col, Button, Breadcrumb, Alert } from "react-bootstrap";
 import {
   BsArrowLeft,
@@ -10,24 +11,23 @@ import {
   BsArrowRepeat,
   BsCheckCircleFill,
   BsXCircleFill,
+  BsCarFront,
 } from "react-icons/bs";
 import { getProductById, getProducts } from "../../services/productService";
 import { useCart } from "../../context/CartContext";
+import { useI18n } from "../../context/I18nContext";
 import ProductCard from "../../components/ProductCard";
 import { flyToCart } from "../../utilities/flyToCart";
 import { resolveImageUrl, handleImageError } from "../../utilities/image";
-import { formatMoney } from "../../utilities/format";
+import { formatMoney, formatVehicleFitment } from "../../utilities/format";
 
 export default function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { add } = useCart();
+  const { t, lang } = useI18n();
 
-  const [p, setP] = useState(null);
   const [qty, setQty] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [related, setRelated] = useState([]);
   const [added, setAdded] = useState(false);
 
   const imgRef = useRef(null);
@@ -35,47 +35,36 @@ export default function ProductDetail() {
 
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
+  const {
+    data: p,
+    isLoading: loading,
+    isError,
+  } = useQuery({
+    queryKey: ["part", id],
+    queryFn: () => getProductById(id),
+    enabled: !!id,
+  });
+
   useEffect(() => {
-    let ignore = false;
-
-    (async () => {
-      setLoading(true);
-      setError("");
-      try {
-        const data = await getProductById(id);
-        if (ignore) return;
-        setP(data);
-        setQty(1);
-
-        if (data?.categoryId) {
-          try {
-            const rel = await getProducts({
-              page: 1,
-              size: 8,
-              categoryId: data.categoryId,
-              sort: "newest",
-            });
-            if (!ignore) {
-              setRelated((rel.items || []).filter((it) => it.id !== data.id));
-            }
-          } catch {
-            if (!ignore) setRelated([]);
-          }
-        } else {
-          setRelated([]);
-        }
-      } catch (e) {
-        console.error("Product detail error:", e?.response?.status, e?.response?.data || e?.message);
-        if (!ignore) setError("Failed to load product details.");
-      } finally {
-        if (!ignore) setLoading(false);
-      }
-    })();
-
-    return () => {
-      ignore = true;
-    };
+    setQty(1);
   }, [id]);
+
+  const { data: relatedData } = useQuery({
+    queryKey: ["related-parts", p?.categoryId],
+    queryFn: () =>
+      getProducts({
+        page: 1,
+        size: 8,
+        categoryId: p.categoryId,
+        sort: "newest",
+      }),
+    enabled: !!p?.categoryId,
+  });
+
+  const related = useMemo(
+    () => (relatedData?.items || []).filter((it) => it.id !== p?.id),
+    [relatedData?.items, p?.id]
+  );
 
   useEffect(() => {
     if (p?.name) {
@@ -88,6 +77,7 @@ export default function ProductDetail() {
 
   const imageUrl = useMemo(() => resolveImageUrl(p?.imageUrl, p?.name), [p?.imageUrl, p?.name]);
   const onError = useMemo(() => handleImageError(p?.name), [p?.name]);
+  const fitment = useMemo(() => formatVehicleFitment(p), [p]);
 
   const stockCount = p?.quantityInStock ?? 0;
   const inStock = stockCount > 0;
@@ -129,13 +119,13 @@ export default function ProductDetail() {
     );
   }
 
-  if (error) {
+  if (isError) {
     return (
       <Container fluid="xl" className="px-3 px-md-4 py-5">
         <Alert variant="danger" className="d-flex align-items-center justify-content-between">
-          <span>{error}</span>
+          <span>{t("product.loadError")}</span>
           <Button as={Link} to="/products" variant="outline-danger" size="sm">
-            Back to catalog
+            {t("product.backToCatalog")}
           </Button>
         </Alert>
       </Container>
@@ -149,10 +139,10 @@ export default function ProductDetail() {
       <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4">
         <Breadcrumb className="product-breadcrumb mb-0">
           <Breadcrumb.Item linkAs={Link} linkProps={{ to: "/" }}>
-            Home
+            {t("nav.home")}
           </Breadcrumb.Item>
           <Breadcrumb.Item linkAs={Link} linkProps={{ to: "/products" }}>
-            Catalog
+            {t("nav.catalog")}
           </Breadcrumb.Item>
           {p.categoryName && (
             <Breadcrumb.Item linkAs={Link} linkProps={{ to: `/products?category=${p.categoryId}` }}>
@@ -170,7 +160,7 @@ export default function ProductDetail() {
           className="rounded-pill px-3 d-inline-flex align-items-center gap-1"
           onClick={() => navigate(-1)}
         >
-          <BsArrowLeft size={14} /> Back
+          <BsArrowLeft size={14} /> {t("common.back")}
         </Button>
       </div>
 
@@ -207,37 +197,50 @@ export default function ProductDetail() {
               {inStock ? (
                 <span className={`pill-badge ${lowStock ? "low-stock" : "in-stock"}`}>
                   <BsCheckCircleFill size={11} />
-                  {lowStock ? `Low stock (${stockCount} left)` : `In stock (${stockCount} available)`}
+                  {lowStock
+                    ? t("product.lowStock", { count: stockCount })
+                    : t("product.inStockCount", { count: stockCount })}
                 </span>
               ) : (
                 <span className="pill-badge out-stock">
-                  <BsXCircleFill size={11} /> Out of stock
+                  <BsXCircleFill size={11} /> {t("product.outOfStock")}
                 </span>
               )}
             </div>
 
             <h1 className="h2 fw-bold mb-1">{p.name}</h1>
             <div className="text-muted small fw-semibold mb-3" style={{ letterSpacing: "0.04em" }}>
-              SKU: <span className="text-dark">{p.sku || "—"}</span>
+              {t("common.sku")}: <span className="text-dark">{p.sku || "—"}</span>
+            </div>
+
+            {/* Compatibility Row */}
+            <div className={`pd-compat-row mb-3${fitment ? " is-specific" : " is-universal"}`}>
+              <BsCarFront size={16} className="flex-shrink-0" />
+              <div className="small">
+                <span className="text-muted fw-medium me-1">{t("vehicle.compatibility")}:</span>
+                <span className="fw-bold text-dark">
+                  {fitment || t("vehicle.universalFit")}
+                </span>
+              </div>
             </div>
 
             <div className="d-flex align-items-baseline gap-2 mb-3">
-              <div className="pd-price">{formatMoney(p.price)}</div>
-              <span className="text-muted small">incl. VAT where applicable</span>
+              <div className="pd-price">{formatMoney(p.price, lang)}</div>
+              <span className="text-muted small">{t("common.currencyNote")}</span>
             </div>
 
             <p className="text-secondary mb-4" style={{ lineHeight: 1.65 }}>
-              {p.description || "Precision-engineered replacement part ready for fast dispatch from our warehouse."}
+              {p.description || t("product.defaultDesc")}
             </p>
 
             {/* Qty + Add */}
             <div className="d-flex flex-wrap align-items-center gap-3 mb-4">
-              <div className="qty-stepper" aria-label="Quantity selector">
+              <div className="qty-stepper" aria-label={t("product.quantity")}>
                 <button
                   type="button"
                   disabled={!inStock || qty <= 1}
                   onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  aria-label="Decrease quantity"
+                  aria-label={t("product.decreaseQty")}
                 >
                   −
                 </button>
@@ -252,13 +255,13 @@ export default function ProductDetail() {
                     if (Number.isNaN(v)) return;
                     setQty(Math.min(Math.max(Math.round(v), inStock ? 1 : 0), maxQty));
                   }}
-                  aria-label="Quantity"
+                  aria-label={t("product.quantity")}
                 />
                 <button
                   type="button"
                   disabled={!inStock || qty >= maxQty}
                   onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
-                  aria-label="Increase quantity"
+                  aria-label={t("product.increaseQty")}
                 >
                   +
                 </button>
@@ -272,14 +275,14 @@ export default function ProductDetail() {
               >
                 {added ? (
                   <>
-                    <BsCheck2 size={20} /> Added to Cart
+                    <BsCheck2 size={20} /> {t("product.addedToCart")}
                   </>
                 ) : inStock ? (
                   <>
-                    <BsCartPlus size={18} /> Add to Cart
+                    <BsCartPlus size={18} /> {t("product.addToCart")}
                   </>
                 ) : (
-                  "Unavailable"
+                  t("common.unavailable")
                 )}
               </Button>
             </div>
@@ -289,22 +292,22 @@ export default function ProductDetail() {
               <div className="pd-perk">
                 <BsTruck className="text-primary flex-shrink-0" size={18} />
                 <div>
-                  <div className="fw-semibold text-dark">Fast Delivery</div>
-                  <div className="text-muted">Express 1–2 days</div>
+                  <div className="fw-semibold text-dark">{t("product.perkDeliveryTitle")}</div>
+                  <div className="text-muted">{t("product.perkDeliverySub")}</div>
                 </div>
               </div>
               <div className="pd-perk">
                 <BsArrowRepeat className="text-success flex-shrink-0" size={18} />
                 <div>
-                  <div className="fw-semibold text-dark">Easy Returns</div>
-                  <div className="text-muted">14-day window</div>
+                  <div className="fw-semibold text-dark">{t("product.perkReturnsTitle")}</div>
+                  <div className="text-muted">{t("product.perkReturnsSub")}</div>
                 </div>
               </div>
               <div className="pd-perk">
                 <BsShieldCheck className="text-warning flex-shrink-0" size={18} />
                 <div>
-                  <div className="fw-semibold text-dark">Fitment Support</div>
-                  <div className="text-muted">Ask before you buy</div>
+                  <div className="fw-semibold text-dark">{t("product.perkSupportTitle")}</div>
+                  <div className="text-muted">{t("product.perkSupportSub")}</div>
                 </div>
               </div>
             </div>
@@ -317,11 +320,13 @@ export default function ProductDetail() {
         <section className="mt-5 pt-3">
           <div className="d-flex justify-content-between align-items-end mb-3">
             <div>
-              <div className="section-eyebrow">More in {p.categoryName || "this category"}</div>
-              <h2 className="h4 fw-bold mb-0">Related parts</h2>
+              <div className="section-eyebrow">
+                {t("product.relatedEyebrow", { category: p.categoryName || t("product.thisCategory") })}
+              </div>
+              <h2 className="h4 fw-bold mb-0">{t("product.relatedTitle")}</h2>
             </div>
             <Link to={`/products?category=${p.categoryId}`} className="small fw-semibold">
-              View all →
+              {t("common.viewAll")} →
             </Link>
           </div>
           <Row xs={1} sm={2} md={3} lg={4} className="g-3 g-md-4">

@@ -1,18 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Container, Row, Col, Alert, Button, Spinner } from "react-bootstrap";
+import { useQuery } from "@tanstack/react-query";
+import { Container, Row, Col, Alert, Button, Spinner, Badge } from "react-bootstrap";
 import {
   BsCheck2,
   BsGeoAlt,
   BsTruck,
   BsCashCoin,
+  BsCreditCard2Front,
   BsArrowLeft,
   BsShieldLock,
 } from "react-icons/bs";
 import { placeOrder } from "../../services/orderService";
 import { getMyAddress } from "../../services/addressService";
+import { getPaymentConfig, createCheckoutSession } from "../../services/paymentService";
 import { useCart } from "../../context/CartContext";
 import { useAuth } from "../../context/AuthContext";
+import { useI18n } from "../../context/I18nContext";
 import { formatMoney } from "../../utilities/format";
 
 const emptyOverride = {
@@ -31,6 +35,7 @@ export default function Checkout() {
   const navigate = useNavigate();
   const { items, total, clearCart } = useCart();
   const { isAuthenticated } = useAuth();
+  const { t, lang } = useI18n();
 
   const [loading, setLoading] = useState(true);
   const [savedAddress, setSavedAddress] = useState(null);
@@ -39,7 +44,23 @@ export default function Checkout() {
   const [shipping, setShipping] = useState("Standard");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [placing, setPlacing] = useState(false);
+  const [redirectingStripe, setRedirectingStripe] = useState(false);
   const [error, setError] = useState("");
+
+  const { data: paymentConfig } = useQuery({
+    queryKey: ["payment-config"],
+    queryFn: getPaymentConfig,
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+
+  const stripeEnabled = Boolean(paymentConfig?.stripeEnabled);
+
+  useEffect(() => {
+    if (!stripeEnabled && paymentMethod === "Stripe") {
+      setPaymentMethod("Cash");
+    }
+  }, [stripeEnabled, paymentMethod]);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -70,7 +91,6 @@ export default function Checkout() {
     };
   }, []);
 
-  // Fixed bug: CartContext stores `qty`, not `quantity`
   const cartRows = useMemo(() => {
     return (items || []).map((it) => ({
       partId: it.partId ?? it.id,
@@ -96,23 +116,56 @@ export default function Checkout() {
     setPlacing(true);
     setError("");
 
+    const selectedMethod = paymentMethod === "Stripe" && stripeEnabled ? "Stripe" : "Cash";
+
     try {
       const res = await placeOrder({
         items: cartRows,
         useSavedAddress: useSaved,
         addressOverride: useSaved ? null : override,
         shippingMethod: shipping,
-        paymentMethod,
+        paymentMethod: selectedMethod,
       });
+
+      const orderId = res?.id;
+
+      if (selectedMethod === "Stripe" && orderId) {
+        setRedirectingStripe(true);
+        try {
+          const basePath = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
+          const origin = window.location.origin;
+          const successUrl = `${origin}${basePath}/account/orders/${orderId}?payment=success`;
+          const cancelUrl = `${origin}${basePath}/account/orders/${orderId}?payment=cancelled`;
+          const session = await createCheckoutSession({ orderId, successUrl, cancelUrl });
+          if (session?.url) {
+            clearCart();
+            window.location.assign(session.url);
+            return;
+          }
+          throw new Error("Stripe session URL missing.");
+        } catch {
+          setRedirectingStripe(false);
+          clearCart();
+          navigate(`/account/orders/${orderId}`, {
+            replace: true,
+            state: {
+              order: res,
+              paymentWarning: t("checkout.stripeError", { id: orderId }),
+            },
+          });
+          return;
+        }
+      }
+
       clearCart();
-      navigate("/account/orders", { replace: true, state: { placedOrderId: res?.id } });
+      navigate("/account/orders", { replace: true, state: { placedOrderId: orderId } });
     } catch (err) {
       const msg =
         err?.response?.data?.title ||
         err?.response?.data ||
         err?.message ||
-        "Failed to place order.";
-      setError(typeof msg === "string" ? msg : "Failed to place order.");
+        t("checkout.placeError");
+      setError(typeof msg === "string" ? msg : t("checkout.placeError"));
     } finally {
       setPlacing(false);
     }
@@ -138,10 +191,10 @@ export default function Checkout() {
     return (
       <Container fluid="xl" className="px-3 px-md-4 py-5">
         <div className="empty-state mx-auto" style={{ maxWidth: 480 }}>
-          <h2 className="h4 fw-bold mb-2">Your cart is empty</h2>
-          <p className="text-muted small mb-4">Add parts before proceeding to checkout.</p>
+          <h2 className="h4 fw-bold mb-2">{t("checkout.emptyTitle")}</h2>
+          <p className="text-muted small mb-4">{t("checkout.emptyText")}</p>
           <Button as={Link} to="/products" className="btn-brand px-4">
-            Browse Catalog
+            {t("home.browseCatalog")}
           </Button>
         </div>
       </Container>
@@ -155,21 +208,21 @@ export default function Checkout() {
       {/* Header + Steps */}
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
         <div>
-          <div className="section-eyebrow">Complete purchase</div>
-          <h1 className="h2 fw-bold mb-0">Checkout</h1>
+          <div className="section-eyebrow">{t("checkout.eyebrow")}</div>
+          <h1 className="h2 fw-bold mb-0">{t("checkout.title")}</h1>
         </div>
 
         <div className="checkout-steps" aria-label="Checkout progress">
           <Link to="/cart" className="checkout-step done text-decoration-none">
-            <span className="checkout-step-num"><BsCheck2 size={14} /></span> Cart
+            <span className="checkout-step-num"><BsCheck2 size={14} /></span> {t("cart.stepCart")}
           </Link>
           <span className="checkout-step-sep" />
           <span className="checkout-step active">
-            <span className="checkout-step-num">2</span> Checkout
+            <span className="checkout-step-num">2</span> {t("cart.stepCheckout")}
           </span>
           <span className="checkout-step-sep" />
           <span className="checkout-step">
-            <span className="checkout-step-num">3</span> Done
+            <span className="checkout-step-num">3</span> {t("cart.stepDone")}
           </span>
         </div>
       </div>
@@ -186,11 +239,10 @@ export default function Checkout() {
                 <span className="trust-icon-box" style={{ width: 36, height: 36 }}>
                   <BsGeoAlt size={17} />
                 </span>
-                <h2 className="h5 fw-bold mb-0">Delivery Address</h2>
+                <h2 className="h5 fw-bold mb-0">{t("checkout.deliveryTitle")}</h2>
               </div>
 
               <div className="vstack gap-3">
-                {/* Saved address option */}
                 <label
                   htmlFor="useSaved"
                   className={`option-card d-block${useSaved ? " is-selected" : ""}${
@@ -209,8 +261,10 @@ export default function Checkout() {
                     />
                     <div className="min-w-0">
                       <div className="fw-semibold">
-                        Use my saved address
-                        {!savedAddress && <span className="text-muted fw-normal"> (none saved)</span>}
+                        {t("checkout.useSaved")}
+                        {!savedAddress && (
+                          <span className="text-muted fw-normal"> {t("checkout.noneSaved")}</span>
+                        )}
                       </div>
                       {savedAddress ? (
                         <div className="small text-secondary mt-1">
@@ -223,20 +277,21 @@ export default function Checkout() {
                           </div>
                           <div>{savedAddress.country}</div>
                           {savedAddress.phone && (
-                            <div className="text-muted">Phone: {savedAddress.phone}</div>
+                            <div className="text-muted">
+                              {t("checkout.phone")}: {savedAddress.phone}
+                            </div>
                           )}
                         </div>
                       ) : (
                         <div className="small text-muted mt-1">
-                          No address saved yet. Enter one below or save it in{" "}
-                          <Link to="/account/addresses">Account → Addresses</Link>.
+                          {t("checkout.noSavedHint")}{" "}
+                          <Link to="/account/addresses">{t("common.account")} → {t("account.addresses")}</Link>.
                         </div>
                       )}
                     </div>
                   </div>
                 </label>
 
-                {/* Override option */}
                 <label
                   htmlFor="useTemp"
                   className={`option-card d-block${!useSaved ? " is-selected" : ""}`}
@@ -250,7 +305,7 @@ export default function Checkout() {
                       checked={!useSaved}
                       onChange={() => setUseSaved(false)}
                     />
-                    <span className="fw-semibold">Enter a different address for this order</span>
+                    <span className="fw-semibold">{t("checkout.enterDifferent")}</span>
                   </div>
                 </label>
 
@@ -258,7 +313,7 @@ export default function Checkout() {
                   <div className="border rounded-3 p-3 bg-light animate-fade-up">
                     <div className="row g-3">
                       <div className="col-md-6">
-                        <label className="form-label">First name</label>
+                        <label className="form-label">{t("checkout.firstName")}</label>
                         <input
                           className="form-control"
                           name="firstName"
@@ -267,7 +322,7 @@ export default function Checkout() {
                         />
                       </div>
                       <div className="col-md-6">
-                        <label className="form-label">Last name</label>
+                        <label className="form-label">{t("checkout.lastName")}</label>
                         <input
                           className="form-control"
                           name="lastName"
@@ -276,7 +331,7 @@ export default function Checkout() {
                         />
                       </div>
                       <div className="col-12">
-                        <label className="form-label">Address line 1 *</label>
+                        <label className="form-label">{t("checkout.address1")}</label>
                         <input
                           className="form-control"
                           name="addressLine1"
@@ -286,7 +341,7 @@ export default function Checkout() {
                         />
                       </div>
                       <div className="col-12">
-                        <label className="form-label">Address line 2</label>
+                        <label className="form-label">{t("checkout.address2")}</label>
                         <input
                           className="form-control"
                           name="addressLine2"
@@ -295,7 +350,7 @@ export default function Checkout() {
                         />
                       </div>
                       <div className="col-md-4">
-                        <label className="form-label">City *</label>
+                        <label className="form-label">{t("checkout.city")}</label>
                         <input
                           className="form-control"
                           name="city"
@@ -305,7 +360,7 @@ export default function Checkout() {
                         />
                       </div>
                       <div className="col-md-4">
-                        <label className="form-label">State / Region</label>
+                        <label className="form-label">{t("checkout.state")}</label>
                         <input
                           className="form-control"
                           name="state"
@@ -314,7 +369,7 @@ export default function Checkout() {
                         />
                       </div>
                       <div className="col-md-4">
-                        <label className="form-label">Postal code *</label>
+                        <label className="form-label">{t("checkout.postalCode")}</label>
                         <input
                           className="form-control"
                           name="postalCode"
@@ -324,7 +379,7 @@ export default function Checkout() {
                         />
                       </div>
                       <div className="col-md-6">
-                        <label className="form-label">Country *</label>
+                        <label className="form-label">{t("checkout.country")}</label>
                         <input
                           className="form-control"
                           name="country"
@@ -334,7 +389,7 @@ export default function Checkout() {
                         />
                       </div>
                       <div className="col-md-6">
-                        <label className="form-label">Phone</label>
+                        <label className="form-label">{t("checkout.phone")}</label>
                         <input
                           className="form-control"
                           name="phone"
@@ -354,7 +409,7 @@ export default function Checkout() {
                 <span className="trust-icon-box" style={{ width: 36, height: 36 }}>
                   <BsTruck size={17} />
                 </span>
-                <h2 className="h5 fw-bold mb-0">Shipping Method</h2>
+                <h2 className="h5 fw-bold mb-0">{t("checkout.shippingTitle")}</h2>
               </div>
 
               <Row className="g-3">
@@ -373,8 +428,8 @@ export default function Checkout() {
                         onChange={() => setShipping("Standard")}
                       />
                       <div>
-                        <div className="fw-semibold">Standard Delivery</div>
-                        <div className="small text-muted">Estimated 3–5 business days</div>
+                        <div className="fw-semibold">{t("checkout.standard")}</div>
+                        <div className="small text-muted">{t("checkout.standardDesc")}</div>
                       </div>
                     </div>
                   </label>
@@ -394,8 +449,8 @@ export default function Checkout() {
                         onChange={() => setShipping("Express")}
                       />
                       <div>
-                        <div className="fw-semibold">Express Courier</div>
-                        <div className="small text-muted">Priority 1–2 business days</div>
+                        <div className="fw-semibold">{t("checkout.express")}</div>
+                        <div className="small text-muted">{t("checkout.expressDesc")}</div>
                       </div>
                     </div>
                   </label>
@@ -409,29 +464,60 @@ export default function Checkout() {
                 <span className="trust-icon-box" style={{ width: 36, height: 36 }}>
                   <BsCashCoin size={17} />
                 </span>
-                <h2 className="h5 fw-bold mb-0">Payment Method</h2>
+                <h2 className="h5 fw-bold mb-0">{t("checkout.paymentTitle")}</h2>
               </div>
 
-              <label
-                htmlFor="pmCash"
-                className={`option-card d-block${paymentMethod === "Cash" ? " is-selected" : ""}`}
-              >
-                <div className="d-flex align-items-start gap-2">
-                  <input
-                    className="form-check-input mt-1"
-                    type="radio"
-                    id="pmCash"
-                    name="paymentMethod"
-                    value="Cash"
-                    checked={paymentMethod === "Cash"}
-                    onChange={(e) => setPaymentMethod(e.target.value)}
-                  />
-                  <div>
-                    <div className="fw-semibold">Cash on Delivery</div>
-                    <div className="small text-muted">Pay directly when your order arrives</div>
+              <div className="vstack gap-3">
+                {stripeEnabled && (
+                  <label
+                    htmlFor="pmStripe"
+                    className={`option-card d-block${paymentMethod === "Stripe" ? " is-selected" : ""}`}
+                  >
+                    <div className="d-flex align-items-start gap-2">
+                      <input
+                        className="form-check-input mt-1"
+                        type="radio"
+                        id="pmStripe"
+                        name="paymentMethod"
+                        value="Stripe"
+                        checked={paymentMethod === "Stripe"}
+                        onChange={(e) => setPaymentMethod(e.target.value)}
+                      />
+                      <div className="flex-grow-1">
+                        <div className="d-flex flex-wrap align-items-center gap-2">
+                          <BsCreditCard2Front className="text-primary" size={16} />
+                          <span className="fw-semibold">{t("checkout.stripeTitle")}</span>
+                          <Badge bg="primary" pill className="fw-semibold" style={{ fontSize: "0.7rem" }}>
+                            {t("checkout.stripeBadge")}
+                          </Badge>
+                        </div>
+                        <div className="small text-muted mt-1">{t("checkout.stripeDesc")}</div>
+                      </div>
+                    </div>
+                  </label>
+                )}
+
+                <label
+                  htmlFor="pmCash"
+                  className={`option-card d-block${paymentMethod === "Cash" ? " is-selected" : ""}`}
+                >
+                  <div className="d-flex align-items-start gap-2">
+                    <input
+                      className="form-check-input mt-1"
+                      type="radio"
+                      id="pmCash"
+                      name="paymentMethod"
+                      value="Cash"
+                      checked={paymentMethod === "Cash"}
+                      onChange={(e) => setPaymentMethod(e.target.value)}
+                    />
+                    <div>
+                      <div className="fw-semibold">{t("checkout.cashTitle")}</div>
+                      <div className="small text-muted">{t("checkout.cashDesc")}</div>
+                    </div>
                   </div>
-                </div>
-              </label>
+                </label>
+              </div>
             </div>
 
             <div>
@@ -442,7 +528,7 @@ export default function Checkout() {
                 size="sm"
                 className="rounded-pill px-3 d-inline-flex align-items-center gap-1"
               >
-                <BsArrowLeft size={14} /> Back to cart
+                <BsArrowLeft size={14} /> {t("checkout.backToCart")}
               </Button>
             </div>
           </Col>
@@ -451,7 +537,7 @@ export default function Checkout() {
           <Col lg={4}>
             <div className="summary-sticky">
               <div className="surface-card p-4">
-                <h2 className="h5 fw-bold mb-3">Order Summary</h2>
+                <h2 className="h5 fw-bold mb-3">{t("checkout.summaryTitle")}</h2>
 
                 <ul className="list-unstyled vstack gap-2 mb-3">
                   {(items || []).map((it) => {
@@ -464,10 +550,12 @@ export default function Checkout() {
                       >
                         <div className="min-w-0">
                           <div className="fw-semibold text-truncate">{it.name}</div>
-                          <div className="text-muted">Qty: {qty}</div>
+                          <div className="text-muted">
+                            {t("common.qty")}: {qty}
+                          </div>
                         </div>
                         <div className="fw-semibold tabular-nums flex-shrink-0">
-                          {formatMoney(price * qty)}
+                          {formatMoney(price * qty, lang)}
                         </div>
                       </li>
                     );
@@ -475,44 +563,49 @@ export default function Checkout() {
                 </ul>
 
                 <div className="d-flex justify-content-between small text-muted mb-2">
-                  <span>Shipping ({shipping})</span>
-                  <span>Confirmed on invoice</span>
+                  <span>{t("cart.shipping")} ({shipping === "Express" ? t("checkout.express") : t("checkout.standard")})</span>
+                  <span>{t("checkout.shippingConfirm")}</span>
                 </div>
 
                 <hr />
 
                 <div className="d-flex justify-content-between align-items-baseline mb-4">
-                  <span className="fw-bold">Items Total</span>
-                  <span className="h4 fw-bold mb-0 tabular-nums">{formatMoney(total)}</span>
+                  <span className="fw-bold">{t("checkout.itemsTotal")}</span>
+                  <span className="h4 fw-bold mb-0 tabular-nums">{formatMoney(total, lang)}</span>
                 </div>
 
                 <Button
                   type="submit"
                   size="lg"
                   className="btn-brand w-100"
-                  disabled={!canPlace || placing}
+                  disabled={!canPlace || placing || redirectingStripe}
                 >
-                  {placing ? (
+                  {redirectingStripe ? (
                     <>
                       <Spinner as="span" animation="border" size="sm" className="me-2" />
-                      Placing order…
+                      {t("checkout.redirectingStripe")}
                     </>
+                  ) : placing ? (
+                    <>
+                      <Spinner as="span" animation="border" size="sm" className="me-2" />
+                      {t("checkout.placing")}
+                    </>
+                  ) : paymentMethod === "Stripe" && stripeEnabled ? (
+                    t("checkout.payWithCard")
                   ) : (
-                    "Place Order"
+                    t("checkout.placeOrder")
                   )}
                 </Button>
 
                 {!canPlace && (
                   <div className="small text-muted text-center mt-2">
-                    {useSaved
-                      ? "Please add a delivery address to continue."
-                      : "Fill Address line 1, City, Postal code, and Country."}
+                    {useSaved ? t("checkout.needSavedAddr") : t("checkout.needFields")}
                   </div>
                 )}
 
                 <div className="d-flex align-items-center justify-content-center gap-2 small text-muted mt-3">
                   <BsShieldLock className="text-success" />
-                  <span>Protected order submission</span>
+                  <span>{t("checkout.protected")}</span>
                 </div>
               </div>
             </div>

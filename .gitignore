@@ -6,6 +6,7 @@ yarn-error.log*
 pnpm-debug.log*
 /frontend-shop/build
 /frontend-admin/build
+dist/
 /.pnp
 .pnp.js
 
@@ -46,3 +47,6 @@ docker-data/
 
 # Ignore Visual Studio folder
 .vs/
+
+# Ignore stray local backup folder (contains personal Documents)
+/CarPartsShop/

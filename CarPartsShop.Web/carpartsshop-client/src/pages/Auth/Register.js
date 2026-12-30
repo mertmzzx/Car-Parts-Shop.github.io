@@ -11,16 +11,13 @@ import {
   Alert,
 } from "react-bootstrap";
 import { Link, useNavigate } from "react-router-dom";
-import {
-  BsEye,
-  BsEyeSlash,
-  BsStarFill,
-  BsCheckCircle,
-} from "react-icons/bs";
+import { BsEye, BsEyeSlash, BsStarFill, BsCheckCircle } from "react-icons/bs";
 import { useAuth } from "../../context/AuthContext";
+import { useI18n } from "../../context/I18nContext";
 
 export default function Register() {
   const { register } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
@@ -46,19 +43,19 @@ export default function Register() {
     setError("");
 
     if (!form.firstName.trim() || !form.lastName.trim()) {
-      setError("Please enter your first and last name.");
+      setError(t("auth.registerNameRequired"));
       return;
     }
     if (!form.email.trim()) {
-      setError("Please enter a valid email address.");
+      setError(t("auth.registerEmailRequired"));
       return;
     }
     if (form.password.length < 8) {
-      setError("Password must be at least 8 characters long.");
+      setError(t("auth.registerPwdLength"));
       return;
     }
     if (form.password !== form.confirmPassword) {
-      setError("Passwords do not match.");
+      setError(t("auth.registerPwdMatch"));
       return;
     }
 
@@ -77,8 +74,8 @@ export default function Register() {
         err?.response?.data?.title ||
         err?.response?.data ||
         err?.message ||
-        "Registration failed.";
-      setError(typeof msg === "string" ? msg : "Registration failed.");
+        t("auth.registerFailed");
+      setError(typeof msg === "string" ? msg : t("auth.registerFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -91,7 +88,6 @@ export default function Register() {
           <Col xs={12} md={10} lg={10} xl={9}>
             <Card className="auth-card animate-fade-up">
               <Row className="g-0">
-                {/* Brand side panel */}
                 <Col lg={5} className="d-none d-lg-block">
                   <div className="auth-side-panel">
                     <div>
@@ -101,37 +97,32 @@ export default function Register() {
                         </span>
                         <span className="font-display fw-bold fs-5">Silver Star Parts</span>
                       </div>
-                      <h2 className="h3 fw-bold text-white mb-2">
-                        Create your free account.
-                      </h2>
+                      <h2 className="h3 fw-bold text-white mb-2">{t("auth.registerSideTitle")}</h2>
                       <p className="small mb-0" style={{ color: "rgba(226,232,240,0.78)" }}>
-                        Save shipping addresses, review past orders, and check out in seconds.
+                        {t("auth.registerSideText")}
                       </p>
                     </div>
 
                     <div className="vstack gap-2 small mt-4" style={{ color: "rgba(226,232,240,0.85)" }}>
                       <div className="d-flex align-items-center gap-2">
-                        <BsCheckCircle className="text-warning" /> One-click saved delivery address
+                        <BsCheckCircle className="text-warning" /> {t("auth.registerPerk1")}
                       </div>
                       <div className="d-flex align-items-center gap-2">
-                        <BsCheckCircle className="text-warning" /> Complete order history & invoices
+                        <BsCheckCircle className="text-warning" /> {t("auth.registerPerk2")}
                       </div>
                       <div className="d-flex align-items-center gap-2">
-                        <BsCheckCircle className="text-warning" /> Priority fitment assistance
+                        <BsCheckCircle className="text-warning" /> {t("auth.registerPerk3")}
                       </div>
                     </div>
                   </div>
                 </Col>
 
-                {/* Form panel */}
                 <Col lg={7}>
                   <Card.Body className="p-4 p-md-5">
                     <div className="mb-4">
-                      <div className="section-eyebrow">Join Silver Star</div>
-                      <h1 className="h3 fw-bold mb-1">Create account</h1>
-                      <div className="text-muted small">
-                        Sign up to shop and track your orders
-                      </div>
+                      <div className="section-eyebrow">{t("auth.registerEyebrow")}</div>
+                      <h1 className="h3 fw-bold mb-1">{t("auth.registerTitle")}</h1>
+                      <div className="text-muted small">{t("auth.registerSubtitle")}</div>
                     </div>
 
                     {error && (
@@ -144,26 +135,24 @@ export default function Register() {
                       <Row className="g-3">
                         <Col sm={6}>
                           <Form.Group controlId="regFirstName">
-                            <Form.Label>First name</Form.Label>
+                            <Form.Label>{t("auth.firstName")}</Form.Label>
                             <Form.Control
                               name="firstName"
                               autoComplete="given-name"
                               value={form.firstName}
                               onChange={onChange}
-                              placeholder="John"
                               required
                             />
                           </Form.Group>
                         </Col>
                         <Col sm={6}>
                           <Form.Group controlId="regLastName">
-                            <Form.Label>Last name</Form.Label>
+                            <Form.Label>{t("auth.lastName")}</Form.Label>
                             <Form.Control
                               name="lastName"
                               autoComplete="family-name"
                               value={form.lastName}
                               onChange={onChange}
-                              placeholder="Doe"
                               required
                             />
                           </Form.Group>
@@ -171,7 +160,7 @@ export default function Register() {
 
                         <Col xs={12}>
                           <Form.Group controlId="regEmail">
-                            <Form.Label>Email address</Form.Label>
+                            <Form.Label>{t("auth.emailLabel")}</Form.Label>
                             <Form.Control
                               type="email"
                               name="email"
@@ -186,7 +175,7 @@ export default function Register() {
 
                         <Col xs={12}>
                           <Form.Group controlId="regPassword">
-                            <Form.Label>Password</Form.Label>
+                            <Form.Label>{t("auth.passwordLabel")}</Form.Label>
                             <InputGroup>
                               <Form.Control
                                 type={showPwd ? "text" : "password"}
@@ -194,27 +183,27 @@ export default function Register() {
                                 autoComplete="new-password"
                                 value={form.password}
                                 onChange={onChange}
-                                placeholder="Create a strong password"
+                                placeholder={t("auth.newPasswordPlaceholder")}
                                 required
                               />
                               <Button
                                 variant="outline-secondary"
                                 onClick={() => setShowPwd((s) => !s)}
-                                aria-label={showPwd ? "Hide password" : "Show password"}
+                                aria-label={showPwd ? t("account.hide") : t("account.show")}
                                 type="button"
                               >
                                 {showPwd ? <BsEyeSlash /> : <BsEye />}
                               </Button>
                             </InputGroup>
                             <Form.Text className="text-muted">
-                              At least 8 characters, include a number.
+                              {t("auth.passwordHint")}
                             </Form.Text>
                           </Form.Group>
                         </Col>
 
                         <Col xs={12}>
                           <Form.Group controlId="regPassword2">
-                            <Form.Label>Confirm password</Form.Label>
+                            <Form.Label>{t("auth.confirmPassword")}</Form.Label>
                             <InputGroup>
                               <Form.Control
                                 type={showPwd2 ? "text" : "password"}
@@ -222,13 +211,13 @@ export default function Register() {
                                 autoComplete="new-password"
                                 value={form.confirmPassword}
                                 onChange={onChange}
-                                placeholder="Repeat password"
+                                placeholder={t("auth.repeatPassword")}
                                 required
                               />
                               <Button
                                 variant="outline-secondary"
                                 onClick={() => setShowPwd2((s) => !s)}
-                                aria-label={showPwd2 ? "Hide password" : "Show password"}
+                                aria-label={showPwd2 ? t("account.hide") : t("account.show")}
                                 type="button"
                               >
                                 {showPwd2 ? <BsEyeSlash /> : <BsEye />}
@@ -243,10 +232,10 @@ export default function Register() {
                               {submitting ? (
                                 <>
                                   <Spinner as="span" animation="border" size="sm" className="me-2" />
-                                  Creating account…
+                                  {t("auth.creatingAccount")}
                                 </>
                               ) : (
-                                "Create account"
+                                t("nav.createAccount")
                               )}
                             </Button>
                           </div>
@@ -255,9 +244,9 @@ export default function Register() {
                     </Form>
 
                     <div className="mt-4 text-center text-muted small">
-                      Already have an account?{" "}
+                      {t("auth.haveAccount")}{" "}
                       <Link to="/login" className="fw-semibold">
-                        Sign in
+                        {t("nav.signIn")}
                       </Link>
                     </div>
                   </Card.Body>

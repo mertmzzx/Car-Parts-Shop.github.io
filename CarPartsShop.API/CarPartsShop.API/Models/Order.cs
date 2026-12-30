@@ -31,11 +31,6 @@ namespace CarPartsShop.API.Models
         public ICollection<OrderItem> Items { get; set; } = new List<OrderItem>();
         public ICollection<OrderStatusHistory> StatusHistory { get; set; } = new List<OrderStatusHistory>();
 
-
-        [Timestamp]
-        public byte[]? RowVersion { get; set; }
-
-
         // Shipping snapshot – captures the address used at the time of checkout
 
         public string? ShipFirstName { get; set; }

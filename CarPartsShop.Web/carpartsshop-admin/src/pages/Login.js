@@ -11,9 +11,12 @@ import {
   FiArrowRight,
 } from "react-icons/fi";
 import { useAuth } from "../auth/AuthContext";
+import { useI18n } from "../i18n/I18nContext";
+import LanguageSwitcher from "../components/LanguageSwitcher";
 
 export default function Login() {
   const { login, logout, loading, user } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -41,13 +44,17 @@ export default function Login() {
     setError("");
 
     if (!email.trim() || !password) {
-      setError("Please enter both your email address and password.");
+      setError(t("auth.missingCredentials"));
       return;
     }
 
     const res = await login(email.trim(), password);
     if (!res.ok) {
-      setError(res.error || "Login failed.");
+      setError(
+        res.status === 401
+          ? t("auth.invalidCredentials")
+          : res.error || t("auth.loginFailed")
+      );
       return;
     }
 
@@ -56,7 +63,7 @@ export default function Login() {
       navigate(from === "/login" ? "/dashboard" : from, { replace: true });
     } else {
       logout();
-      setError("This account does not have permission to access the Admin Console.");
+      setError(t("auth.noPermission"));
     }
   };
 
@@ -72,73 +79,70 @@ export default function Login() {
           </div>
           <div>
             <div className="fw-bold fs-5" style={{ letterSpacing: "-0.015em" }}>
-              Silver Star Parts
+              {t("brand.name")}
             </div>
             <div
               className="text-uppercase fw-semibold"
               style={{ fontSize: "0.7rem", letterSpacing: "0.12em", color: "#818cf8" }}
             >
-              Admin Console
+              {t("brand.console")}
             </div>
           </div>
         </div>
 
         <div className="adm-auth-brand-inner my-auto py-5">
-          <h1 className="adm-auth-headline">
-            Operate your automotive catalog with clarity.
-          </h1>
-          <p className="adm-auth-copy">
-            Monitor order fulfillment, maintain real-time parts inventory, and manage team
-            access from one unified executive workspace.
-          </p>
+          <h1 className="adm-auth-headline">{t("auth.heroTitle")}</h1>
+          <p className="adm-auth-copy">{t("auth.heroCopy")}</p>
 
           <ul className="adm-auth-features">
             <li>
               <span className="adm-auth-feature-icon" aria-hidden="true">
                 <FiTrendingUp />
               </span>
-              <span>Live KPI telemetry &amp; order status analytics</span>
+              <span>{t("auth.feature1")}</span>
             </li>
             <li>
               <span className="adm-auth-feature-icon" aria-hidden="true">
                 <FiLayers />
               </span>
-              <span>Streamlined SKU catalog &amp; stock threshold alerts</span>
+              <span>{t("auth.feature2")}</span>
             </li>
             <li>
               <span className="adm-auth-feature-icon" aria-hidden="true">
                 <FiShield />
               </span>
-              <span>Role-based access for Administrators &amp; Sales Assistants</span>
+              <span>{t("auth.feature3")}</span>
             </li>
           </ul>
         </div>
 
         <div className="adm-auth-brand-inner small" style={{ color: "#64748b" }}>
-          &copy; {new Date().getFullYear()} Silver Star Parts · Secure internal console
+          &copy; {new Date().getFullYear()} {t("brand.name")} · {t("brand.footer")}
         </div>
       </aside>
 
       {/* Right Sign-In Pane */}
-      <main className="adm-auth-form-pane">
+      <main className="adm-auth-form-pane position-relative">
+        <div className="adm-auth-lang-corner">
+          <LanguageSwitcher />
+        </div>
+
         <div className="adm-auth-card">
           <div className="d-flex align-items-center gap-2 mb-4 d-lg-none">
             <div className="adm-brand-mark" style={{ width: 32, height: 32, fontSize: 15 }}>
               <FiStar />
             </div>
-            <span className="fw-bold">Silver Star Parts</span>
+            <span className="fw-bold">{t("brand.name")}</span>
           </div>
 
           <h2 className="fw-bold mb-1" style={{ fontSize: "1.45rem", letterSpacing: "-0.025em" }}>
-            Welcome back
+            {t("auth.welcomeBack")}
           </h2>
-          <p className="text-muted small mb-4">
-            Sign in with your staff credentials to continue.
-          </p>
+          <p className="text-muted small mb-4">{t("auth.signInSubtitle")}</p>
 
           {justRegistered && !error && (
             <Alert variant="success" className="py-2 small">
-              Account created successfully. Please sign in.
+              {t("auth.registeredSuccess")}
             </Alert>
           )}
 
@@ -150,14 +154,14 @@ export default function Login() {
 
           <Form onSubmit={handleSubmit} noValidate>
             <Form.Group className="mb-3" controlId="login-email">
-              <Form.Label className="small fw-semibold">Email address</Form.Label>
+              <Form.Label className="small fw-semibold">{t("auth.emailLabel")}</Form.Label>
               <Form.Control
                 type="email"
                 autoComplete="email"
                 autoFocus
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@silverstarparts.com"
+                placeholder={t("auth.emailPlaceholder")}
                 size="lg"
                 style={{ fontSize: "0.94rem" }}
                 required
@@ -165,14 +169,14 @@ export default function Login() {
             </Form.Group>
 
             <Form.Group className="mb-4" controlId="login-password">
-              <Form.Label className="small fw-semibold">Password</Form.Label>
+              <Form.Label className="small fw-semibold">{t("auth.passwordLabel")}</Form.Label>
               <div className="adm-auth-password-wrap">
                 <Form.Control
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
+                  placeholder={t("auth.passwordPlaceholder")}
                   size="lg"
                   style={{ fontSize: "0.94rem" }}
                   required
@@ -181,7 +185,7 @@ export default function Login() {
                   type="button"
                   className="adm-auth-eye-btn"
                   onClick={() => setShowPassword((s) => !s)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
                 >
                   {showPassword ? <FiEyeOff size={16} /> : <FiEye size={16} />}
                 </button>
@@ -197,11 +201,11 @@ export default function Login() {
               {loading ? (
                 <>
                   <Spinner size="sm" animation="border" />
-                  <span>Signing in…</span>
+                  <span>{t("auth.signingIn")}</span>
                 </>
               ) : (
                 <>
-                  <span>Sign in</span>
+                  <span>{t("auth.signIn")}</span>
                   <FiArrowRight size={16} aria-hidden="true" />
                 </>
               )}

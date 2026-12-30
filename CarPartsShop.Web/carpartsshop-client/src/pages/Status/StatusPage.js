@@ -1,8 +1,10 @@
 import { Link } from "react-router-dom";
 import { Container, Button } from "react-bootstrap";
 import { BsCompass, BsShieldLock, BsArrowLeft } from "react-icons/bs";
+import { useI18n } from "../../context/I18nContext";
 
 export default function StatusPage({ code = "404", title, description, variant = "not-found" }) {
+  const { t } = useI18n();
   const isForbidden = variant === "forbidden";
   const Icon = isForbidden ? BsShieldLock : BsCompass;
 
@@ -14,21 +16,18 @@ export default function StatusPage({ code = "404", title, description, variant =
         </div>
         <div className="status-code">{code}</div>
         <h1 className="h3 fw-bold mb-2">
-          {title || (isForbidden ? "Access restricted" : "Page not found")}
+          {title || (isForbidden ? t("status.forbiddenTitle") : t("status.notFoundTitle"))}
         </h1>
         <p className="text-muted mb-4 mx-auto" style={{ maxWidth: 420 }}>
-          {description ||
-            (isForbidden
-              ? "You don’t have permission to view this page. Sign in with an authorized account or head back to the store."
-              : "The page you’re looking for may have moved or no longer exists. Let’s get you back on track.")}
+          {description || (isForbidden ? t("status.forbiddenDesc") : t("status.notFoundDesc"))}
         </p>
         <div className="d-flex flex-wrap justify-content-center gap-2">
           <Button as={Link} to="/" variant="primary" className="btn-brand">
             <BsArrowLeft className="me-2" />
-            Back to Home
+            {t("status.backHome")}
           </Button>
           <Button as={Link} to="/products" variant="outline-secondary">
-            Browse Catalog
+            {t("status.browseCatalog")}
           </Button>
         </div>
       </div>

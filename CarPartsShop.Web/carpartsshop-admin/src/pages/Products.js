@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
   Modal,
@@ -18,18 +18,25 @@ import {
   FiPackage,
   FiX,
   FiRefreshCw,
+  FiUploadCloud,
+  FiInfo,
 } from "react-icons/fi";
+import { FaCarSide } from "react-icons/fa";
 import { useAuth } from "../auth/AuthContext";
+import { useI18n } from "../i18n/I18nContext";
 import http from "../api/http";
 import ProductThumb from "../components/ProductThumb";
 import ConfirmModal from "../components/ConfirmModal";
 import ToastBar, { useToasts } from "../components/ToastBar";
+
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
 
 function readApiError(err) {
   const r = err?.response;
   if (!r) return err?.message || "Network error";
   if (typeof r.data === "string") return r.data;
   if (r.data?.message) return r.data.message;
+  if (r.data?.detail) return r.data.detail;
   if (r.data?.title) return r.data.title;
   try {
     return JSON.stringify(r.data);
@@ -38,15 +45,49 @@ function readApiError(err) {
   }
 }
 
-function getStockMeta(qty) {
-  const n = Number(qty ?? 0);
-  if (n <= 0) return { label: "Out of stock", cls: "adm-pill adm-pill-rose" };
-  if (n <= 5) return { label: `Low (${n})`, cls: "adm-pill adm-pill-amber" };
-  return { label: `${n} in stock`, cls: "adm-pill adm-pill-emerald" };
+function formatCompatibility(part, universalLabel) {
+  const make = (part.vehicleMake || "").trim();
+  const model = (part.vehicleModel || "").trim();
+  const from = part.vehicleYearFrom;
+  const to = part.vehicleYearTo;
+
+  const namePart = [make, model].filter(Boolean).join(" ");
+  let yearPart = "";
+  if (from && to) yearPart = from === to ? `${from}` : `${from}–${to}`;
+  else if (from) yearPart = `${from}+`;
+  else if (to) yearPart = `≤${to}`;
+
+  if (!namePart && !yearPart) {
+    return { label: universalLabel, isUniversal: true };
+  }
+  return {
+    label: [namePart, yearPart ? `(${yearPart})` : ""].filter(Boolean).join(" "),
+    isUniversal: false,
+  };
+}
+
+function mapProduct(p) {
+  return {
+    id: p.id ?? p.Id,
+    name: p.name ?? p.Name ?? "",
+    sku: p.sku ?? p.Sku ?? "",
+    description: p.description ?? p.Description ?? "",
+    imageUrl: p.imageUrl ?? p.ImageUrl ?? "",
+    price: Number(p.price ?? p.Price ?? 0),
+    quantityInStock: Number(p.quantityInStock ?? p.QuantityInStock ?? 0),
+    categoryId: p.categoryId ?? p.CategoryId ?? "",
+    categoryName:
+      p.categoryName ?? p.CategoryName ?? p.category?.name ?? p.Category?.Name ?? "",
+    vehicleMake: p.vehicleMake ?? p.VehicleMake ?? "",
+    vehicleModel: p.vehicleModel ?? p.VehicleModel ?? "",
+    vehicleYearFrom: p.vehicleYearFrom ?? p.VehicleYearFrom ?? null,
+    vehicleYearTo: p.vehicleYearTo ?? p.VehicleYearTo ?? null,
+  };
 }
 
 export default function Products() {
   const { user } = useAuth();
+  const { t, formatCurrency } = useI18n();
   const { toasts, notify, dismiss } = useToasts();
 
   const roles = useMemo(() => (Array.isArray(user?.roles) ? user.roles : []), [user]);
@@ -55,6 +96,11 @@ export default function Products() {
 
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
+
+  const [uploadStatus, setUploadStatus] = useState({ enabled: false, provider: "none" });
+  const [uploading, setUploading] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
+  const fileInputRef = useRef(null);
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -78,6 +124,10 @@ export default function Products() {
     categoryId: "",
     price: "",
     stock: "",
+    vehicleMake: "",
+    vehicleModel: "",
+    vehicleYearFrom: "",
+    vehicleYearTo: "",
   });
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -85,12 +135,19 @@ export default function Products() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
+  const getStockMeta = (qty) => {
+    const n = Number(qty ?? 0);
+    if (n <= 0) return { label: t("products.outOfStock"), cls: "adm-pill adm-pill-rose" };
+    if (n <= 5) return { label: t("products.lowStock", { count: n }), cls: "adm-pill adm-pill-amber" };
+    return { label: t("products.inStock", { count: n }), cls: "adm-pill adm-pill-emerald" };
+  };
+
   useEffect(() => {
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       setDebouncedSearch(search.trim());
       setPage(1);
     }, 350);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [search]);
 
   useEffect(() => {
@@ -99,11 +156,23 @@ export default function Products() {
         const res = await http.get("/api/categories");
         const items = Array.isArray(res.data) ? res.data : res.data?.items ?? [];
         setCategories(items.map((c) => ({ id: c.id ?? c.Id, name: c.name ?? c.Name })));
-      } catch (err) {
-        notify("Could not load product categories.", "warning");
+      } catch {
+        notify(t("products.categoriesLoadWarn"), "warning");
       }
     })();
-  }, [notify]);
+
+    (async () => {
+      try {
+        const res = await http.get("/api/parts/upload-status");
+        setUploadStatus({
+          enabled: Boolean(res.data?.enabled),
+          provider: res.data?.provider || "none",
+        });
+      } catch {
+        setUploadStatus({ enabled: false, provider: "none" });
+      }
+    })();
+  }, [notify, t]);
 
   const loadProducts = useCallback(async () => {
     setLoading(true);
@@ -127,25 +196,13 @@ export default function Products() {
       setTotal(totalCount);
 
       const items = Array.isArray(res.data) ? res.data : res.data?.items ?? [];
-      const mapped = items.map((p) => ({
-        id: p.id ?? p.Id,
-        name: p.name ?? p.Name ?? "",
-        sku: p.sku ?? p.Sku ?? "",
-        description: p.description ?? p.Description ?? "",
-        imageUrl: p.imageUrl ?? p.ImageUrl ?? "",
-        price: Number(p.price ?? p.Price ?? 0),
-        quantityInStock: Number(p.quantityInStock ?? p.QuantityInStock ?? 0),
-        categoryId: p.categoryId ?? p.CategoryId ?? "",
-        categoryName:
-          p.categoryName ?? p.CategoryName ?? p.category?.name ?? p.Category?.Name ?? "",
-      }));
-      setProducts(mapped);
+      setProducts(items.map(mapProduct));
     } catch (err) {
-      setError(`Failed to load products: ${readApiError(err)}`);
+      setError(t("products.loadError", { error: readApiError(err) }));
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, debouncedSearch, categoryFilter, sort]);
+  }, [page, pageSize, debouncedSearch, categoryFilter, sort, t]);
 
   useEffect(() => {
     loadProducts();
@@ -166,20 +223,28 @@ export default function Products() {
   const openModal = (product = null) => {
     setEditingProduct(product);
     setFormError("");
+    setDragActive(false);
     setFormState({
       name: product?.name ?? "",
       sku: product?.sku ?? "",
       description: product?.description ?? "",
       imageUrl: product?.imageUrl ?? "",
-      categoryId: product?.categoryId !== undefined && product?.categoryId !== "" ? String(product.categoryId) : "",
+      categoryId:
+        product?.categoryId !== undefined && product?.categoryId !== ""
+          ? String(product.categoryId)
+          : "",
       price: product?.price !== undefined ? String(product.price) : "",
       stock: product?.quantityInStock !== undefined ? String(product.quantityInStock) : "",
+      vehicleMake: product?.vehicleMake ?? "",
+      vehicleModel: product?.vehicleModel ?? "",
+      vehicleYearFrom: product?.vehicleYearFrom ? String(product.vehicleYearFrom) : "",
+      vehicleYearTo: product?.vehicleYearTo ? String(product.vehicleYearTo) : "",
     });
     setShowModal(true);
   };
 
   const closeModal = () => {
-    if (saving) return;
+    if (saving || uploading) return;
     setShowModal(false);
     setEditingProduct(null);
     setFormError("");
@@ -190,9 +255,65 @@ export default function Products() {
     setFormState((prev) => ({ ...prev, [field]: value }));
   };
 
+  const handleImageFile = async (file) => {
+    if (!file) return;
+    if (!uploadStatus.enabled) {
+      notify(t("products.uploadUnavailable"), "warning");
+      return;
+    }
+    if (!file.type?.startsWith("image/")) {
+      notify(t("products.uploadInvalidType"), "error");
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      notify(t("products.uploadTooLarge"), "error");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    setUploading(true);
+    try {
+      const res = await http.post("/api/parts/upload-image", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      const uploadedUrl = res.data?.url ?? res.data?.Url;
+      if (uploadedUrl) {
+        setFormState((prev) => ({ ...prev, imageUrl: uploadedUrl }));
+        notify(t("products.uploadSuccess"), "success");
+      } else {
+        notify(t("products.uploadFailed", { error: "Missing URL in response" }), "error");
+      }
+    } catch (err) {
+      if (err?.response?.status === 503) {
+        setUploadStatus({ enabled: false, provider: "none" });
+        notify(t("products.uploadUnavailable"), "warning");
+      } else {
+        notify(t("products.uploadFailed", { error: readApiError(err) }), "error");
+      }
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const onDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    const file = e.dataTransfer?.files?.[0];
+    if (file) handleImageFile(file);
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
     setFormError("");
+
+    const yearFromRaw = formState.vehicleYearFrom.trim();
+    const yearToRaw = formState.vehicleYearTo.trim();
+    const vehicleYearFrom = yearFromRaw ? Number(yearFromRaw) : null;
+    const vehicleYearTo = yearToRaw ? Number(yearToRaw) : null;
 
     const payload = {
       name: formState.name.trim(),
@@ -202,22 +323,37 @@ export default function Products() {
       price: Number(formState.price),
       quantityInStock: Number(formState.stock),
       categoryId: Number(formState.categoryId),
+      vehicleMake: formState.vehicleMake.trim() || null,
+      vehicleModel: formState.vehicleModel.trim() || null,
+      vehicleYearFrom: Number.isInteger(vehicleYearFrom) ? vehicleYearFrom : null,
+      vehicleYearTo: Number.isInteger(vehicleYearTo) ? vehicleYearTo : null,
     };
 
     if (!payload.name || (!editingProduct && !payload.sku)) {
-      setFormError("Product name and SKU are required.");
+      setFormError(t("products.validationNameSku"));
       return;
     }
     if (!Number.isFinite(payload.price) || payload.price < 0) {
-      setFormError("Please enter a valid non-negative price.");
+      setFormError(t("products.validationPrice"));
       return;
     }
     if (!Number.isInteger(payload.quantityInStock) || payload.quantityInStock < 0) {
-      setFormError("Stock quantity must be a whole number (0 or greater).");
+      setFormError(t("products.validationStock"));
       return;
     }
     if (!Number.isInteger(payload.categoryId) || payload.categoryId <= 0) {
-      setFormError("Please select a category.");
+      setFormError(t("products.validationCategory"));
+      return;
+    }
+    if (
+      (yearFromRaw && (!Number.isInteger(vehicleYearFrom) || vehicleYearFrom < 1950 || vehicleYearFrom > 2035)) ||
+      (yearToRaw && (!Number.isInteger(vehicleYearTo) || vehicleYearTo < 1950 || vehicleYearTo > 2035))
+    ) {
+      setFormError(t("products.validationYearRange"));
+      return;
+    }
+    if (payload.vehicleYearFrom && payload.vehicleYearTo && payload.vehicleYearFrom > payload.vehicleYearTo) {
+      setFormError(t("products.validationYears"));
       return;
     }
 
@@ -233,6 +369,10 @@ export default function Products() {
           price: payload.price,
           quantityInStock: payload.quantityInStock,
           categoryId: payload.categoryId,
+          vehicleMake: payload.vehicleMake,
+          vehicleModel: payload.vehicleModel,
+          vehicleYearFrom: payload.vehicleYearFrom,
+          vehicleYearTo: payload.vehicleYearTo,
         });
         setProducts((prev) =>
           prev.map((p) =>
@@ -246,37 +386,30 @@ export default function Products() {
                   quantityInStock: payload.quantityInStock,
                   categoryId: payload.categoryId,
                   categoryName: resolvedCategoryName || p.categoryName,
+                  vehicleMake: payload.vehicleMake || "",
+                  vehicleModel: payload.vehicleModel || "",
+                  vehicleYearFrom: payload.vehicleYearFrom,
+                  vehicleYearTo: payload.vehicleYearTo,
                 }
               : p
           )
         );
-        notify(`Updated "${payload.name}".`, "success");
+        notify(t("products.updatedSuccess", { name: payload.name }), "success");
       } else {
         const { data: created } = await http.post("/api/parts", payload);
-        const mapped = {
-          id: created?.id ?? created?.Id,
-          name: created?.name ?? created?.Name ?? payload.name,
-          sku: created?.sku ?? created?.Sku ?? payload.sku,
-          description: created?.description ?? created?.Description ?? payload.description,
-          imageUrl: created?.imageUrl ?? created?.ImageUrl ?? payload.imageUrl ?? "",
-          price: Number(created?.price ?? created?.Price ?? payload.price),
-          quantityInStock: Number(
-            created?.quantityInStock ?? created?.QuantityInStock ?? payload.quantityInStock
-          ),
-          categoryId: created?.categoryId ?? created?.CategoryId ?? payload.categoryId,
-          categoryName:
-            created?.categoryName ??
-            created?.CategoryName ??
-            resolvedCategoryName,
-        };
+        const mapped = mapProduct({
+          ...payload,
+          ...created,
+          categoryName: created?.categoryName ?? created?.CategoryName ?? resolvedCategoryName,
+        });
         setProducts((prev) => [mapped, ...prev]);
-        setTotal((t) => t + 1);
-        notify(`Created "${mapped.name}".`, "success");
+        setTotal((prev) => prev + 1);
+        notify(t("products.createdSuccess", { name: mapped.name }), "success");
       }
       setShowModal(false);
       setEditingProduct(null);
     } catch (err) {
-      setFormError(`Error saving product: ${readApiError(err)}`);
+      setFormError(t("products.saveError", { error: readApiError(err) }));
     } finally {
       setSaving(false);
     }
@@ -288,11 +421,11 @@ export default function Products() {
     try {
       await http.delete(`/api/parts/${deleteTarget.id}`);
       setProducts((prev) => prev.filter((p) => p.id !== deleteTarget.id));
-      setTotal((t) => Math.max(0, t - 1));
-      notify(`Deleted "${deleteTarget.name}".`, "success");
+      setTotal((prev) => Math.max(0, prev - 1));
+      notify(t("products.deletedSuccess", { name: deleteTarget.name }), "success");
       setDeleteTarget(null);
     } catch (err) {
-      notify(`Error deleting product: ${readApiError(err)}`, "error");
+      notify(t("products.deleteError", { error: readApiError(err) }), "error");
     } finally {
       setDeleting(false);
     }
@@ -304,10 +437,8 @@ export default function Products() {
 
       <div className="adm-page-header">
         <div>
-          <h1 className="adm-page-title">Product Catalog</h1>
-          <p className="adm-page-subtitle">
-            Manage automotive parts inventory, pricing, categories, and product imagery.
-          </p>
+          <h1 className="adm-page-title">{t("products.title")}</h1>
+          <p className="adm-page-subtitle">{t("products.subtitle")}</p>
         </div>
 
         <div className="d-flex gap-2">
@@ -318,8 +449,8 @@ export default function Products() {
             onClick={loadProducts}
             disabled={loading}
           >
-            <FiRefreshCw size={14} aria-hidden="true" />
-            <span>Refresh</span>
+            <FiRefreshCw size={14} className={loading ? "spin-slow" : ""} aria-hidden="true" />
+            <span>{t("common.refresh")}</span>
           </Button>
           {isAdmin && (
             <button
@@ -328,7 +459,7 @@ export default function Products() {
               onClick={() => openModal()}
             >
               <FiPlus size={16} aria-hidden="true" />
-              <span>New Product</span>
+              <span>{t("products.newProduct")}</span>
             </button>
           )}
         </div>
@@ -348,16 +479,16 @@ export default function Products() {
               <FiSearch size={15} aria-hidden="true" />
             </InputGroup.Text>
             <Form.Control
-              placeholder="Search name, SKU, or description…"
+              placeholder={t("products.searchPlaceholder")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              aria-label="Search products"
+              aria-label={t("products.searchAria")}
             />
             {search && (
               <Button
                 variant="outline-secondary"
                 onClick={() => setSearch("")}
-                aria-label="Clear search"
+                aria-label={t("common.clearSearch")}
               >
                 <FiX size={15} />
               </Button>
@@ -367,15 +498,15 @@ export default function Products() {
           <div className="d-flex gap-2 flex-wrap">
             <Form.Select
               size="sm"
-              style={{ width: 175 }}
+              style={{ width: 185 }}
               value={categoryFilter}
               onChange={(e) => {
                 setCategoryFilter(e.target.value);
                 setPage(1);
               }}
-              aria-label="Filter by category"
+              aria-label={t("products.filterCategoryAria")}
             >
-              <option value="">All Categories</option>
+              <option value="">{t("products.allCategories")}</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -385,19 +516,19 @@ export default function Products() {
 
             <Form.Select
               size="sm"
-              style={{ width: 160 }}
+              style={{ width: 175 }}
               value={sort}
               onChange={(e) => {
                 setSort(e.target.value);
                 setPage(1);
               }}
-              aria-label="Sort products"
+              aria-label={t("products.sortAria")}
             >
-              <option value="">Sort: Default</option>
-              <option value="name">Name (A–Z)</option>
-              <option value="price">Price (Low–High)</option>
-              <option value="price_desc">Price (High–Low)</option>
-              <option value="newest">Newest First</option>
+              <option value="">{t("products.sortDefault")}</option>
+              <option value="name">{t("products.sortName")}</option>
+              <option value="price">{t("products.sortPriceAsc")}</option>
+              <option value="price_desc">{t("products.sortPriceDesc")}</option>
+              <option value="newest">{t("products.sortNewest")}</option>
             </Form.Select>
           </div>
         </div>
@@ -407,14 +538,15 @@ export default function Products() {
           <table className="adm-table">
             <thead>
               <tr>
-                <th>Product</th>
-                <th>SKU</th>
-                <th>Category</th>
-                <th className="text-end">Price</th>
-                <th>Stock</th>
+                <th>{t("products.colProduct")}</th>
+                <th>{t("products.colSku")}</th>
+                <th>{t("products.colCategory")}</th>
+                <th>{t("products.colCompatibility")}</th>
+                <th className="text-end">{t("products.colPrice")}</th>
+                <th>{t("products.colStock")}</th>
                 {(canEdit || isAdmin) && (
-                  <th className="text-end" style={{ width: 150 }}>
-                    Actions
+                  <th className="text-end" style={{ width: 130 }}>
+                    {t("products.colActions")}
                   </th>
                 )}
               </tr>
@@ -434,21 +566,22 @@ export default function Products() {
                     </td>
                     <td><span className="adm-skeleton" style={{ width: 80, height: 20 }} /></td>
                     <td><span className="adm-skeleton" style={{ width: 100, height: 20 }} /></td>
+                    <td><span className="adm-skeleton" style={{ width: 110, height: 20, borderRadius: 999 }} /></td>
                     <td className="text-end"><span className="adm-skeleton" style={{ width: 62, height: 18 }} /></td>
                     <td><span className="adm-skeleton" style={{ width: 92, height: 24, borderRadius: 999 }} /></td>
-                    <td className="text-end"><span className="adm-skeleton" style={{ width: 90, height: 28 }} /></td>
+                    <td className="text-end"><span className="adm-skeleton" style={{ width: 84, height: 28 }} /></td>
                   </tr>
                 ))
               ) : products.length === 0 ? (
                 <tr>
-                  <td colSpan={canEdit || isAdmin ? 6 : 5}>
+                  <td colSpan={canEdit || isAdmin ? 7 : 6}>
                     <div className="adm-empty">
                       <div className="adm-empty-icon"><FiPackage /></div>
-                      <div className="adm-empty-title">No products found</div>
+                      <div className="adm-empty-title">{t("products.noProductsTitle")}</div>
                       <div className="adm-empty-desc">
                         {debouncedSearch || categoryFilter
-                          ? "Try adjusting your search query or category filter."
-                          : "Add your first automotive part to start building the catalog."}
+                          ? t("products.noProductsFilterDesc")
+                          : t("products.noProductsEmptyDesc")}
                       </div>
                     </div>
                   </td>
@@ -456,17 +589,18 @@ export default function Products() {
               ) : (
                 products.map((p) => {
                   const stock = getStockMeta(p.quantityInStock);
+                  const compat = formatCompatibility(p, t("common.universal"));
                   return (
                     <tr key={p.id}>
                       <td>
                         <div className="d-flex align-items-center gap-3">
                           <ProductThumb src={p.imageUrl} alt={p.name} size={44} />
                           <div className="adm-min-w-0">
-                            <div className="fw-semibold text-truncate" style={{ maxWidth: 280 }}>
+                            <div className="fw-semibold text-truncate" style={{ maxWidth: 250 }}>
                               {p.name}
                             </div>
-                            <div className="small text-muted text-truncate" style={{ maxWidth: 280 }}>
-                              ID #{p.id}
+                            <div className="small text-muted text-truncate" style={{ maxWidth: 250 }}>
+                              #{p.id}
                               {p.description ? ` · ${p.description}` : ""}
                             </div>
                           </div>
@@ -480,8 +614,19 @@ export default function Products() {
                           {p.categoryName || categoryMap[String(p.categoryId)] || "—"}
                         </span>
                       </td>
+                      <td>
+                        <span
+                          className={`adm-compat-pill ${
+                            compat.isUniversal ? "is-universal" : "is-specific"
+                          }`}
+                          title={compat.label}
+                        >
+                          <FaCarSide size={11} aria-hidden="true" />
+                          <span>{compat.label}</span>
+                        </span>
+                      </td>
                       <td className="text-end fw-bold tabular-nums">
-                        ${Number(p.price).toFixed(2)}
+                        {formatCurrency(p.price)}
                       </td>
                       <td>
                         <span className={stock.cls}>
@@ -496,8 +641,8 @@ export default function Products() {
                               <Button
                                 size="sm"
                                 variant="outline-primary"
-                                aria-label={`Edit ${p.name}`}
-                                title="Edit product"
+                                aria-label={`${t("products.editProduct")} ${p.name}`}
+                                title={t("products.editProduct")}
                                 onClick={() => openModal(p)}
                               >
                                 <FiEdit2 size={14} />
@@ -507,8 +652,8 @@ export default function Products() {
                               <Button
                                 size="sm"
                                 variant="outline-danger"
-                                aria-label={`Delete ${p.name}`}
-                                title="Delete product"
+                                aria-label={`${t("products.deleteProduct")} ${p.name}`}
+                                title={t("products.deleteProduct")}
                                 onClick={() => setDeleteTarget(p)}
                               >
                                 <FiTrash2 size={14} />
@@ -528,8 +673,8 @@ export default function Products() {
         {/* Footer Pagination */}
         <div className="adm-card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
           <small className="text-muted">
-            Showing <strong>{firstItem}</strong>–<strong>{lastItem}</strong> of{" "}
-            <strong>{total}</strong> products
+            {t("common.showing")} <strong>{firstItem}</strong>–<strong>{lastItem}</strong>{" "}
+            {t("common.of")} <strong>{total}</strong> {t("products.showingSummary")}
           </small>
 
           <Pagination className="mb-0" size="sm">
@@ -554,9 +699,11 @@ export default function Products() {
       {/* Create / Edit Modal */}
       <Modal show={showModal} onHide={closeModal} centered size="lg">
         <Form onSubmit={handleSave}>
-          <Modal.Header closeButton={!saving}>
+          <Modal.Header closeButton={!saving && !uploading}>
             <Modal.Title>
-              {editingProduct ? `Edit Product · #${editingProduct.id}` : "New Product"}
+              {editingProduct
+                ? t("products.modalEditTitle", { id: editingProduct.id })
+                : t("products.modalNewTitle")}
             </Modal.Title>
           </Modal.Header>
 
@@ -570,11 +717,11 @@ export default function Products() {
             <Row className="g-3">
               <Col md={7}>
                 <Form.Group controlId="prod-name">
-                  <Form.Label className="small fw-semibold">Product Name *</Form.Label>
+                  <Form.Label className="small fw-semibold">{t("products.fieldName")}</Form.Label>
                   <Form.Control
                     value={formState.name}
                     onChange={handleField("name")}
-                    placeholder="e.g. Ceramic Brake Pad Set"
+                    placeholder={t("products.fieldNamePlaceholder")}
                     required
                   />
                 </Form.Group>
@@ -583,15 +730,15 @@ export default function Products() {
               <Col md={5}>
                 <Form.Group controlId="prod-sku">
                   <Form.Label className="small fw-semibold">
-                    SKU *{" "}
+                    {t("products.fieldSku")}{" "}
                     {editingProduct && (
-                      <span className="text-muted fw-normal">(read-only)</span>
+                      <span className="text-muted fw-normal">{t("products.readOnly")}</span>
                     )}
                   </Form.Label>
                   <Form.Control
                     value={formState.sku}
                     onChange={handleField("sku")}
-                    placeholder="e.g. BRK-1042"
+                    placeholder={t("products.fieldSkuPlaceholder")}
                     disabled={!!editingProduct}
                     required={!editingProduct}
                   />
@@ -600,27 +747,29 @@ export default function Products() {
 
               <Col md={12}>
                 <Form.Group controlId="prod-desc">
-                  <Form.Label className="small fw-semibold">Description</Form.Label>
+                  <Form.Label className="small fw-semibold">{t("products.fieldDesc")}</Form.Label>
                   <Form.Control
                     as="textarea"
                     rows={2}
                     value={formState.description}
                     onChange={handleField("description")}
-                    placeholder="Compatibility notes, material specs, or fitment info (optional)"
+                    placeholder={t("products.fieldDescPlaceholder")}
                   />
                 </Form.Group>
               </Col>
 
               <Col md={5}>
                 <Form.Group controlId="prod-cat">
-                  <Form.Label className="small fw-semibold">Category *</Form.Label>
+                  <Form.Label className="small fw-semibold">
+                    {t("products.fieldCategory")}
+                  </Form.Label>
                   <Form.Select
                     value={formState.categoryId}
                     onChange={handleField("categoryId")}
                     required
                   >
                     <option value="" disabled>
-                      Select a category…
+                      {t("products.selectCategory")}
                     </option>
                     {categories.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -633,7 +782,7 @@ export default function Products() {
 
               <Col sm={6} md={4}>
                 <Form.Group controlId="prod-price">
-                  <Form.Label className="small fw-semibold">Price ($) *</Form.Label>
+                  <Form.Label className="small fw-semibold">{t("products.fieldPrice")}</Form.Label>
                   <Form.Control
                     type="number"
                     min="0"
@@ -648,7 +797,7 @@ export default function Products() {
 
               <Col sm={6} md={3}>
                 <Form.Group controlId="prod-stock">
-                  <Form.Label className="small fw-semibold">Stock Qty *</Form.Label>
+                  <Form.Label className="small fw-semibold">{t("products.fieldStock")}</Form.Label>
                   <Form.Control
                     type="number"
                     min="0"
@@ -661,9 +810,135 @@ export default function Products() {
                 </Form.Group>
               </Col>
 
+              {/* Vehicle Compatibility */}
+              <Col md={12}>
+                <div className="adm-compat-section">
+                  <div className="d-flex align-items-center justify-content-between flex-wrap gap-1 mb-2">
+                    <div className="small fw-semibold d-flex align-items-center gap-2">
+                      <FaCarSide size={13} style={{ color: "var(--adm-primary)" }} aria-hidden="true" />
+                      <span>{t("products.compatibilityHeading")}</span>
+                    </div>
+                    <span className="text-muted" style={{ fontSize: "0.75rem" }}>
+                      {t("products.compatibilityHint")}
+                    </span>
+                  </div>
+                  <Row className="g-2">
+                    <Col sm={6} md={4}>
+                      <Form.Control
+                        size="sm"
+                        value={formState.vehicleMake}
+                        onChange={handleField("vehicleMake")}
+                        placeholder={t("products.fieldVehicleMakePlaceholder")}
+                        aria-label={t("products.fieldVehicleMake")}
+                      />
+                    </Col>
+                    <Col sm={6} md={4}>
+                      <Form.Control
+                        size="sm"
+                        value={formState.vehicleModel}
+                        onChange={handleField("vehicleModel")}
+                        placeholder={t("products.fieldVehicleModelPlaceholder")}
+                        aria-label={t("products.fieldVehicleModel")}
+                      />
+                    </Col>
+                    <Col xs={6} md={2}>
+                      <Form.Control
+                        size="sm"
+                        type="number"
+                        min="1950"
+                        max="2035"
+                        value={formState.vehicleYearFrom}
+                        onChange={handleField("vehicleYearFrom")}
+                        placeholder={t("products.fieldYearFrom")}
+                        aria-label={t("products.fieldYearFrom")}
+                      />
+                    </Col>
+                    <Col xs={6} md={2}>
+                      <Form.Control
+                        size="sm"
+                        type="number"
+                        min="1950"
+                        max="2035"
+                        value={formState.vehicleYearTo}
+                        onChange={handleField("vehicleYearTo")}
+                        placeholder={t("products.fieldYearTo")}
+                        aria-label={t("products.fieldYearTo")}
+                      />
+                    </Col>
+                  </Row>
+                </div>
+              </Col>
+
+              {/* Direct Image Upload */}
+              <Col md={12}>
+                <div className="small fw-semibold mb-2">{t("products.uploadTitle")}</div>
+                {uploadStatus.enabled ? (
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    className={`adm-upload-zone${dragActive ? " is-drag" : ""}${
+                      uploading ? " is-busy" : ""
+                    }`}
+                    onClick={() => !uploading && fileInputRef.current?.click()}
+                    onKeyDown={(e) => {
+                      if ((e.key === "Enter" || e.key === " ") && !uploading) {
+                        e.preventDefault();
+                        fileInputRef.current?.click();
+                      }
+                    }}
+                    onDragEnter={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setDragActive(true);
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setDragActive(true);
+                    }}
+                    onDragLeave={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setDragActive(false);
+                    }}
+                    onDrop={onDrop}
+                  >
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      hidden
+                      onChange={(e) => handleImageFile(e.target.files?.[0])}
+                    />
+                    {uploading ? (
+                      <div className="d-flex align-items-center justify-content-center gap-2 text-primary fw-semibold small">
+                        <Spinner size="sm" animation="border" />
+                        <span>{t("products.uploading")}</span>
+                      </div>
+                    ) : (
+                      <>
+                        <FiUploadCloud size={22} className="adm-upload-icon" aria-hidden="true" />
+                        <div className="small fw-semibold">{t("products.uploadDropPrompt")}</div>
+                        <div className="text-muted" style={{ fontSize: "0.75rem" }}>
+                          {t("products.uploadConstraints")}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  <div className="adm-upload-disabled">
+                    <FiInfo size={15} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+                    <span>{t("products.uploadDisabledHint")}</span>
+                  </div>
+                )}
+              </Col>
+
+              {/* Direct Image URL + Live Preview */}
               <Col md={12}>
                 <Form.Group controlId="prod-img">
-                  <Form.Label className="small fw-semibold">Image URL</Form.Label>
+                  <Form.Label className="small fw-semibold">
+                    {t("products.fieldImageUrl")}
+                  </Form.Label>
                   <div className="d-flex align-items-center gap-3">
                     <ProductThumb
                       src={formState.imageUrl}
@@ -674,7 +949,7 @@ export default function Products() {
                       type="url"
                       value={formState.imageUrl}
                       onChange={handleField("imageUrl")}
-                      placeholder="https://… (optional)"
+                      placeholder={t("products.fieldImagePlaceholder")}
                     />
                   </div>
                 </Form.Group>
@@ -683,19 +958,27 @@ export default function Products() {
           </Modal.Body>
 
           <Modal.Footer>
-            <Button variant="outline-secondary" onClick={closeModal} disabled={saving}>
-              Cancel
+            <Button
+              variant="outline-secondary"
+              onClick={closeModal}
+              disabled={saving || uploading}
+            >
+              {t("common.cancel")}
             </Button>
-            <button type="submit" className="btn btn-adm-primary" disabled={saving}>
+            <button
+              type="submit"
+              className="btn btn-adm-primary"
+              disabled={saving || uploading}
+            >
               {saving ? (
                 <>
                   <Spinner size="sm" animation="border" />
-                  <span>Saving…</span>
+                  <span>{t("common.saving")}</span>
                 </>
               ) : editingProduct ? (
-                "Save Changes"
+                t("common.save")
               ) : (
-                "Create Product"
+                t("products.createBtn")
               )}
             </button>
           </Modal.Footer>
@@ -705,13 +988,16 @@ export default function Products() {
       {/* Delete Confirmation Modal */}
       <ConfirmModal
         show={!!deleteTarget}
-        title="Delete product"
+        title={t("products.deleteModalTitle")}
         message={
           deleteTarget
-            ? `Delete "${deleteTarget.name}" (SKU: ${deleteTarget.sku}) from the catalog? This action cannot be undone.`
+            ? t("products.deleteModalMessage", {
+                name: deleteTarget.name,
+                sku: deleteTarget.sku,
+              })
             : ""
         }
-        confirmLabel="Delete Product"
+        confirmLabel={t("products.deleteModalConfirm")}
         variant="danger"
         busy={deleting}
         onCancel={() => setDeleteTarget(null)}

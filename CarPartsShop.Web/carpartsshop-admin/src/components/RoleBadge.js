@@ -1,6 +1,8 @@
 import { FiShield, FiBriefcase, FiUser } from "react-icons/fi";
+import { useI18n } from "../i18n/I18nContext";
 
 export default function RoleBadge({ role }) {
+  const { t } = useI18n();
   if (!role) return null;
 
   const raw = String(role);
@@ -11,13 +13,13 @@ export default function RoleBadge({ role }) {
   let Icon = FiUser;
 
   if (key === "administrator") {
-    label = "Administrator";
+    label = t("roles.Administrator");
     Icon = FiShield;
   } else if (key === "salesassistant") {
-    label = "Sales Assistant";
+    label = t("roles.SalesAssistant");
     Icon = FiBriefcase;
   } else if (key === "customer") {
-    label = "Customer";
+    label = t("roles.Customer");
     Icon = FiUser;
   }
 

@@ -4,9 +4,10 @@ name: Deploy shop + admin to GitHub Pages
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
-# Required by Pages actions
 permissions:
   contents: read
   pages: write
@@ -19,9 +20,30 @@ concurrency:
 env:
   SHOP_DIR: CarPartsShop.Web/carpartsshop-client
   ADMIN_DIR: CarPartsShop.Web/carpartsshop-admin
+  API_SLN: CarPartsShop.API/CarPartsShop.API.sln
   OUT_DIR: out
 
 jobs:
+  api-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore API solution
+        run: dotnet restore "${{ env.API_SLN }}"
+
+      - name: Build API solution
+        run: dotnet build "${{ env.API_SLN }}" -c Release --no-restore
+
+      - name: Run API tests
+        run: dotnet test "${{ env.API_SLN }}" -c Release --no-build --verbosity normal
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -31,26 +53,26 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: |
             ${{ env.SHOP_DIR }}/package-lock.json
             ${{ env.ADMIN_DIR }}/package-lock.json
 
-      # --- shop ---
+      # --- shop (Vite) ---
       - name: Install (shop)
         working-directory: ${{ env.SHOP_DIR }}
-        run: |
-          if [ -f package-lock.json ]; then npm ci; else npm i --no-audit --no-fund; fi
+        run: npm ci
+
       - name: Build (shop)
         working-directory: ${{ env.SHOP_DIR }}
         run: npm run build
 
-      # --- admin ---
+      # --- admin (Vite) ---
       - name: Install (admin)
         working-directory: ${{ env.ADMIN_DIR }}
-        run: |
-          if [ -f package-lock.json ]; then npm ci; else npm i --no-audit --no-fund; fi
+        run: npm ci
+
       - name: Build (admin)
         working-directory: ${{ env.ADMIN_DIR }}
         run: npm run build
@@ -61,9 +83,8 @@ jobs:
           set -e
           rm -rf "$OUT_DIR"
           mkdir -p "$OUT_DIR/admin"
-          cp -r "$SHOP_DIR/build/"*  "$OUT_DIR/"
-          cp -r "$ADMIN_DIR/build/"* "$OUT_DIR/admin/"
-          # optional SPA fallbacks
+          cp -r "$SHOP_DIR/dist/"*  "$OUT_DIR/"
+          cp -r "$ADMIN_DIR/dist/"* "$OUT_DIR/admin/"
           if [ -f "$SHOP_DIR/public/404.html" ]; then cp "$SHOP_DIR/public/404.html" "$OUT_DIR/"; fi
           if [ -f "$ADMIN_DIR/public/404.html" ]; then cp "$ADMIN_DIR/public/404.html" "$OUT_DIR/admin/"; fi
 
@@ -72,14 +93,15 @@ jobs:
           echo "Files that will be deployed:"
           find "$OUT_DIR" -maxdepth 3 -type f -print
 
-      # IMPORTANT: this must run, and it uploads an artifact named "github-pages"
       - name: Upload artifact to Pages
+        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
           path: ${{ env.OUT_DIR }}
 
   deploy:
-    needs: build
+    needs: [api-check, build]
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

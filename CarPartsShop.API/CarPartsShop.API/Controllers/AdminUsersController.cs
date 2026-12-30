@@ -3,8 +3,10 @@ using CarPartsShop.API.Auth;
 using CarPartsShop.API.Data;
 using CarPartsShop.API.DTOs.Admin;
 using CarPartsShop.API.DTOs.Users;
+using CarPartsShop.API.Enums;
 using CarPartsShop.API.Models;
 using CarPartsShop.API.Models.Identity;
+using CarPartsShop.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -250,8 +252,10 @@ namespace CarPartsShop.API.Controllers
             if (lowStockThreshold < 0) lowStockThreshold = 5;
 
             var totalOrders = await _db.Orders.AsNoTracking().CountAsync(ct);
+            var cancelledOrders = await _db.Orders.AsNoTracking().CountAsync(o => o.Status == OrderStatus.Cancelled, ct);
             var totalUsers = await _userManager.Users.AsNoTracking().CountAsync(ct);
-            var totalRevenue = await _db.Orders.AsNoTracking().SumAsync(o => (decimal?)o.Total, ct) ?? 0m;
+            var totalRevenue = await OrderDomainRules.ExcludeCancelled(_db.Orders.AsNoTracking())
+                .SumAsync(o => (decimal?)o.Total, ct) ?? 0m;
             var lowStockCount = await _db.Parts.AsNoTracking().CountAsync(p => p.QuantityInStock <= lowStockThreshold, ct);
 
             return Ok(new AdminStatsDto
@@ -259,7 +263,8 @@ namespace CarPartsShop.API.Controllers
                 TotalOrders = totalOrders,
                 TotalUsers = totalUsers,
                 TotalRevenue = Math.Round(totalRevenue, 2),
-                LowStockCount = lowStockCount
+                LowStockCount = lowStockCount,
+                CancelledOrders = cancelledOrders
             });
         }
 

@@ -4,7 +4,6 @@ import { useNavigate } from "react-router-dom";
 import {
   FiShoppingBag,
   FiUsers,
-  FiDollarSign,
   FiAlertTriangle,
   FiArrowRight,
   FiRefreshCw,
@@ -17,21 +16,23 @@ import {
   FiLock,
   FiCheckCircle,
   FiTruck,
+  FiTrendingUp,
+  FiAward,
 } from "react-icons/fi";
+import { FaEuroSign } from "react-icons/fa";
 import http from "../api/http";
 import { useAuth } from "../auth/AuthContext";
+import { useI18n } from "../i18n/I18nContext";
+import ProductThumb from "../components/ProductThumb";
 
 const STATUS_META = [
-  { key: "Pending", label: "Pending", color: "#d97706" },
-  { key: "Shipped", label: "Shipped", color: "#0284c7" },
-  { key: "Delivered", label: "Delivered", color: "#059669" },
-  { key: "Cancelled", label: "Cancelled", color: "#e11d48" },
+  { key: "Pending", color: "#d97706" },
+  { key: "Shipped", color: "#0284c7" },
+  { key: "Delivered", color: "#059669" },
+  { key: "Cancelled", color: "#e11d48" },
 ];
 
-function formatMoney(n) {
-  const num = Number(n || 0);
-  return num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
+const PERIOD_OPTIONS = [7, 30, 90];
 
 function getStatusClass(status) {
   const k = String(status || "").toLowerCase();
@@ -55,7 +56,7 @@ function getLogStyle(action = "") {
   return { Icon: FiEdit3, bg: "#f1f5f9", color: "#475569" };
 }
 
-function StatusDonutChart({ counts, total }) {
+function StatusDonutChart({ counts, total, t }) {
   const size = 168;
   const stroke = 20;
   const radius = (size - stroke) / 2;
@@ -66,7 +67,7 @@ function StatusDonutChart({ counts, total }) {
     const val = counts[meta.key] || 0;
     const pct = total > 0 ? val / total : 0;
     const dash = pct * circumference;
-    const seg = { ...meta, val, pct, dash, offset };
+    const seg = { ...meta, label: t(`status.${meta.key}`), val, pct, dash, offset };
     offset += dash;
     return seg;
   });
@@ -74,7 +75,13 @@ function StatusDonutChart({ counts, total }) {
   return (
     <div className="adm-donut-wrap">
       <div className="adm-donut-svg-box">
-        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Orders by status chart">
+        <svg
+          width={size}
+          height={size}
+          viewBox={`0 0 ${size} ${size}`}
+          role="img"
+          aria-label={t("dashboard.statusBreakdown")}
+        >
           <circle
             cx={size / 2}
             cy={size / 2}
@@ -98,7 +105,9 @@ function StatusDonutChart({ counts, total }) {
                     strokeDasharray={`${seg.dash} ${circumference - seg.dash}`}
                     strokeDashoffset={-seg.offset}
                     strokeLinecap="butt"
-                    style={{ transition: "stroke-dasharray 0.55s ease, stroke-dashoffset 0.55s ease" }}
+                    style={{
+                      transition: "stroke-dasharray 0.55s ease, stroke-dashoffset 0.55s ease",
+                    }}
                   />
                 ) : null
               )}
@@ -106,7 +115,7 @@ function StatusDonutChart({ counts, total }) {
         </svg>
         <div className="adm-donut-center">
           <span className="adm-donut-total">{total}</span>
-          <span className="adm-donut-label">Orders</span>
+          <span className="adm-donut-label">{t("dashboard.ordersCenterLabel")}</span>
         </div>
       </div>
 
@@ -138,8 +147,298 @@ function StatusDonutChart({ counts, total }) {
   );
 }
 
+function RevenueAreaChart({ series, days, formatCurrency, locale, t }) {
+  const [hoverIdx, setHoverIdx] = useState(null);
+
+  const normalized = useMemo(() => {
+    if (!Array.isArray(series)) return [];
+    return series.map((pt) => ({
+      date: pt.date ?? pt.Date ?? "",
+      revenue: Number(pt.revenue ?? pt.Revenue ?? 0),
+      orders: Number(pt.orders ?? pt.Orders ?? 0),
+    }));
+  }, [series]);
+
+  const totalRevenue = useMemo(
+    () => normalized.reduce((sum, pt) => sum + pt.revenue, 0),
+    [normalized]
+  );
+  const totalOrders = useMemo(
+    () => normalized.reduce((sum, pt) => sum + pt.orders, 0),
+    [normalized]
+  );
+
+  const hasData = normalized.length > 0 && (totalRevenue > 0 || totalOrders > 0);
+
+  if (!hasData) {
+    return (
+      <div className="adm-empty py-5">
+        <div className="adm-empty-icon">
+          <FiTrendingUp />
+        </div>
+        <div className="adm-empty-title">{t("dashboard.analytics.noRevenueTitle")}</div>
+        <div className="adm-empty-desc">
+          {t("dashboard.analytics.noRevenueDesc", { days })}
+        </div>
+      </div>
+    );
+  }
+
+  const width = 680;
+  const height = 240;
+  const pad = { top: 20, right: 16, bottom: 34, left: 64 };
+  const plotW = width - pad.left - pad.right;
+  const plotH = height - pad.top - pad.bottom;
+
+  const rawMax = Math.max(...normalized.map((p) => p.revenue), 1);
+  const yMax = Math.ceil((rawMax * 1.15) / 10) * 10 || 10;
+
+  const count = normalized.length;
+  const xFor = (i) =>
+    count === 1 ? pad.left + plotW / 2 : pad.left + (i / (count - 1)) * plotW;
+  const yFor = (val) => pad.top + plotH - (val / yMax) * plotH;
+
+  const linePoints = normalized.map((p, i) => `${xFor(i).toFixed(1)},${yFor(p.revenue).toFixed(1)}`);
+  const linePath = `M ${linePoints.join(" L ")}`;
+  const areaPath = `${linePath} L ${xFor(count - 1).toFixed(1)},${(pad.top + plotH).toFixed(
+    1
+  )} L ${xFor(0).toFixed(1)},${(pad.top + plotH).toFixed(1)} Z`;
+
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => yMax * f);
+  const labelStep = Math.max(1, Math.ceil(count / 6));
+
+  const formatShortDate = (raw) => {
+    if (!raw) return "";
+    const d = new Date(raw.includes("T") ? raw : `${raw}T00:00:00`);
+    if (Number.isNaN(d.getTime())) return raw;
+    return d.toLocaleDateString(locale, { month: "short", day: "numeric" });
+  };
+
+  const formatAxisMoney = (v) => {
+    if (v >= 1000) return `€${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)}k`;
+    return `€${Math.round(v)}`;
+  };
+
+  const activePoint = hoverIdx !== null && normalized[hoverIdx] ? normalized[hoverIdx] : null;
+  const hitWidth = count > 1 ? plotW / (count - 1) : plotW;
+
+  return (
+    <div>
+      <div className="adm-chart-summary">
+        <div className="adm-chart-stat">
+          <span className="adm-chart-stat-label">{t("dashboard.analytics.periodRevenue")}</span>
+          <span className="adm-chart-stat-value">{formatCurrency(totalRevenue)}</span>
+        </div>
+        <div className="adm-chart-stat">
+          <span className="adm-chart-stat-label">{t("dashboard.analytics.periodOrders")}</span>
+          <span className="adm-chart-stat-value">{totalOrders}</span>
+        </div>
+      </div>
+
+      <div className="adm-rev-chart-wrap" onMouseLeave={() => setHoverIdx(null)}>
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          className="adm-rev-chart-svg"
+          role="img"
+          aria-label={t("dashboard.analytics.revenueOverTime")}
+        >
+          <defs>
+            <linearGradient id="admRevGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#4f46e5" stopOpacity="0.24" />
+              <stop offset="100%" stopColor="#4f46e5" stopOpacity="0.01" />
+            </linearGradient>
+          </defs>
+
+          {/* Horizontal Gridlines & Y labels */}
+          {yTicks.map((tick, idx) => {
+            const y = yFor(tick);
+            return (
+              <g key={idx}>
+                <line
+                  x1={pad.left}
+                  y1={y}
+                  x2={width - pad.right}
+                  y2={y}
+                  stroke="#e2e8f0"
+                  strokeDasharray={idx === 0 ? undefined : "4 4"}
+                  strokeWidth="1"
+                />
+                <text
+                  x={pad.left - 10}
+                  y={y + 4}
+                  textAnchor="end"
+                  className="adm-chart-axis-text"
+                >
+                  {formatAxisMoney(tick)}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Area fill */}
+          <path d={areaPath} fill="url(#admRevGradient)" />
+
+          {/* Line */}
+          <path
+            d={linePath}
+            fill="none"
+            stroke="#4f46e5"
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+
+          {/* X-axis date labels */}
+          {normalized.map((pt, i) => {
+            if (i % labelStep !== 0 && i !== count - 1) return null;
+            return (
+              <text
+                key={`x-${pt.date}-${i}`}
+                x={xFor(i)}
+                y={height - 10}
+                textAnchor={i === 0 ? "start" : i === count - 1 ? "end" : "middle"}
+                className="adm-chart-axis-text"
+              >
+                {formatShortDate(pt.date)}
+              </text>
+            );
+          })}
+
+          {/* Active hover guide line & marker */}
+          {activePoint && (
+            <g pointerEvents="none">
+              <line
+                x1={xFor(hoverIdx)}
+                y1={pad.top}
+                x2={xFor(hoverIdx)}
+                y2={pad.top + plotH}
+                stroke="#818cf8"
+                strokeWidth="1.2"
+                strokeDasharray="3 3"
+              />
+              <circle
+                cx={xFor(hoverIdx)}
+                cy={yFor(activePoint.revenue)}
+                r="6"
+                fill="#4f46e5"
+                stroke="#ffffff"
+                strokeWidth="2.5"
+              />
+            </g>
+          )}
+
+          {/* Hover hit zones */}
+          {normalized.map((pt, i) => {
+            const xCenter = xFor(i);
+            const rectX = Math.max(pad.left, xCenter - hitWidth / 2);
+            const rectW = Math.min(width - pad.right - rectX, hitWidth);
+            return (
+              <rect
+                key={`hit-${pt.date}-${i}`}
+                x={rectX}
+                y={pad.top}
+                width={Math.max(rectW, 10)}
+                height={plotH}
+                fill="transparent"
+                style={{ cursor: "crosshair" }}
+                onMouseEnter={() => setHoverIdx(i)}
+              />
+            );
+          })}
+        </svg>
+
+        {activePoint && (
+          <div
+            className="adm-chart-tooltip"
+            style={{
+              left: `${Math.min(Math.max((xFor(hoverIdx) / width) * 100, 14), 86)}%`,
+            }}
+          >
+            <div className="adm-chart-tooltip-date">{formatShortDate(activePoint.date)}</div>
+            <div className="adm-chart-tooltip-val">{formatCurrency(activePoint.revenue)}</div>
+            <div className="adm-chart-tooltip-sub">
+              {t("dashboard.analytics.tooltipOrders", { count: activePoint.orders })}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TopPartsLeaderboard({ parts, days, formatCurrency, t }) {
+  const normalized = useMemo(() => {
+    if (!Array.isArray(parts)) return [];
+    return parts.map((p) => ({
+      partId: p.partId ?? p.PartId,
+      name: p.name ?? p.Name ?? "—",
+      sku: p.sku ?? p.Sku ?? "",
+      quantitySold: Number(p.quantitySold ?? p.QuantitySold ?? 0),
+      revenue: Number(p.revenue ?? p.Revenue ?? 0),
+      imageUrl: p.imageUrl ?? p.ImageUrl ?? "",
+    }));
+  }, [parts]);
+
+  if (normalized.length === 0) {
+    return (
+      <div className="adm-empty py-5">
+        <div className="adm-empty-icon">
+          <FiAward />
+        </div>
+        <div className="adm-empty-title">{t("dashboard.analytics.noTopPartsTitle")}</div>
+        <div className="adm-empty-desc">
+          {t("dashboard.analytics.noTopPartsDesc", { days })}
+        </div>
+      </div>
+    );
+  }
+
+  const maxRevenue = Math.max(...normalized.map((p) => p.revenue), 1);
+
+  return (
+    <div className="adm-leaderboard">
+      {normalized.slice(0, 6).map((part, idx) => {
+        const pct = Math.max(4, Math.round((part.revenue / maxRevenue) * 100));
+        return (
+          <div className="adm-leader-row" key={part.partId ?? `${part.sku}-${idx}`}>
+            <span className={`adm-leader-rank${idx < 3 ? ` is-top-${idx + 1}` : ""}`}>
+              {idx + 1}
+            </span>
+            <ProductThumb src={part.imageUrl} alt={part.name} size={38} />
+            <div className="adm-leader-body">
+              <div className="adm-leader-top">
+                <div className="adm-min-w-0">
+                  <div className="adm-leader-name" title={part.name}>
+                    {part.name}
+                  </div>
+                  <div className="d-flex align-items-center gap-2 mt-1">
+                    {part.sku && <span className="adm-code-chip">{part.sku}</span>}
+                    <span className="adm-leader-units">
+                      {t("dashboard.analytics.unitsSold", { count: part.quantitySold })}
+                    </span>
+                  </div>
+                </div>
+                <div className="adm-leader-rev tabular-nums">
+                  {formatCurrency(part.revenue)}
+                </div>
+              </div>
+              <div className="adm-progress-track mt-2">
+                <div
+                  className="adm-progress-fill"
+                  style={{ width: `${pct}%`, background: "var(--adm-primary)" }}
+                />
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const { user } = useAuth();
+  const { t, locale, formatCurrency } = useI18n();
   const navigate = useNavigate();
 
   const roles = useMemo(() => (Array.isArray(user?.roles) ? user.roles : []), [user]);
@@ -150,13 +449,37 @@ export default function Dashboard() {
     totalUsers: 0,
     totalRevenue: 0,
     lowStockCount: 0,
+    cancelledOrders: 0,
   });
+  const [analyticsDays, setAnalyticsDays] = useState(30);
+  const [analytics, setAnalytics] = useState({ revenueSeries: [], topParts: [] });
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+
   const [catalogTotal, setCatalogTotal] = useState(0);
   const [recentOrders, setRecentOrders] = useState([]);
   const [adminLogs, setAdminLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState(null);
+
+  const loadAnalytics = useCallback(
+    async (days) => {
+      if (!isAdmin) return;
+      setAnalyticsLoading(true);
+      try {
+        const res = await http.get("/api/admin/analytics", { params: { days } });
+        setAnalytics({
+          revenueSeries: Array.isArray(res.data?.revenueSeries) ? res.data.revenueSeries : [],
+          topParts: Array.isArray(res.data?.topParts) ? res.data.topParts : [],
+        });
+      } catch {
+        setAnalytics({ revenueSeries: [], topParts: [] });
+      } finally {
+        setAnalyticsLoading(false);
+      }
+    },
+    [isAdmin]
+  );
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -167,14 +490,14 @@ export default function Dashboard() {
       http
         .get("/api/orders/recent", { params: { limit: 25 } })
         .then((res) => setRecentOrders(Array.isArray(res.data) ? res.data : []))
-        .catch(() => failed.push("recent orders")),
+        .catch(() => failed.push(t("dashboard.itemNames.recentOrders"))),
       http
         .get("/api/parts", { params: { page: 1, pageSize: 1 } })
         .then((res) => {
-          const t = Number(res.headers?.["x-total-count"] ?? res.data?.total ?? 0);
-          setCatalogTotal(Number.isFinite(t) ? t : 0);
+          const total = Number(res.headers?.["x-total-count"] ?? res.data?.total ?? 0);
+          setCatalogTotal(Number.isFinite(total) ? total : 0);
         })
-        .catch(() => failed.push("catalog count")),
+        .catch(() => failed.push(t("dashboard.itemNames.catalogCount"))),
     ];
 
     if (isAdmin) {
@@ -182,26 +505,35 @@ export default function Dashboard() {
         http
           .get("/api/admin/stats")
           .then((res) => setSummary((prev) => ({ ...prev, ...(res.data || {}) })))
-          .catch(() => failed.push("stats")),
+          .catch(() => failed.push(t("dashboard.itemNames.stats"))),
         http
           .get("/api/admin/logs", { params: { take: 10 } })
           .then((res) => setAdminLogs(Array.isArray(res.data) ? res.data : []))
-          .catch(() => failed.push("activity logs"))
+          .catch(() => failed.push(t("dashboard.itemNames.activityLogs")))
       );
     }
 
     await Promise.all(tasks);
 
     if (failed.length) {
-      setError(`Could not load: ${failed.join(", ")}. Please try refreshing.`);
+      setError(t("dashboard.loadError", { items: failed.join(", ") }));
     }
     setLastUpdated(new Date());
     setLoading(false);
-  }, [isAdmin]);
+  }, [isAdmin, t]);
 
   useEffect(() => {
     loadDashboard();
   }, [loadDashboard]);
+
+  useEffect(() => {
+    loadAnalytics(analyticsDays);
+  }, [loadAnalytics, analyticsDays]);
+
+  const handleRefresh = () => {
+    loadDashboard();
+    loadAnalytics(analyticsDays);
+  };
 
   const statusCounts = useMemo(() => {
     const counts = { Pending: 0, Shipped: 0, Delivered: 0, Cancelled: 0 };
@@ -216,43 +548,53 @@ export default function Dashboard() {
   }, [recentOrders]);
 
   const recentVolume = useMemo(
-    () => recentOrders.reduce((acc, o) => acc + Number(o.total ?? o.Total ?? 0), 0),
+    () =>
+      recentOrders.reduce((acc, o) => {
+        const s = String(o.status ?? o.Status ?? "").toLowerCase();
+        if (s === "cancelled" || s === "canceled") return acc;
+        return acc + Number(o.total ?? o.Total ?? 0);
+      }, 0),
     [recentOrders]
   );
 
   const displayedOrders = useMemo(() => recentOrders.slice(0, 6), [recentOrders]);
 
+  const cancelledTotal = Number(summary.cancelledOrders ?? statusCounts.Cancelled ?? 0);
+
   const kpiCards = isAdmin
     ? [
         {
           key: "orders",
-          label: "Total Orders",
+          label: t("dashboard.kpi.totalOrders"),
           value: summary.totalOrders ?? 0,
-          meta: `${statusCounts.Pending} pending in recent`,
+          meta: `${t("dashboard.kpi.pendingInRecent", { count: statusCounts.Pending })} · ${t(
+            "dashboard.kpi.cancelledCount",
+            { count: cancelledTotal }
+          )}`,
           tone: "primary",
           Icon: FiShoppingBag,
         },
         {
           key: "revenue",
-          label: "Total Revenue",
-          value: `$${formatMoney(summary.totalRevenue)}`,
-          meta: "Cumulative order value",
+          label: t("dashboard.kpi.totalRevenue"),
+          value: formatCurrency(summary.totalRevenue),
+          meta: t("dashboard.kpi.revenueMeta"),
           tone: "emerald",
-          Icon: FiDollarSign,
+          Icon: FaEuroSign,
         },
         {
           key: "users",
-          label: "Total Users",
+          label: t("dashboard.kpi.totalUsers"),
           value: summary.totalUsers ?? 0,
-          meta: "Registered accounts",
+          meta: t("dashboard.kpi.usersMeta"),
           tone: "sky",
           Icon: FiUsers,
         },
         {
           key: "lowstock",
-          label: "Low Stock Parts",
+          label: t("dashboard.kpi.lowStock"),
           value: summary.lowStockCount ?? 0,
-          meta: `Out of ${catalogTotal} catalog parts`,
+          meta: t("dashboard.kpi.lowStockMeta", { count: catalogTotal }),
           tone: (summary.lowStockCount ?? 0) > 0 ? "rose" : "amber",
           Icon: FiAlertTriangle,
         },
@@ -260,33 +602,35 @@ export default function Dashboard() {
     : [
         {
           key: "recent-orders",
-          label: "Recent Orders",
+          label: t("dashboard.kpi.recentOrders"),
           value: recentOrders.length,
-          meta: "Latest 25 order window",
+          meta: `${t("dashboard.kpi.recentOrdersMeta")} · ${t("dashboard.kpi.cancelledCount", {
+            count: statusCounts.Cancelled,
+          })}`,
           tone: "primary",
           Icon: FiShoppingBag,
         },
         {
           key: "recent-vol",
-          label: "Recent Volume",
-          value: `$${formatMoney(recentVolume)}`,
-          meta: "Across latest orders",
+          label: t("dashboard.kpi.recentVolume"),
+          value: formatCurrency(recentVolume),
+          meta: t("dashboard.kpi.recentVolumeMeta"),
           tone: "emerald",
-          Icon: FiDollarSign,
+          Icon: FaEuroSign,
         },
         {
           key: "pending",
-          label: "Pending Orders",
+          label: t("dashboard.kpi.pendingOrders"),
           value: statusCounts.Pending,
-          meta: "Awaiting fulfillment",
+          meta: t("dashboard.kpi.pendingOrdersMeta"),
           tone: "amber",
           Icon: FiClock,
         },
         {
           key: "catalog",
-          label: "Catalog Parts",
+          label: t("dashboard.kpi.catalogParts"),
           value: catalogTotal,
-          meta: "Active inventory SKUs",
+          meta: t("dashboard.kpi.catalogPartsMeta"),
           tone: "sky",
           Icon: FiPackage,
         },
@@ -296,13 +640,13 @@ export default function Dashboard() {
   const orderCustomerText = (o) =>
     o.customerName && o.customerName !== "-"
       ? o.customerName
-      : o.customer ?? `Customer #${o.customerId ?? o.CustomerId ?? "?"}`;
+      : o.customer ?? t("dashboard.customerFallback", { id: o.customerId ?? o.CustomerId ?? "?" });
   const orderStatus = (o) => o.status ?? o.Status ?? "Unknown";
   const orderTotal = (o) => o.total ?? o.Total ?? 0;
   const orderDate = (o) => {
     const raw = o.createdAt ?? o.CreatedAt;
     if (!raw) return "—";
-    return new Date(raw).toLocaleDateString(undefined, {
+    return new Date(raw).toLocaleDateString(locale, {
       month: "short",
       day: "numeric",
       hour: "2-digit",
@@ -315,25 +659,31 @@ export default function Dashboard() {
       {/* Page Header */}
       <div className="adm-page-header">
         <div>
-          <h1 className="adm-page-title">Executive Overview</h1>
+          <h1 className="adm-page-title">{t("dashboard.title")}</h1>
           <p className="adm-page-subtitle">
             {lastUpdated
-              ? `Live store snapshot · Updated ${lastUpdated.toLocaleTimeString([], {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}`
-              : "Loading live store metrics…"}
+              ? t("dashboard.updatedAt", {
+                  time: lastUpdated.toLocaleTimeString(locale, {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  }),
+                })
+              : t("dashboard.loadingSnapshot")}
           </p>
         </div>
         <Button
           variant="outline-secondary"
           size="sm"
           className="d-inline-flex align-items-center gap-2 bg-white"
-          onClick={loadDashboard}
-          disabled={loading}
+          onClick={handleRefresh}
+          disabled={loading || analyticsLoading}
         >
-          <FiRefreshCw size={14} className={loading ? "spin-slow" : ""} aria-hidden="true" />
-          <span>{loading ? "Refreshing…" : "Refresh"}</span>
+          <FiRefreshCw
+            size={14}
+            className={loading || analyticsLoading ? "spin-slow" : ""}
+            aria-hidden="true"
+          />
+          <span>{loading ? t("common.refreshing") : t("common.refresh")}</span>
         </Button>
       </div>
 
@@ -363,18 +713,128 @@ export default function Dashboard() {
         ))}
       </Row>
 
+      {/* Revenue Over Time + Top-Selling Parts (Admin) */}
+      {isAdmin && (
+        <Row className="g-3 mb-4">
+          <Col lg={7}>
+            <div className="adm-card h-100">
+              <div className="adm-card-header flex-wrap">
+                <div>
+                  <h2 className="adm-card-title">
+                    <FiTrendingUp
+                      size={17}
+                      style={{ color: "var(--adm-primary)" }}
+                      aria-hidden="true"
+                    />
+                    <span>{t("dashboard.analytics.revenueOverTime")}</span>
+                  </h2>
+                  <div className="small text-muted mt-1">
+                    {t("dashboard.analytics.revenueSubtitle")}
+                  </div>
+                </div>
+                <div className="adm-filter-chips" role="group" aria-label="Analytics period">
+                  {PERIOD_OPTIONS.map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      className={`adm-filter-chip${analyticsDays === d ? " is-active" : ""}`}
+                      onClick={() => setAnalyticsDays(d)}
+                    >
+                      {t("dashboard.analytics.daysLabel", { days: d })}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="adm-card-body">
+                {analyticsLoading ? (
+                  <div className="d-flex flex-column gap-3">
+                    <div className="d-flex gap-3">
+                      <span className="adm-skeleton" style={{ width: 120, height: 36 }} />
+                      <span className="adm-skeleton" style={{ width: 80, height: 36 }} />
+                    </div>
+                    <span className="adm-skeleton" style={{ width: "100%", height: 220 }} />
+                  </div>
+                ) : (
+                  <RevenueAreaChart
+                    series={analytics.revenueSeries}
+                    days={analyticsDays}
+                    formatCurrency={formatCurrency}
+                    locale={locale}
+                    t={t}
+                  />
+                )}
+              </div>
+            </div>
+          </Col>
+
+          <Col lg={5}>
+            <div className="adm-card h-100">
+              <div className="adm-card-header">
+                <div>
+                  <h2 className="adm-card-title">
+                    <FiAward
+                      size={17}
+                      style={{ color: "var(--adm-amber)" }}
+                      aria-hidden="true"
+                    />
+                    <span>{t("dashboard.analytics.topSellingParts")}</span>
+                  </h2>
+                  <div className="small text-muted mt-1">
+                    {t("dashboard.analytics.topSellingSubtitle", { days: analyticsDays })}
+                  </div>
+                </div>
+                <span className="adm-pill adm-pill-neutral">
+                  {t("dashboard.analytics.daysLabel", { days: analyticsDays })}
+                </span>
+              </div>
+              <div className="adm-card-body">
+                {analyticsLoading ? (
+                  <div className="d-flex flex-column gap-3">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <div key={i} className="d-flex align-items-center gap-3">
+                        <span className="adm-skeleton" style={{ width: 24, height: 24, borderRadius: 6 }} />
+                        <span className="adm-skeleton" style={{ width: 38, height: 38, borderRadius: 10 }} />
+                        <div className="flex-grow-1">
+                          <span className="adm-skeleton d-block mb-1" style={{ width: "75%", height: 14 }} />
+                          <span className="adm-skeleton d-block" style={{ width: "100%", height: 6 }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <TopPartsLeaderboard
+                    parts={analytics.topParts}
+                    days={analyticsDays}
+                    formatCurrency={formatCurrency}
+                    t={t}
+                  />
+                )}
+              </div>
+            </div>
+          </Col>
+        </Row>
+      )}
+
       {/* Distribution Chart + Quick Actions */}
       <Row className="g-3 mb-4">
         <Col lg={7}>
           <div className="adm-card h-100">
-            <div className="adm-card-header">
+            <div className="adm-card-header flex-wrap">
               <h2 className="adm-card-title">
                 <FiActivity size={17} style={{ color: "var(--adm-primary)" }} aria-hidden="true" />
-                <span>Order Status Breakdown</span>
+                <span>{t("dashboard.statusBreakdown")}</span>
               </h2>
-              <span className="adm-pill adm-pill-neutral">
-                Last {recentOrders.length} orders
-              </span>
+              <div className="d-flex align-items-center gap-2 flex-wrap">
+                {isAdmin && (
+                  <span className="adm-pill adm-pill-rose">
+                    <span className="adm-pill-dot" />
+                    {t("dashboard.cancelledTotalBadge", { count: cancelledTotal })}
+                  </span>
+                )}
+                <span className="adm-pill adm-pill-neutral">
+                  {t("dashboard.lastNOrders", { count: recentOrders.length })}
+                </span>
+              </div>
             </div>
             <div className="adm-card-body">
               {loading ? (
@@ -389,14 +849,14 @@ export default function Dashboard() {
                 </div>
               ) : recentOrders.length === 0 ? (
                 <div className="adm-empty py-4">
-                  <div className="adm-empty-icon"><FiShoppingBag /></div>
-                  <div className="adm-empty-title">No order data yet</div>
-                  <div className="adm-empty-desc">
-                    Status distribution will appear automatically as orders are placed.
+                  <div className="adm-empty-icon">
+                    <FiShoppingBag />
                   </div>
+                  <div className="adm-empty-title">{t("dashboard.noOrderDataTitle")}</div>
+                  <div className="adm-empty-desc">{t("dashboard.noOrderDataDesc")}</div>
                 </div>
               ) : (
-                <StatusDonutChart counts={statusCounts} total={recentOrders.length} />
+                <StatusDonutChart counts={statusCounts} total={recentOrders.length} t={t} />
               )}
             </div>
           </div>
@@ -405,7 +865,7 @@ export default function Dashboard() {
         <Col lg={5}>
           <div className="adm-card h-100">
             <div className="adm-card-header">
-              <h2 className="adm-card-title">Quick Actions</h2>
+              <h2 className="adm-card-title">{t("dashboard.quickActions")}</h2>
             </div>
             <div className="adm-card-body d-flex flex-column gap-2">
               <button
@@ -420,8 +880,8 @@ export default function Dashboard() {
                   <FiShoppingBag />
                 </div>
                 <div>
-                  <div className="adm-quick-action-title">Manage Orders</div>
-                  <div className="adm-quick-action-desc">Review status, details & fulfillment</div>
+                  <div className="adm-quick-action-title">{t("dashboard.manageOrdersTitle")}</div>
+                  <div className="adm-quick-action-desc">{t("dashboard.manageOrdersDesc")}</div>
                 </div>
                 <FiArrowRight className="adm-quick-action-arrow" />
               </button>
@@ -438,9 +898,11 @@ export default function Dashboard() {
                   <FiPackage />
                 </div>
                 <div>
-                  <div className="adm-quick-action-title">Manage Products</div>
+                  <div className="adm-quick-action-title">
+                    {t("dashboard.manageProductsTitle")}
+                  </div>
                   <div className="adm-quick-action-desc">
-                    {catalogTotal} parts · Stock & pricing updates
+                    {t("dashboard.manageProductsDesc", { count: catalogTotal })}
                   </div>
                 </div>
                 <FiArrowRight className="adm-quick-action-arrow" />
@@ -459,10 +921,8 @@ export default function Dashboard() {
                     <FiUsers />
                   </div>
                   <div>
-                    <div className="adm-quick-action-title">Manage Users</div>
-                    <div className="adm-quick-action-desc">
-                      Roles, access control & account status
-                    </div>
+                    <div className="adm-quick-action-title">{t("dashboard.manageUsersTitle")}</div>
+                    <div className="adm-quick-action-desc">{t("dashboard.manageUsersDesc")}</div>
                   </div>
                   <FiArrowRight className="adm-quick-action-arrow" />
                 </button>
@@ -479,7 +939,7 @@ export default function Dashboard() {
             <div className="adm-card-header">
               <h2 className="adm-card-title">
                 <FiShoppingBag size={16} style={{ color: "var(--adm-primary)" }} aria-hidden="true" />
-                <span>Recent Orders</span>
+                <span>{t("dashboard.recentOrdersTitle")}</span>
               </h2>
               <Button
                 variant="outline-primary"
@@ -487,7 +947,7 @@ export default function Dashboard() {
                 className="d-inline-flex align-items-center gap-1"
                 onClick={() => navigate("/orders")}
               >
-                <span>View all</span>
+                <span>{t("common.viewAll")}</span>
                 <FiArrowRight size={14} aria-hidden="true" />
               </Button>
             </div>
@@ -496,11 +956,11 @@ export default function Dashboard() {
               <table className="adm-table">
                 <thead>
                   <tr>
-                    <th>Order</th>
-                    <th>Customer</th>
-                    <th>Status</th>
-                    <th className="text-end">Total</th>
-                    <th>Date</th>
+                    <th>{t("dashboard.colOrder")}</th>
+                    <th>{t("dashboard.colCustomer")}</th>
+                    <th>{t("dashboard.colStatus")}</th>
+                    <th className="text-end">{t("dashboard.colTotal")}</th>
+                    <th>{t("dashboard.colDate")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -518,9 +978,11 @@ export default function Dashboard() {
                     <tr>
                       <td colSpan={5}>
                         <div className="adm-empty py-4">
-                          <div className="adm-empty-icon"><FiShoppingBag /></div>
-                          <div className="adm-empty-title">No recent orders</div>
-                          <div className="adm-empty-desc">New customer orders will appear here.</div>
+                          <div className="adm-empty-icon">
+                            <FiShoppingBag />
+                          </div>
+                          <div className="adm-empty-title">{t("dashboard.noRecentOrdersTitle")}</div>
+                          <div className="adm-empty-desc">{t("dashboard.noRecentOrdersDesc")}</div>
                         </div>
                       </td>
                     </tr>
@@ -540,11 +1002,11 @@ export default function Dashboard() {
                           <td>
                             <span className={getStatusClass(st)}>
                               <span className="adm-pill-dot" />
-                              {st}
+                              {t(`status.${st}`) || st}
                             </span>
                           </td>
                           <td className="text-end fw-semibold tabular-nums">
-                            ${formatMoney(orderTotal(o))}
+                            {formatCurrency(orderTotal(o))}
                           </td>
                           <td className="text-muted small text-nowrap">{orderDate(o)}</td>
                         </tr>
@@ -563,9 +1025,11 @@ export default function Dashboard() {
               <div className="adm-card-header">
                 <h2 className="adm-card-title">
                   <FiClock size={16} style={{ color: "var(--adm-primary)" }} aria-hidden="true" />
-                  <span>Admin Activity</span>
+                  <span>{t("dashboard.adminActivity")}</span>
                 </h2>
-                <span className="adm-pill adm-pill-neutral">Latest {adminLogs.length}</span>
+                <span className="adm-pill adm-pill-neutral">
+                  {t("dashboard.latestLogs", { count: adminLogs.length })}
+                </span>
               </div>
               <div className="adm-card-body py-2">
                 {loading ? (
@@ -582,18 +1046,22 @@ export default function Dashboard() {
                   </div>
                 ) : adminLogs.length === 0 ? (
                   <div className="adm-empty py-4">
-                    <div className="adm-empty-icon"><FiActivity /></div>
-                    <div className="adm-empty-title">No admin activity</div>
-                    <div className="adm-empty-desc">
-                      Changes to orders, products, and users will be logged here.
+                    <div className="adm-empty-icon">
+                      <FiActivity />
                     </div>
+                    <div className="adm-empty-title">{t("dashboard.noActivityTitle")}</div>
+                    <div className="adm-empty-desc">{t("dashboard.noActivityDesc")}</div>
                   </div>
                 ) : (
                   <div className="adm-timeline">
                     {adminLogs.map((log, idx) => {
                       const action = log.action ?? log.message ?? log.Message ?? "—";
                       const userEmail =
-                        log.userEmail ?? log.user ?? log.performedBy ?? log.PerformedBy ?? "System";
+                        log.userEmail ??
+                        log.user ??
+                        log.performedBy ??
+                        log.PerformedBy ??
+                        t("common.system");
                       const ts = log.timestamp ?? log.Timestamp ?? log.occurredAt ?? log.OccurredAt;
                       const key = log.id ?? log.Id ?? `${ts}-${idx}`;
                       const { Icon, bg, color } = getLogStyle(action);
@@ -614,7 +1082,7 @@ export default function Dashboard() {
                               <span>·</span>
                               <span>
                                 {ts
-                                  ? new Date(ts).toLocaleString(undefined, {
+                                  ? new Date(ts).toLocaleString(locale, {
                                       month: "short",
                                       day: "numeric",
                                       hour: "2-digit",

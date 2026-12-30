@@ -1,6 +1,5 @@
 import api from "./http";
 
-// Robust mapper: supports {id|partId} and {quantity|qty}, coerces to positive ints
 function toOrderItems(items = []) {
   return items
     .map((i) => {
@@ -10,17 +9,19 @@ function toOrderItems(items = []) {
 
       return {
         partId,
-        quantity: Number.isFinite(qtyNum) && qtyNum > 0 ? qtyNum : 1, // fallback to 1 (never 0)
+        quantity: Number.isFinite(qtyNum) && qtyNum > 0 ? qtyNum : 1,
       };
     })
-    .filter((x) => Number.isFinite(x.partId)); // discard any malformed entries
+    .filter((x) => Number.isFinite(x.partId));
 }
 
-// items: [{ partId, quantity }]
-// useSavedAddress: boolean
-// addressOverride: { firstName,lastName,addressLine1,addressLine2,city,state,postalCode,country,phone }  (when not using saved)
-// shippingMethod: "Standard" | "Express" (string)
-export async function placeOrder({ items, useSavedAddress, addressOverride, shippingMethod, paymentMethod }) {
+export async function placeOrder({
+  items,
+  useSavedAddress,
+  addressOverride,
+  shippingMethod,
+  paymentMethod,
+}) {
   const orderItems = toOrderItems(items);
   if (!orderItems.length) {
     throw new Error("Your cart is empty or invalid.");
@@ -35,7 +36,7 @@ export async function placeOrder({ items, useSavedAddress, addressOverride, ship
   };
 
   const { data } = await api.post("/api/orders", payload);
-  return data; // OrderResponseDto
+  return normalizeOrder(data);
 }
 
 /** Normalize an order coming from the API into a camelCased object */
@@ -49,6 +50,8 @@ function normalizeOrder(o) {
     tax: Number(o.Tax ?? o.tax ?? 0),
     total: Number(o.Total ?? o.total ?? 0),
     status: String(o.Status ?? o.status ?? "").trim(),
+    paymentMethod: String(o.PaymentMethod ?? o.paymentMethod ?? "").trim(),
+    shippingMethod: String(o.ShippingMethod ?? o.shippingMethod ?? "").trim(),
     items: (o.Items ?? o.items ?? []).map((it) => ({
       partId: it.PartId ?? it.partId,
       partName: it.PartName ?? it.partName,
@@ -64,22 +67,19 @@ function normalizeOrder(o) {
   };
 }
 
-
 export async function getMyOrders() {
   try {
-    const { data } = await api.get("/api/Orders/my");
+    const { data } = await api.get("/api/orders/my");
     const list = Array.isArray(data) ? data : (data?.items ?? []);
     return list.map(normalizeOrder);
   } catch (err) {
     if (err?.response?.status === 404) {
-      // No Customer profile / no orders yet → behave as empty list
       return [];
     }
     throw err;
   }
 }
 
-// fetch a single order by id (customers can access their own order)
 export async function getOrderById(id) {
   const { data } = await api.get(`/api/orders/${id}`);
   return normalizeOrder(data);

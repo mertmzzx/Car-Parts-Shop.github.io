@@ -270,6 +270,55 @@ $@"<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'>
 
                 await db.SaveChangesAsync();
             }
+
+            // Backfill realistic vehicle compatibility only where all 4 vehicle fields are null
+            // so admin edits are never overwritten across restarts.
+            var vehicleDefaults = new Dictionary<string, (string Make, string Model, int YearFrom, int YearTo)>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["BRK-001"] = ("BMW", "3 Series", 2012, 2019),
+                ["BRK-002"] = ("BMW", "3 Series", 2012, 2019),
+                ["BRK-101"] = ("Mercedes-Benz", "C-Class", 2014, 2021),
+                ["BRK-102"] = ("Audi", "A4", 2015, 2022),
+                ["BRK-201"] = ("Volkswagen", "Golf", 2013, 2020),
+                ["ENG-OF-100"] = ("Toyota", "Corolla", 2014, 2022),
+                ["ENG-OF-200"] = ("BMW", "3 Series", 2012, 2019),
+                ["ENG-TB-200"] = ("Volkswagen", "Golf", 2013, 2020),
+                ["ENG-SP-010"] = ("Toyota", "Corolla", 2014, 2022),
+                ["ENG-TC-300"] = ("Audi", "A4", 2015, 2022),
+                ["SUS-003"] = ("Mercedes-Benz", "C-Class", 2014, 2021),
+                ["SUS-STR-110"] = ("BMW", "3 Series", 2012, 2019),
+                ["SUS-CA-210"] = ("Audi", "A4", 2015, 2022),
+                ["FLT-AF-001"] = ("Toyota", "Corolla", 2014, 2022),
+                ["FLT-CF-050"] = ("Mercedes-Benz", "C-Class", 2014, 2021),
+                ["FLT-FF-070"] = ("Volkswagen", "Golf", 2013, 2020),
+                ["ELE-ALT-001"] = ("BMW", "3 Series", 2012, 2019),
+                ["ELE-STA-040"] = ("Volkswagen", "Golf", 2013, 2020),
+                ["LGT-HL-200"] = ("Audi", "A4", 2015, 2022)
+                // LGT-H7-055, LGT-H7-LED, ELE-BAT-060 intentionally left null (universal fit)
+            };
+
+            var partsNeedingVehicle = await db.Parts
+                .Where(p => p.VehicleMake == null &&
+                            p.VehicleModel == null &&
+                            p.VehicleYearFrom == null &&
+                            p.VehicleYearTo == null)
+                .ToListAsync();
+
+            var updatedVehicles = false;
+            foreach (var p in partsNeedingVehicle)
+            {
+                if (vehicleDefaults.TryGetValue(p.Sku, out var v))
+                {
+                    p.VehicleMake = v.Make;
+                    p.VehicleModel = v.Model;
+                    p.VehicleYearFrom = v.YearFrom;
+                    p.VehicleYearTo = v.YearTo;
+                    updatedVehicles = true;
+                }
+            }
+
+            if (updatedVehicles)
+                await db.SaveChangesAsync();
         }
     }
 }

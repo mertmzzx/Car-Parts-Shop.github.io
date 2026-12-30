@@ -16,6 +16,7 @@ namespace CarPartsShop.API.Data
         public DbSet<OrderItem> OrderItems => Set<OrderItem>();
         public DbSet<OrderStatusHistory> OrderStatusHistory => Set<OrderStatusHistory>();
         public DbSet<AdminLog> AdminLogs => Set<AdminLog>();
+        public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -36,9 +37,18 @@ namespace CarPartsShop.API.Data
                 e.Property(x => x.Name).IsRequired().HasMaxLength(120);
                 e.Property(x => x.Sku).IsRequired().HasMaxLength(64);
                 e.HasIndex(x => x.Sku).IsUnique();
+                e.HasIndex(x => x.CategoryId);
+                e.HasIndex(x => x.VehicleMake);
+                e.HasIndex(x => new { x.VehicleMake, x.VehicleModel });
 
                 e.Property(x => x.ImageUrl).HasMaxLength(1024);
                 e.Property(x => x.Price).HasColumnType("decimal(18,2)");
+
+                e.Property(x => x.VehicleMake).HasMaxLength(80);
+                e.Property(x => x.VehicleModel).HasMaxLength(100);
+
+                // PostgreSQL system column xmin optimistic concurrency token
+                e.Property<uint>("xmin").IsRowVersion();
 
                 e.HasOne(p => p.Category)
                     .WithMany(c => c.Parts)
@@ -55,6 +65,13 @@ namespace CarPartsShop.API.Data
 
                 e.Property(x => x.Total).HasColumnType("decimal(18,2)");
 
+                e.HasIndex(x => x.CreatedAt);
+                e.HasIndex(x => x.Status);
+                e.HasIndex(x => x.CustomerId);
+
+                // PostgreSQL system column xmin optimistic concurrency token
+                e.Property<uint>("xmin").IsRowVersion();
+
                 e.HasMany(o => o.Items)
                     .WithOne(i => i.Order!)
                     .HasForeignKey(i => i.OrderId)
@@ -64,6 +81,28 @@ namespace CarPartsShop.API.Data
                     .WithMany(c => c.Orders)
                     .HasForeignKey(o => o.CustomerId)
                     .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // AdminLog
+            modelBuilder.Entity<AdminLog>(e =>
+            {
+                e.HasIndex(x => x.Timestamp);
+            });
+
+            // RefreshToken
+            modelBuilder.Entity<RefreshToken>(e =>
+            {
+                e.Property(x => x.UserId).IsRequired();
+                e.Property(x => x.TokenHash).IsRequired().HasMaxLength(64);
+                e.Property(x => x.ReplacedByTokenHash).HasMaxLength(64);
+
+                e.HasIndex(x => x.TokenHash).IsUnique();
+                e.HasIndex(x => x.UserId);
+
+                e.HasOne(x => x.User)
+                    .WithMany()
+                    .HasForeignKey(x => x.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
             // OrderItem
@@ -89,6 +128,7 @@ namespace CarPartsShop.API.Data
             {
                 e.Property(x => x.Status).IsRequired().HasMaxLength(32);
                 e.Property(x => x.ChangedAt).IsRequired();
+                e.Property(x => x.Note).HasMaxLength(500);
 
                 e.HasOne(h => h.Order)
                  .WithMany(o => o.StatusHistory)

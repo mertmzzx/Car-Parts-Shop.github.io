@@ -8,23 +8,27 @@ import {
   BsArrowRight,
   BsBullseye,
 } from "react-icons/bs";
+import { useI18n } from "../../context/I18nContext";
 
 export default function About() {
+  const { t } = useI18n();
+
   const values = [
-    { Icon: BsTools, title: "Expertise", text: "We know parts, fitment, and suppliers. No guesswork.", color: "#1d4ed8", bg: "rgba(29,78,216,0.1)" },
-    { Icon: BsShieldCheck, title: "Trust", text: "Clear EUR pricing, honest stock levels, straightforward returns.", color: "#059669", bg: "rgba(5,150,105,0.1)" },
-    { Icon: BsLightningCharge, title: "Speed", text: "Fast picking, fast dispatch, and quick human replies.", color: "#d97706", bg: "rgba(217,119,6,0.1)" },
-    { Icon: BsHeart, title: "Care", text: "We treat every order like we’re working on our own car.", color: "#dc2626", bg: "rgba(220,38,38,0.1)" },
+    { Icon: BsTools, title: t("about.val1Title"), text: t("about.val1Text"), color: "#1d4ed8", bg: "rgba(29,78,216,0.1)" },
+    { Icon: BsShieldCheck, title: t("about.val2Title"), text: t("about.val2Text"), color: "#059669", bg: "rgba(5,150,105,0.1)" },
+    { Icon: BsLightningCharge, title: t("about.val3Title"), text: t("about.val3Text"), color: "#d97706", bg: "rgba(217,119,6,0.1)" },
+    { Icon: BsHeart, title: t("about.val4Title"), text: t("about.val4Text"), color: "#dc2626", bg: "rgba(220,38,38,0.1)" },
   ];
 
   const stats = [
-    { number: "12k+", label: "Parts in catalog" },
-    { number: "4.9★", label: "Customer rating" },
-    { number: "24h", label: "Avg. response time" },
-    { number: "28+", label: "Brands stocked" },
+    { number: "12k+", label: t("about.stat1") },
+    { number: "4.9★", label: t("about.stat2") },
+    { number: "24h", label: t("about.stat3") },
+    { number: "28+", label: t("about.stat4") },
   ];
 
-  const avatarSrc = `${process.env.PUBLIC_URL || ""}/images/team/profilePicture.png`;
+  const baseUrl = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
+  const avatarSrc = `${baseUrl}/images/team/profilePicture.png`;
 
   const team = [
     { name: "Mert Myumyun", role: "Founder & CTO", photo: avatarSrc },
@@ -41,16 +45,13 @@ export default function About() {
             <Col lg={7} className="animate-fade-up">
               <div className="hero-eyebrow mb-3">
                 <span className="hero-eyebrow-dot" aria-hidden="true" />
-                About Silver Star Parts
+                {t("about.eyebrow")}
               </div>
               <h1 className="hero-title mb-3" style={{ fontSize: "clamp(1.9rem, 3.8vw, 2.9rem)" }}>
-                Built for drivers who value{" "}
-                <span className="hero-title-accent">precision & trust.</span>
+                {t("about.title1")}{" "}
+                <span className="hero-title-accent">{t("about.title2")}</span>
               </h1>
-              <p className="hero-subtitle mb-0">
-                We’re a focused team obsessed with making car-part shopping fast, accurate, and fair.
-                From the first SKU search to the final bolt, we’ve got your back.
-              </p>
+              <p className="hero-subtitle mb-0">{t("about.subtitle")}</p>
             </Col>
             <Col lg={5} className="animate-fade-up animate-delay-1">
               <div className="hero-glass-panel">
@@ -60,14 +61,13 @@ export default function About() {
                   </span>
                   <div>
                     <div className="small text-uppercase fw-bold" style={{ color: "#fbbf24", letterSpacing: "0.08em" }}>
-                      Our Mission
+                      {t("about.missionEyebrow")}
                     </div>
-                    <div className="fw-bold text-white fs-5">Right part, first time.</div>
+                    <div className="fw-bold text-white fs-5">{t("about.missionTitle")}</div>
                   </div>
                 </div>
                 <p className="small mb-0 mt-2" style={{ color: "rgba(226, 232, 240, 0.8)" }}>
-                  Remove friction from maintenance and repairs with transparent stock, clear
-                  specifications, reliable delivery, and real support.
+                  {t("about.missionText")}
                 </p>
               </div>
             </Col>
@@ -79,8 +79,8 @@ export default function About() {
       <section className="py-5">
         <Container fluid="xl" className="px-3 px-md-4">
           <div className="mb-4">
-            <div className="section-eyebrow">Principles</div>
-            <h2 className="h3 fw-bold mb-0">What we stand for</h2>
+            <div className="section-eyebrow">{t("about.valuesEyebrow")}</div>
+            <h2 className="h3 fw-bold mb-0">{t("about.valuesTitle")}</h2>
           </div>
           <Row className="g-3 g-md-4">
             {values.map(({ Icon, title, text, color, bg }, i) => (
@@ -121,11 +121,11 @@ export default function About() {
         <Container fluid="xl" className="px-3 px-md-4">
           <div className="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
             <div>
-              <div className="section-eyebrow">The people</div>
-              <h2 className="h3 fw-bold mb-0">Meet the team</h2>
+              <div className="section-eyebrow">{t("about.teamEyebrow")}</div>
+              <h2 className="h3 fw-bold mb-0">{t("about.teamTitle")}</h2>
             </div>
             <Button as={Link} to="/contact" variant="outline-primary" className="rounded-pill px-3 btn-sm fw-semibold">
-              Get in touch <BsArrowRight className="ms-1" />
+              {t("about.getInTouch")} <BsArrowRight className="ms-1" />
             </Button>
           </div>
           <Row className="g-3 g-md-4">

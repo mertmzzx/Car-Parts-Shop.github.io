@@ -3,20 +3,22 @@ import { Form, Alert, Spinner, Row, Col } from "react-bootstrap";
 import { Link, useNavigate } from "react-router-dom";
 import { FiStar, FiEye, FiEyeOff, FiArrowRight, FiShield } from "react-icons/fi";
 import http from "../api/http";
+import { useI18n } from "../i18n/I18nContext";
+import LanguageSwitcher from "../components/LanguageSwitcher";
 
-function getPasswordStrength(pw = "") {
+function getPasswordStrength(pw = "", t) {
   let score = 0;
   if (pw.length >= 6) score += 1;
   if (pw.length >= 10) score += 1;
   if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score += 1;
   if (/[0-9]/.test(pw) || /[^A-Za-z0-9]/.test(pw)) score += 1;
-  const labels = ["", "Weak", "Fair", "Good", "Strong"];
   const colors = ["#e2e8f0", "#e11d48", "#d97706", "#0284c7", "#059669"];
-  return { score, label: labels[score], color: colors[score] };
+  return { score, label: score ? t(`auth.strength.${score}`) : "", color: colors[score] };
 }
 
 export default function Register() {
   const navigate = useNavigate();
+  const { t } = useI18n();
 
   const [form, setForm] = useState({
     firstName: "",
@@ -30,7 +32,7 @@ export default function Register() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  const strength = useMemo(() => getPasswordStrength(form.password), [form.password]);
+  const strength = useMemo(() => getPasswordStrength(form.password, t), [form.password, t]);
 
   const onChange = (e) => {
     setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
@@ -38,7 +40,7 @@ export default function Register() {
 
   const normalizeError = (err) => {
     const r = err?.response;
-    if (!r) return err?.message || "Network error";
+    if (!r) return err?.message || t("auth.networkError");
     if (typeof r.data === "string") return r.data;
     if (r.data?.errors) {
       const firstKey = Object.keys(r.data.errors)[0];
@@ -59,15 +61,15 @@ export default function Register() {
     setError("");
 
     if (!form.firstName.trim() || !form.lastName.trim() || !form.email.trim()) {
-      setError("Please fill all required fields.");
+      setError(t("auth.fillRequired"));
       return;
     }
     if (form.password.length < 6) {
-      setError("Password must be at least 6 characters.");
+      setError(t("auth.passwordTooShort"));
       return;
     }
     if (form.password !== form.confirmPassword) {
-      setError("Passwords do not match.");
+      setError(t("auth.passwordMismatch"));
       return;
     }
 
@@ -83,7 +85,7 @@ export default function Register() {
 
       navigate("/login", { replace: true, state: { registered: true } });
     } catch (err) {
-      setError(normalizeError(err) || "Registration failed.");
+      setError(normalizeError(err) || t("auth.registerFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -100,43 +102,44 @@ export default function Register() {
             <FiStar />
           </div>
           <div>
-            <div className="fw-bold fs-5">Silver Star Parts</div>
+            <div className="fw-bold fs-5">{t("brand.name")}</div>
             <div
               className="text-uppercase fw-semibold"
               style={{ fontSize: "0.7rem", letterSpacing: "0.12em", color: "#818cf8" }}
             >
-              Admin Console
+              {t("brand.console")}
             </div>
           </div>
         </div>
 
         <div className="adm-auth-brand-inner my-auto py-5">
-          <h1 className="adm-auth-headline">Create your account.</h1>
-          <p className="adm-auth-copy">
-            Register an account to access the Silver Star Parts platform. Staff privileges
-            are assigned by an Administrator.
-          </p>
+          <h1 className="adm-auth-headline">{t("auth.registerHeroTitle")}</h1>
+          <p className="adm-auth-copy">{t("auth.registerHeroCopy")}</p>
           <ul className="adm-auth-features">
             <li>
               <span className="adm-auth-feature-icon" aria-hidden="true">
                 <FiShield />
               </span>
-              <span>Role-protected access with secure JWT authentication</span>
+              <span>{t("auth.registerFeature")}</span>
             </li>
           </ul>
         </div>
 
         <div className="adm-auth-brand-inner small" style={{ color: "#64748b" }}>
-          &copy; {new Date().getFullYear()} Silver Star Parts
+          &copy; {new Date().getFullYear()} {t("brand.name")}
         </div>
       </aside>
 
-      <main className="adm-auth-form-pane">
+      <main className="adm-auth-form-pane position-relative">
+        <div className="adm-auth-lang-corner">
+          <LanguageSwitcher />
+        </div>
+
         <div className="adm-auth-card" style={{ maxWidth: 460 }}>
           <h2 className="fw-bold mb-1" style={{ fontSize: "1.45rem", letterSpacing: "-0.025em" }}>
-            Create account
+            {t("auth.createAccountTitle")}
           </h2>
-          <p className="text-muted small mb-4">Enter your details below to register.</p>
+          <p className="text-muted small mb-4">{t("auth.createAccountSubtitle")}</p>
 
           {error && (
             <Alert variant="danger" className="py-2 small">
@@ -148,7 +151,7 @@ export default function Register() {
             <Row className="g-3 mb-3">
               <Col sm={6}>
                 <Form.Group controlId="reg-firstName">
-                  <Form.Label className="small fw-semibold">First name</Form.Label>
+                  <Form.Label className="small fw-semibold">{t("auth.firstName")}</Form.Label>
                   <Form.Control
                     name="firstName"
                     value={form.firstName}
@@ -160,7 +163,7 @@ export default function Register() {
               </Col>
               <Col sm={6}>
                 <Form.Group controlId="reg-lastName">
-                  <Form.Label className="small fw-semibold">Last name</Form.Label>
+                  <Form.Label className="small fw-semibold">{t("auth.lastName")}</Form.Label>
                   <Form.Control
                     name="lastName"
                     value={form.lastName}
@@ -172,7 +175,7 @@ export default function Register() {
             </Row>
 
             <Form.Group className="mb-3" controlId="reg-email">
-              <Form.Label className="small fw-semibold">Email address</Form.Label>
+              <Form.Label className="small fw-semibold">{t("auth.emailLabel")}</Form.Label>
               <Form.Control
                 type="email"
                 name="email"
@@ -184,7 +187,7 @@ export default function Register() {
             </Form.Group>
 
             <Form.Group className="mb-3" controlId="reg-password">
-              <Form.Label className="small fw-semibold">Password</Form.Label>
+              <Form.Label className="small fw-semibold">{t("auth.passwordLabel")}</Form.Label>
               <div className="adm-auth-password-wrap">
                 <Form.Control
                   type={showPassword ? "text" : "password"}
@@ -198,7 +201,7 @@ export default function Register() {
                   type="button"
                   className="adm-auth-eye-btn"
                   onClick={() => setShowPassword((s) => !s)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
                 >
                   {showPassword ? <FiEyeOff size={16} /> : <FiEye size={16} />}
                 </button>
@@ -222,7 +225,7 @@ export default function Register() {
             </Form.Group>
 
             <Form.Group className="mb-4" controlId="reg-confirmPassword">
-              <Form.Label className="small fw-semibold">Confirm password</Form.Label>
+              <Form.Label className="small fw-semibold">{t("auth.confirmPassword")}</Form.Label>
               <Form.Control
                 type={showPassword ? "text" : "password"}
                 name="confirmPassword"
@@ -233,7 +236,7 @@ export default function Register() {
                 isInvalid={mismatch}
               />
               <Form.Control.Feedback type="invalid">
-                Passwords do not match.
+                {t("auth.passwordMismatch")}
               </Form.Control.Feedback>
             </Form.Group>
 
@@ -245,11 +248,11 @@ export default function Register() {
               {submitting ? (
                 <>
                   <Spinner size="sm" animation="border" />
-                  <span>Creating account…</span>
+                  <span>{t("auth.creatingAccount")}</span>
                 </>
               ) : (
                 <>
-                  <span>Create account</span>
+                  <span>{t("auth.createAccountTitle")}</span>
                   <FiArrowRight size={16} aria-hidden="true" />
                 </>
               )}
@@ -257,9 +260,9 @@ export default function Register() {
           </Form>
 
           <div className="text-center small text-muted mt-4">
-            Already have an account?{" "}
+            {t("auth.alreadyHaveAccount")}{" "}
             <Link to="/login" className="fw-semibold text-decoration-none" style={{ color: "var(--adm-primary)" }}>
-              Sign in
+              {t("auth.signIn")}
             </Link>
           </div>
         </div>

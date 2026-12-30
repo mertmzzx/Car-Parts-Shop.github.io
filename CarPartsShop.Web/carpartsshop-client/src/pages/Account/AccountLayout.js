@@ -8,6 +8,7 @@ import {
   BsBoxArrowRight,
 } from "react-icons/bs";
 import { useAuth } from "../../context/AuthContext";
+import { useI18n } from "../../context/I18nContext";
 
 function getInitials(user) {
   const f = (user?.firstName || "").trim();
@@ -20,41 +21,42 @@ function getInitials(user) {
 
 export default function AccountLayout() {
   const { user, logout } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
 
   const fullName =
     user?.firstName && user?.lastName
       ? `${user.firstName} ${user.lastName}`
-      : user?.firstName || user?.email?.split("@")[0] || "Customer";
+      : user?.firstName || user?.email?.split("@")[0] || t("common.customer");
 
   return (
     <Container fluid="xl" className="account-shell px-3 px-md-4">
       <Row className="g-4 align-items-start">
         {/* Sidebar */}
-        <Col xs={12} md={4} lg={3}>
+        <Col xs={12} md={4} lg={3} className="no-print">
           <aside className="account-sidebar-card">
             <div className="d-flex align-items-center gap-3 pb-3 mb-3 border-bottom">
               <div className="avatar-chip lg">{getInitials(user)}</div>
               <div className="min-w-0">
                 <div className="fw-bold text-truncate">{fullName}</div>
                 <div className="text-muted small text-truncate">
-                  {user?.email || "Silver Star Member"}
+                  {user?.email || t("common.customer")}
                 </div>
               </div>
             </div>
 
             <Nav variant="pills" className="flex-md-column flex-nowrap overflow-auto gap-1 account-nav scroll-x pb-1 pb-md-0">
               <Nav.Link as={NavLink} to="/account" end className="text-nowrap">
-                <BsGrid size={16} /> Overview
+                <BsGrid size={16} /> {t("account.overview")}
               </Nav.Link>
               <Nav.Link as={NavLink} to="/account/orders" className="text-nowrap">
-                <BsBoxSeam size={16} /> Orders
+                <BsBoxSeam size={16} /> {t("account.orders")}
               </Nav.Link>
               <Nav.Link as={NavLink} to="/account/addresses" className="text-nowrap">
-                <BsGeoAlt size={16} /> Addresses
+                <BsGeoAlt size={16} /> {t("account.addresses")}
               </Nav.Link>
               <Nav.Link as={NavLink} to="/account/profile" className="text-nowrap">
-                <BsPerson size={16} /> Profile
+                <BsPerson size={16} /> {t("account.profile")}
               </Nav.Link>
 
               <div className="border-top my-2 d-none d-md-block" />
@@ -67,15 +69,15 @@ export default function AccountLayout() {
                 }}
                 className="text-danger border-0 bg-transparent text-start text-nowrap"
               >
-                <BsBoxArrowRight size={16} /> Sign Out
+                <BsBoxArrowRight size={16} /> {t("account.signOut")}
               </Nav.Link>
             </Nav>
           </aside>
         </Col>
 
         {/* Main Content */}
-        <Col xs={12} md={8} lg={9}>
-          <section className="account-content-card animate-fade-up">
+        <Col xs={12} md={8} lg={9} className="print-full-col">
+          <section className="account-content-card animate-fade-up print-clean-card">
             <Outlet />
           </section>
         </Col>

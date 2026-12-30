@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, Form, Row, Col, Alert, Spinner, InputGroup } from "react-bootstrap";
 import { BsCheckCircleFill, BsPerson, BsShieldLock, BsEye, BsEyeSlash } from "react-icons/bs";
 import { useAuth } from "../../context/AuthContext";
+import { useI18n } from "../../context/I18nContext";
 import {
   getMe,
   updateProfile as apiUpdateProfile,
@@ -10,9 +11,9 @@ import {
 
 export default function Profile() {
   const { user, updateUser, token } = useAuth();
+  const { t } = useI18n();
   const [loading, setLoading] = useState(true);
 
-  // Profile form
   const [firstName, setFirstName] = useState(user?.firstName || "");
   const [lastName, setLastName] = useState(user?.lastName || "");
   const [email, setEmail] = useState(user?.email || "");
@@ -20,7 +21,6 @@ export default function Profile() {
   const [profileErr, setProfileErr] = useState("");
   const [profileOk, setProfileOk] = useState("");
 
-  // Password form
   const [curPwd, setCurPwd] = useState("");
   const [newPwd, setNewPwd] = useState("");
   const [newPwd2, setNewPwd2] = useState("");
@@ -47,7 +47,7 @@ export default function Profile() {
           setEmail(me.email ?? user?.email ?? "");
         }
       } catch {
-        if (!ignore) setProfileErr("Failed to load profile.");
+        if (!ignore) setProfileErr(t("account.profileLoadErr"));
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -56,6 +56,7 @@ export default function Profile() {
     return () => {
       ignore = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, user?.email]);
 
   async function onSaveProfile(e) {
@@ -63,7 +64,7 @@ export default function Profile() {
     setProfileErr("");
     setProfileOk("");
     if (!firstName.trim() || !lastName.trim()) {
-      setProfileErr("Please enter both your first and last name.");
+      setProfileErr(t("account.profileNameReq"));
       return;
     }
 
@@ -77,10 +78,10 @@ export default function Profile() {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
       });
-      setProfileOk("Profile updated successfully.");
+      setProfileOk(t("account.profileSaveOk"));
     } catch (e) {
       const msg = e?.response?.data;
-      setProfileErr(typeof msg === "string" ? msg : "Failed to update profile.");
+      setProfileErr(typeof msg === "string" ? msg : t("account.profileSaveErr"));
     } finally {
       setSavingProfile(false);
     }
@@ -92,11 +93,11 @@ export default function Profile() {
     setPwdOk("");
 
     if (!curPwd || !newPwd) {
-      setPwdErr("Please enter your current and new password.");
+      setPwdErr(t("account.pwdReq"));
       return;
     }
     if (newPwd !== newPwd2) {
-      setPwdErr("New passwords do not match.");
+      setPwdErr(t("account.pwdMismatch"));
       return;
     }
 
@@ -106,10 +107,10 @@ export default function Profile() {
       setCurPwd("");
       setNewPwd("");
       setNewPwd2("");
-      setPwdOk("Password changed successfully.");
+      setPwdOk(t("account.pwdOk"));
     } catch (e) {
       const msg = e?.response?.data;
-      setPwdErr(typeof msg === "string" ? msg : "Failed to change password.");
+      setPwdErr(typeof msg === "string" ? msg : t("account.pwdErr"));
     } finally {
       setChangingPwd(false);
     }
@@ -127,13 +128,12 @@ export default function Profile() {
 
   return (
     <div className="vstack gap-4">
-      {/* Personal details */}
       <div>
         <div className="d-flex align-items-center gap-3 mb-4">
           <span className="kpi-icon blue"><BsPerson size={19} /></span>
           <div>
-            <div className="section-eyebrow">Account details</div>
-            <h1 className="h3 fw-bold mb-0">Profile</h1>
+            <div className="section-eyebrow">{t("account.profileEyebrow")}</div>
+            <h1 className="h3 fw-bold mb-0">{t("account.profileTitle")}</h1>
           </div>
         </div>
 
@@ -148,7 +148,7 @@ export default function Profile() {
           <Row className="g-3">
             <Col md={6}>
               <Form.Group controlId="pfFirst">
-                <Form.Label>First name</Form.Label>
+                <Form.Label>{t("auth.firstName")}</Form.Label>
                 <Form.Control
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
@@ -158,7 +158,7 @@ export default function Profile() {
             </Col>
             <Col md={6}>
               <Form.Group controlId="pfLast">
-                <Form.Label>Last name</Form.Label>
+                <Form.Label>{t("auth.lastName")}</Form.Label>
                 <Form.Control
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
@@ -168,11 +168,9 @@ export default function Profile() {
             </Col>
             <Col md={12}>
               <Form.Group controlId="pfEmail">
-                <Form.Label>Email address</Form.Label>
+                <Form.Label>{t("auth.emailLabel")}</Form.Label>
                 <Form.Control type="email" value={email} readOnly />
-                <Form.Text className="text-muted">
-                  Your login email cannot be changed here.
-                </Form.Text>
+                <Form.Text className="text-muted">{t("account.emailReadOnly")}</Form.Text>
               </Form.Group>
             </Col>
           </Row>
@@ -182,10 +180,10 @@ export default function Profile() {
               {savingProfile ? (
                 <>
                   <Spinner as="span" animation="border" size="sm" className="me-2" />
-                  Saving…
+                  {t("common.saving")}
                 </>
               ) : (
-                "Save Changes"
+                t("account.saveChanges")
               )}
             </Button>
           </div>
@@ -198,8 +196,8 @@ export default function Profile() {
           <div className="d-flex align-items-center gap-3">
             <span className="kpi-icon amber"><BsShieldLock size={19} /></span>
             <div>
-              <h2 className="h5 fw-bold mb-0">Change Password</h2>
-              <div className="text-muted small">Keep your account protected</div>
+              <h2 className="h5 fw-bold mb-0">{t("account.changePwdTitle")}</h2>
+              <div className="text-muted small">{t("account.changePwdSub")}</div>
             </div>
           </div>
           <Button
@@ -209,7 +207,7 @@ export default function Profile() {
             className="text-decoration-none d-inline-flex align-items-center gap-1"
             onClick={() => setShowPwd((v) => !v)}
           >
-            {showPwd ? <><BsEyeSlash /> Hide</> : <><BsEye /> Show</>}
+            {showPwd ? <><BsEyeSlash /> {t("account.hide")}</> : <><BsEye /> {t("account.show")}</>}
           </Button>
         </div>
 
@@ -224,7 +222,7 @@ export default function Profile() {
           <Row className="g-3">
             <Col md={12}>
               <Form.Group controlId="pwdCur">
-                <Form.Label>Current password</Form.Label>
+                <Form.Label>{t("account.currentPwd")}</Form.Label>
                 <InputGroup>
                   <Form.Control
                     type={showPwd ? "text" : "password"}
@@ -238,7 +236,7 @@ export default function Profile() {
             </Col>
             <Col md={6}>
               <Form.Group controlId="pwdNew1">
-                <Form.Label>New password</Form.Label>
+                <Form.Label>{t("account.newPwd")}</Form.Label>
                 <Form.Control
                   type={showPwd ? "text" : "password"}
                   autoComplete="new-password"
@@ -250,7 +248,7 @@ export default function Profile() {
             </Col>
             <Col md={6}>
               <Form.Group controlId="pwdNew2">
-                <Form.Label>Confirm new password</Form.Label>
+                <Form.Label>{t("account.confirmNewPwd")}</Form.Label>
                 <Form.Control
                   type={showPwd ? "text" : "password"}
                   autoComplete="new-password"
@@ -266,10 +264,10 @@ export default function Profile() {
               {changingPwd ? (
                 <>
                   <Spinner as="span" animation="border" size="sm" className="me-2" />
-                  Updating…
+                  {t("account.updatingPwd")}
                 </>
               ) : (
-                "Update Password"
+                t("account.updatePwd")
               )}
             </Button>
           </div>

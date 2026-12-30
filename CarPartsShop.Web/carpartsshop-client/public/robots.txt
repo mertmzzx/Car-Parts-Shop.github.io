@@ -1,3 +1,8 @@
 # https://www.robotstxt.org/robotstxt.html
 User-agent: *
-Disallow:
+Allow: /
+Disallow: /Car-Parts-Shop.github.io/account
+Disallow: /Car-Parts-Shop.github.io/checkout
+Disallow: /Car-Parts-Shop.github.io/cart
+
+Sitemap: https://mertmzzx.github.io/Car-Parts-Shop.github.io/sitemap.xml

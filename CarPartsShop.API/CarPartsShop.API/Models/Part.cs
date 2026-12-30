@@ -27,13 +27,20 @@
             public int QuantityInStock { get; set; }
 
 
+            // Vehicle compatibility (nullable = universal fit)
+            [MaxLength(80)]
+            public string? VehicleMake { get; set; }
+
+            [MaxLength(100)]
+            public string? VehicleModel { get; set; }
+
+            public int? VehicleYearFrom { get; set; }
+
+            public int? VehicleYearTo { get; set; }
+
             // FK
             [Required]
             public int CategoryId { get; set; }
             public Category? Category { get; set; }
-
-            // Concurrency
-            [Timestamp]
-            public byte[]? RowVersion { get; set; }
         }
     }

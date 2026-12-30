@@ -18,6 +18,24 @@ namespace CarPartsShop.API.Services
             _userManager = userManager;
         }
 
+        public int AccessTokenMinutes
+        {
+            get
+            {
+                var minutes = _config.GetValue<int?>("Jwt:AccessTokenMinutes") ?? 30;
+                return minutes < 1 ? 30 : minutes;
+            }
+        }
+
+        public int RefreshTokenDays
+        {
+            get
+            {
+                var days = _config.GetValue<int?>("Jwt:RefreshTokenDays") ?? 14;
+                return days < 1 ? 14 : days;
+            }
+        }
+
         public async Task<string> CreateTokenAsync(AppUser user)
         {
             var claims = new List<Claim>
@@ -50,7 +68,7 @@ namespace CarPartsShop.API.Services
                 issuer: jwtSection["Issuer"],
                 audience: jwtSection["Audience"],
                 claims: claims,
-                expires: DateTime.UtcNow.AddHours(8),
+                expires: DateTime.UtcNow.AddMinutes(AccessTokenMinutes),
                 signingCredentials: creds
             );
 

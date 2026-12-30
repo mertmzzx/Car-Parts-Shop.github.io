@@ -3,6 +3,7 @@ using CarPartsShop.API.Auth;
 using CarPartsShop.API.Data;
 using CarPartsShop.API.DTOs.Parts;
 using CarPartsShop.API.Models;
+using CarPartsShop.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -14,10 +15,12 @@ namespace CarPartsShop.API.Controllers
     public class PartsController : ControllerBase
     {
         private readonly AppDbContext _db;
+        private readonly IFileStorageService _storage;
 
-        public PartsController(AppDbContext db)
+        public PartsController(AppDbContext db, IFileStorageService storage)
         {
             _db = db;
+            _storage = storage;
         }
 
         [HttpGet]
@@ -26,6 +29,9 @@ namespace CarPartsShop.API.Controllers
             [FromQuery] int? categoryId,
             [FromQuery] decimal? minPrice,
             [FromQuery] decimal? maxPrice,
+            [FromQuery] string? make,
+            [FromQuery] string? model,
+            [FromQuery] int? year,
             [FromQuery] string? sort, // name|price|price_desc|newest
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 10,
@@ -54,6 +60,8 @@ namespace CarPartsShop.API.Controllers
             if (maxPrice.HasValue)
                 query = query.Where(p => p.Price <= maxPrice.Value);
 
+            query = PartQueryHelper.ApplyVehicleFilter(query, make, model, year);
+
             query = sort?.ToLowerInvariant() switch
             {
                 "name" => query.OrderBy(p => p.Name),
@@ -78,7 +86,11 @@ namespace CarPartsShop.API.Controllers
                     Price = p.Price,
                     QuantityInStock = p.QuantityInStock,
                     CategoryId = p.CategoryId,
-                    CategoryName = p.Category != null ? p.Category.Name : string.Empty
+                    CategoryName = p.Category != null ? p.Category.Name : string.Empty,
+                    VehicleMake = p.VehicleMake,
+                    VehicleModel = p.VehicleModel,
+                    VehicleYearFrom = p.VehicleYearFrom,
+                    VehicleYearTo = p.VehicleYearTo
                 })
                 .ToListAsync(ct);
 
@@ -91,6 +103,111 @@ namespace CarPartsShop.API.Controllers
                 total,
                 items
             });
+        }
+
+        [HttpGet("vehicles")]
+        public async Task<ActionResult<VehiclesResponseDto>> GetVehicles(CancellationToken ct)
+        {
+            var rows = await _db.Parts
+                .AsNoTracking()
+                .Where(p => p.VehicleMake != null || p.VehicleYearFrom != null || p.VehicleYearTo != null)
+                .Select(p => new
+                {
+                    p.VehicleMake,
+                    p.VehicleModel,
+                    p.VehicleYearFrom,
+                    p.VehicleYearTo
+                })
+                .ToListAsync(ct);
+
+            var makes = rows
+                .Where(r => !string.IsNullOrWhiteSpace(r.VehicleMake))
+                .Select(r => r.VehicleMake!.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(m => m, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var modelsByMake = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var m in makes)
+            {
+                var models = rows
+                    .Where(r => string.Equals(r.VehicleMake?.Trim(), m, StringComparison.OrdinalIgnoreCase) &&
+                                !string.IsNullOrWhiteSpace(r.VehicleModel))
+                    .Select(r => r.VehicleModel!.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                modelsByMake[m] = models;
+            }
+
+            var years = rows
+                .SelectMany(r => new[] { r.VehicleYearFrom, r.VehicleYearTo })
+                .Where(y => y.HasValue)
+                .Select(y => y!.Value)
+                .ToList();
+
+            var currentYear = DateTime.UtcNow.Year;
+            var minYear = years.Count > 0 ? years.Min() : currentYear - 15;
+            var maxYear = years.Count > 0 ? years.Max() : currentYear;
+
+            return Ok(new VehiclesResponseDto
+            {
+                Makes = makes,
+                ModelsByMake = modelsByMake,
+                MinYear = minYear,
+                MaxYear = maxYear
+            });
+        }
+
+        [HttpGet("upload-status")]
+        [Authorize(Roles = Roles.Administrator)]
+        public IActionResult GetUploadStatus()
+        {
+            return Ok(new
+            {
+                enabled = _storage.IsConfigured,
+                provider = _storage.ProviderName
+            });
+        }
+
+        [HttpPost("upload-image")]
+        [Authorize(Roles = Roles.Administrator)]
+        [RequestSizeLimit(ImageUploadValidator.MaxFileSizeBytes + 65536)]
+        public async Task<IActionResult> UploadImage(IFormFile? file, CancellationToken ct)
+        {
+            if (!_storage.IsConfigured)
+                return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                    new { message = "Image upload storage is not configured." });
+
+            if (file == null)
+                return BadRequest(new { message = "No file was uploaded." });
+
+            if (file.Length > ImageUploadValidator.MaxFileSizeBytes)
+                return BadRequest(new { message = "File exceeds the maximum allowed size of 5 MB." });
+
+            var header = new byte[12];
+            int bytesRead;
+            await using (var peek = file.OpenReadStream())
+            {
+                bytesRead = await peek.ReadAsync(header.AsMemory(0, header.Length), ct);
+            }
+
+            var validation = ImageUploadValidator.Validate(
+                file.FileName,
+                file.ContentType,
+                file.Length,
+                header.AsSpan(0, bytesRead));
+
+            if (!validation.IsValid)
+                return BadRequest(new { message = validation.Error });
+
+            var key = $"parts/{DateTime.UtcNow:yyyy/MM}/{Guid.NewGuid():N}{validation.NormalizedExtension}";
+            await using var stream = file.OpenReadStream();
+            var url = await _storage.UploadAsync(stream, key, validation.ContentType!, ct);
+
+            await LogAdminAction($"Uploaded product image {key}", ct);
+            return Ok(new { url });
         }
 
         [HttpGet("{id:int}")]
@@ -109,7 +226,11 @@ namespace CarPartsShop.API.Controllers
                     Price = p.Price,
                     QuantityInStock = p.QuantityInStock,
                     CategoryId = p.CategoryId,
-                    CategoryName = p.Category != null ? p.Category.Name : string.Empty
+                    CategoryName = p.Category != null ? p.Category.Name : string.Empty,
+                    VehicleMake = p.VehicleMake,
+                    VehicleModel = p.VehicleModel,
+                    VehicleYearFrom = p.VehicleYearFrom,
+                    VehicleYearTo = p.VehicleYearTo
                 })
                 .FirstOrDefaultAsync(ct);
 
@@ -131,6 +252,8 @@ namespace CarPartsShop.API.Controllers
                 return BadRequest("Price cannot be negative.");
             if (dto.QuantityInStock < 0)
                 return BadRequest("QuantityInStock cannot be negative.");
+            if (dto.VehicleYearFrom.HasValue && dto.VehicleYearTo.HasValue && dto.VehicleYearFrom > dto.VehicleYearTo)
+                return BadRequest("VehicleYearFrom cannot be greater than VehicleYearTo.");
 
             var category = await _db.Categories
                 .AsNoTracking()
@@ -161,7 +284,11 @@ namespace CarPartsShop.API.Controllers
                 ImageUrl = dto.ImageUrl?.Trim(),
                 Price = dto.Price,
                 QuantityInStock = dto.QuantityInStock,
-                CategoryId = dto.CategoryId
+                CategoryId = dto.CategoryId,
+                VehicleMake = string.IsNullOrWhiteSpace(dto.VehicleMake) ? null : dto.VehicleMake.Trim(),
+                VehicleModel = string.IsNullOrWhiteSpace(dto.VehicleModel) ? null : dto.VehicleModel.Trim(),
+                VehicleYearFrom = dto.VehicleYearFrom,
+                VehicleYearTo = dto.VehicleYearTo
             };
 
             _db.Parts.Add(part);
@@ -179,7 +306,11 @@ namespace CarPartsShop.API.Controllers
                 Price = part.Price,
                 QuantityInStock = part.QuantityInStock,
                 CategoryId = part.CategoryId,
-                CategoryName = category.Name
+                CategoryName = category.Name,
+                VehicleMake = part.VehicleMake,
+                VehicleModel = part.VehicleModel,
+                VehicleYearFrom = part.VehicleYearFrom,
+                VehicleYearTo = part.VehicleYearTo
             };
 
             return CreatedAtAction(nameof(GetPartById), new { id = part.Id }, result);
@@ -193,6 +324,8 @@ namespace CarPartsShop.API.Controllers
                 return BadRequest("Price cannot be negative.");
             if (dto.QuantityInStock < 0)
                 return BadRequest("QuantityInStock cannot be negative.");
+            if (dto.VehicleYearFrom.HasValue && dto.VehicleYearTo.HasValue && dto.VehicleYearFrom > dto.VehicleYearTo)
+                return BadRequest("VehicleYearFrom cannot be greater than VehicleYearTo.");
 
             var part = await _db.Parts.FindAsync(new object[] { id }, ct);
             if (part == null)
@@ -211,6 +344,10 @@ namespace CarPartsShop.API.Controllers
             part.Price = dto.Price;
             part.QuantityInStock = dto.QuantityInStock;
             part.CategoryId = dto.CategoryId;
+            part.VehicleMake = string.IsNullOrWhiteSpace(dto.VehicleMake) ? null : dto.VehicleMake.Trim();
+            part.VehicleModel = string.IsNullOrWhiteSpace(dto.VehicleModel) ? null : dto.VehicleModel.Trim();
+            part.VehicleYearFrom = dto.VehicleYearFrom;
+            part.VehicleYearTo = dto.VehicleYearTo;
 
             try
             {

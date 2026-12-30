@@ -1668,3 +1668,563 @@
   font-weight: 500;
   word-break: break-word;
 }
+
+/* =====================================================================
+   Language Switcher (BG | EN)
+   ===================================================================== */
+.adm-lang-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: var(--adm-radius-pill);
+  border: 1px solid var(--adm-border);
+  background: var(--adm-surface-muted);
+  gap: 2px;
+}
+
+.adm-lang-btn {
+  border: 0;
+  background: transparent;
+  color: var(--adm-text-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 4px 10px;
+  border-radius: var(--adm-radius-pill);
+  cursor: pointer;
+  line-height: 1.2;
+  transition: all var(--adm-transition);
+}
+
+.adm-lang-btn:hover {
+  color: var(--adm-text);
+}
+
+.adm-lang-btn.is-active {
+  background: var(--adm-primary);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(79, 70, 229, 0.28);
+}
+
+.adm-auth-lang-corner {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  z-index: 5;
+}
+
+/* =====================================================================
+   Error Boundary Recovery UI
+   ===================================================================== */
+.adm-error-boundary {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--adm-bg);
+}
+
+.adm-error-card {
+  width: 100%;
+  max-width: 480px;
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: 20px;
+  padding: 36px 32px;
+  text-align: center;
+  box-shadow: var(--adm-shadow-md);
+}
+
+.adm-error-icon {
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  background: var(--adm-rose-soft);
+  color: var(--adm-rose);
+  display: inline-grid;
+  place-items: center;
+  margin-bottom: 16px;
+}
+
+.adm-error-title {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--adm-text);
+  margin: 0 0 8px;
+}
+
+.adm-error-desc {
+  font-size: 0.9rem;
+  color: var(--adm-text-muted);
+  margin: 0;
+  line-height: 1.55;
+}
+
+.adm-error-details {
+  margin-top: 16px;
+  text-align: left;
+  background: var(--adm-surface-muted);
+  border: 1px solid var(--adm-border);
+  border-radius: var(--adm-radius-sm);
+  padding: 10px 12px;
+  font-size: 0.78rem;
+  color: var(--adm-text-secondary);
+}
+
+.adm-error-details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.adm-error-details pre {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* =====================================================================
+   Revenue Over Time SVG Area Chart
+   ===================================================================== */
+.adm-chart-summary {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.adm-chart-stat {
+  display: flex;
+  flex-direction: column;
+}
+
+.adm-chart-stat-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--adm-text-muted);
+}
+
+.adm-chart-stat-value {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--adm-text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.adm-rev-chart-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.adm-rev-chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.adm-chart-axis-text {
+  fill: #64748b;
+  font-size: 11px;
+  font-weight: 500;
+  font-family: var(--adm-font);
+}
+
+.adm-chart-tooltip {
+  position: absolute;
+  top: 6px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: #0f172a;
+  color: #f8fafc;
+  padding: 8px 12px;
+  border-radius: 10px;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+  min-width: 124px;
+  text-align: center;
+  z-index: 4;
+}
+
+.adm-chart-tooltip-date {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.adm-chart-tooltip-val {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+
+.adm-chart-tooltip-sub {
+  font-size: 0.72rem;
+  color: #cbd5e1;
+  margin-top: 1px;
+}
+
+/* =====================================================================
+   Top-Selling Parts Leaderboard
+   ===================================================================== */
+.adm-leaderboard {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.adm-leader-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.adm-leader-rank {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: var(--adm-surface-hover);
+  color: var(--adm-text-secondary);
+}
+
+.adm-leader-rank.is-top-1 {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.adm-leader-rank.is-top-2 {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.adm-leader-rank.is-top-3 {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.adm-leader-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.adm-leader-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.adm-leader-name {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--adm-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.adm-leader-units {
+  font-size: 0.72rem;
+  color: var(--adm-text-muted);
+  font-weight: 500;
+}
+
+.adm-leader-rev {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--adm-text);
+  white-space: nowrap;
+}
+
+/* =====================================================================
+   Products: Compatibility Pill & Section + Upload Dropzone
+   ===================================================================== */
+.adm-compat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--adm-radius-pill);
+  font-size: 0.74rem;
+  font-weight: 600;
+  max-width: 210px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid transparent;
+}
+
+.adm-compat-pill span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.adm-compat-pill.is-universal {
+  background: var(--adm-surface-hover);
+  color: var(--adm-text-muted);
+  border-color: var(--adm-border);
+}
+
+.adm-compat-pill.is-specific {
+  background: var(--adm-primary-soft);
+  color: var(--adm-primary);
+  border-color: var(--adm-primary-border);
+}
+
+.adm-compat-section {
+  background: var(--adm-surface-muted);
+  border: 1px solid var(--adm-border-subtle);
+  border-radius: var(--adm-radius);
+  padding: 12px 14px;
+}
+
+.adm-upload-zone {
+  border: 1.5px dashed #cbd5e1;
+  border-radius: var(--adm-radius);
+  background: var(--adm-surface-muted);
+  padding: 18px 16px;
+  text-align: center;
+  cursor: pointer;
+  color: var(--adm-text-secondary);
+  transition: all var(--adm-transition);
+}
+
+.adm-upload-zone:hover,
+.adm-upload-zone.is-drag {
+  border-color: var(--adm-primary);
+  background: var(--adm-primary-soft);
+  color: var(--adm-primary);
+}
+
+.adm-upload-zone.is-busy {
+  cursor: wait;
+  border-color: var(--adm-primary);
+  background: var(--adm-primary-soft);
+}
+
+.adm-upload-icon {
+  color: var(--adm-primary);
+  margin-bottom: 4px;
+}
+
+.adm-upload-disabled {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 13px;
+  border-radius: var(--adm-radius-sm);
+  background: var(--adm-surface-muted);
+  border: 1px solid var(--adm-border);
+  color: var(--adm-text-muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+/* =====================================================================
+   Printable Order Invoice (@media print)
+   ===================================================================== */
+.adm-print-invoice {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body > *:not(.adm-print-invoice) {
+    display: none !important;
+  }
+
+  .adm-print-invoice {
+    display: block !important;
+    font-family: var(--adm-font);
+    color: #0f172a;
+    width: 100%;
+    padding: 0;
+  }
+
+  .inv-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding-bottom: 18px;
+    border-bottom: 2px solid #0f172a;
+    margin-bottom: 22px;
+  }
+
+  .inv-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .inv-brand-mark {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: #0f172a;
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    font-size: 20px;
+  }
+
+  .inv-brand-name {
+    font-size: 1.3rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .inv-brand-sub {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #4f46e5;
+    font-weight: 700;
+  }
+
+  .inv-meta-right {
+    text-align: right;
+  }
+
+  .inv-doc-title {
+    font-size: 1.1rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #0f172a;
+    margin-bottom: 6px;
+  }
+
+  .inv-meta-line {
+    font-size: 0.82rem;
+    color: #475569;
+    line-height: 1.45;
+  }
+
+  .inv-addresses {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    margin-bottom: 24px;
+  }
+
+  .inv-box {
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 0.84rem;
+    line-height: 1.5;
+  }
+
+  .inv-box-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #64748b;
+    margin-bottom: 6px;
+  }
+
+  .inv-box-strong {
+    font-weight: 700;
+    font-size: 0.92rem;
+    margin-bottom: 2px;
+  }
+
+  .inv-box-muted {
+    margin-top: 6px;
+    font-size: 0.76rem;
+    color: #64748b;
+  }
+
+  .inv-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 20px;
+    font-size: 0.85rem;
+  }
+
+  .inv-table thead th {
+    background: #f1f5f9;
+    border-top: 1px solid #cbd5e1;
+    border-bottom: 1px solid #cbd5e1;
+    padding: 9px 10px;
+    text-align: left;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #334155;
+  }
+
+  .inv-table tbody td {
+    padding: 9px 10px;
+    border-bottom: 1px solid #e2e8f0;
+  }
+
+  .inv-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.78rem;
+  }
+
+  .inv-bold {
+    font-weight: 700;
+  }
+
+  .inv-totals-wrap {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 32px;
+  }
+
+  .inv-totals {
+    width: 260px;
+  }
+
+  .inv-total-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 5px 0;
+    font-size: 0.88rem;
+    color: #334155;
+  }
+
+  .inv-grand-total {
+    border-top: 2px solid #0f172a;
+    margin-top: 6px;
+    padding-top: 8px;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #0f172a;
+  }
+
+  .inv-footer {
+    border-top: 1px solid #e2e8f0;
+    padding-top: 14px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.76rem;
+    color: #64748b;
+  }
+}

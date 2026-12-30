@@ -1,5 +1,6 @@
-import { useEffect, useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { Container, Row, Col, Button, Form, InputGroup } from "react-bootstrap";
 import {
   BsSearch,
@@ -18,73 +19,67 @@ import {
 } from "react-icons/bs";
 import { getProducts } from "../../services/productService";
 import { useCart } from "../../context/CartContext";
+import { useI18n } from "../../context/I18nContext";
 import ProductCard from "../../components/ProductCard";
-
-const CATEGORIES = [
-  { key: "brakes", label: "Brakes & Rotors", Icon: BsDisc, color: "#dc2626", bg: "rgba(220,38,38,0.1)" },
-  { key: "filters", label: "Filters", Icon: BsFunnel, color: "#d97706", bg: "rgba(217,119,6,0.1)" },
-  { key: "suspension", label: "Suspension", Icon: BsWrenchAdjustable, color: "#059669", bg: "rgba(5,150,105,0.1)" },
-  { key: "lighting", label: "Lighting", Icon: BsLightbulb, color: "#0284c7", bg: "rgba(2,132,199,0.1)" },
-  { key: "engine", label: "Engine Parts", Icon: BsGearWideConnected, color: "#1d4ed8", bg: "rgba(29,78,216,0.1)" },
-  { key: "interior", label: "Interior", Icon: BsCarFront, color: "#475569", bg: "rgba(71,85,105,0.12)" },
-];
+import VehicleSelectorBar from "../../components/VehicleSelector";
 
 export default function Home() {
   const navigate = useNavigate();
   const { add } = useCart();
+  const { t } = useI18n();
 
-  const [loading, setLoading] = useState(true);
-  const [featured, setFeatured] = useState([]);
-  const [err, setErr] = useState("");
   const [heroSearch, setHeroSearch] = useState("");
+  const [make, setMake] = useState("");
+  const [model, setModel] = useState("");
+  const [year, setYear] = useState("");
 
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        const data = await getProducts({ page: 1, size: 8, sort: "newest" });
-        if (alive) setFeatured(data.items || []);
-      } catch {
-        if (alive) setErr("Could not load featured products right now.");
-      } finally {
-        if (alive) setLoading(false);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const {
+    data: featuredData,
+    isLoading: loading,
+    isError,
+  } = useQuery({
+    queryKey: ["featured-parts"],
+    queryFn: () => getProducts({ page: 1, size: 8, sort: "newest" }),
+    staleTime: 2 * 60_000,
+  });
+
+  const featured = featuredData?.items ?? [];
+
+  const categories = useMemo(
+    () => [
+      { key: "brakes", label: t("home.catBrakes"), Icon: BsDisc, color: "#dc2626", bg: "rgba(220,38,38,0.1)" },
+      { key: "filters", label: t("home.catFilters"), Icon: BsFunnel, color: "#d97706", bg: "rgba(217,119,6,0.1)" },
+      { key: "suspension", label: t("home.catSuspension"), Icon: BsWrenchAdjustable, color: "#059669", bg: "rgba(5,150,105,0.1)" },
+      { key: "lighting", label: t("home.catLighting"), Icon: BsLightbulb, color: "#0284c7", bg: "rgba(2,132,199,0.1)" },
+      { key: "engine", label: t("home.catEngine"), Icon: BsGearWideConnected, color: "#1d4ed8", bg: "rgba(29,78,216,0.1)" },
+      { key: "interior", label: t("home.catInterior"), Icon: BsCarFront, color: "#475569", bg: "rgba(71,85,105,0.12)" },
+    ],
+    [t]
+  );
 
   const features = useMemo(
     () => [
-      {
-        Icon: BsPatchCheck,
-        title: "OEM & Aftermarket",
-        text: "Carefully curated replacement parts with clear SKU and fitment details.",
-      },
-      {
-        Icon: BsTruck,
-        title: "Fast Dispatch",
-        text: "Same-day warehouse dispatch on orders placed before 15:00.",
-      },
-      {
-        Icon: BsShieldCheck,
-        title: "Secure Ordering",
-        text: "Protected accounts, transparent pricing, and 14-day returns.",
-      },
-      {
-        Icon: BsHeadset,
-        title: "Expert Support",
-        text: "Direct help from people who actually know car parts.",
-      },
+      { Icon: BsPatchCheck, title: t("home.trust1Title"), text: t("home.trust1Text") },
+      { Icon: BsTruck, title: t("home.trust2Title"), text: t("home.trust2Text") },
+      { Icon: BsShieldCheck, title: t("home.trust3Title"), text: t("home.trust3Text") },
+      { Icon: BsHeadset, title: t("home.trust4Title"), text: t("home.trust4Text") },
     ],
-    []
+    [t]
   );
 
   function handleHeroSearch(e) {
     e.preventDefault();
     const q = heroSearch.trim();
     navigate(q ? `/products?q=${encodeURIComponent(q)}` : "/products");
+  }
+
+  function handleVehicleApply({ make: mk, model: md, year: yr }) {
+    const params = new URLSearchParams();
+    if (mk) params.set("make", mk);
+    if (md) params.set("model", md);
+    if (yr) params.set("year", String(yr));
+    const qs = params.toString();
+    navigate(qs ? `/products?${qs}` : "/products");
   }
 
   return (
@@ -96,18 +91,15 @@ export default function Home() {
             <Col lg={7} className="animate-fade-up">
               <div className="hero-eyebrow mb-3">
                 <span className="hero-eyebrow-dot" aria-hidden="true" />
-                Live stock · Fast EU delivery
+                {t("home.eyebrow")}
               </div>
 
               <h1 className="hero-title mb-3">
-                Find the right part.{" "}
-                <span className="hero-title-accent">First time, every time.</span>
+                {t("home.heroTitle1")}{" "}
+                <span className="hero-title-accent">{t("home.heroTitle2")}</span>
               </h1>
 
-              <p className="hero-subtitle mb-4">
-                Browse thousands of precision OEM and aftermarket car parts with transparent EUR
-                pricing and real-time availability. No guesswork—just reliable fitment.
-              </p>
+              <p className="hero-subtitle mb-4">{t("home.heroSubtitle")}</p>
 
               {/* Inline quick search */}
               <Form onSubmit={handleHeroSearch} className="hero-search-form mb-4" role="search">
@@ -116,43 +108,37 @@ export default function Home() {
                     type="search"
                     value={heroSearch}
                     onChange={(e) => setHeroSearch(e.target.value)}
-                    placeholder="Search brake pads, oil filter, SKU…"
-                    aria-label="Search parts catalog"
+                    placeholder={t("home.heroSearchPlaceholder")}
+                    aria-label={t("nav.searchLabel")}
                   />
                   <Button type="submit" className="btn-accent d-inline-flex align-items-center gap-2 px-3 px-sm-4">
                     <BsSearch size={15} />
-                    <span>Search</span>
+                    <span>{t("common.search")}</span>
                   </Button>
                 </InputGroup>
               </Form>
 
               <div className="d-flex flex-wrap gap-2 mb-4">
                 <Button as={Link} to="/products" size="lg" className="btn-brand px-4">
-                  Browse Catalog <BsArrowRight className="ms-2" />
+                  {t("home.browseCatalog")} <BsArrowRight className="ms-2" />
                 </Button>
-                <Button
-                  as={Link}
-                  to="/contact"
-                  size="lg"
-                  variant="outline-light"
-                  className="btn-press px-4"
-                >
-                  Ask Fitment Help
+                <Button as={Link} to="/contact" size="lg" variant="outline-light" className="btn-press px-4">
+                  {t("home.askFitment")}
                 </Button>
               </div>
 
               <div className="hero-stat-bar">
                 <div>
                   <div className="hero-stat-value tabular-nums">12k+</div>
-                  <div className="hero-stat-label">Parts indexed</div>
+                  <div className="hero-stat-label">{t("home.statParts")}</div>
                 </div>
                 <div>
                   <div className="hero-stat-value tabular-nums">28+</div>
-                  <div className="hero-stat-label">Trusted brands</div>
+                  <div className="hero-stat-label">{t("home.statBrands")}</div>
                 </div>
                 <div>
                   <div className="hero-stat-value tabular-nums">4.9★</div>
-                  <div className="hero-stat-label">Customer rating</div>
+                  <div className="hero-stat-label">{t("home.statRating")}</div>
                 </div>
               </div>
             </Col>
@@ -161,10 +147,10 @@ export default function Home() {
               <div className="hero-glass-panel vstack gap-3">
                 <div className="d-flex align-items-center justify-content-between mb-1">
                   <span className="small fw-bold text-uppercase" style={{ letterSpacing: "0.08em", color: "#93c5fd" }}>
-                    Why drivers choose us
+                    {t("home.panelHeading")}
                   </span>
                   <span className="badge rounded-pill" style={{ background: "rgba(16,185,129,0.2)", color: "#6ee7b7" }}>
-                    Online
+                    {t("home.panelOnline")}
                   </span>
                 </div>
 
@@ -173,9 +159,9 @@ export default function Home() {
                     <BsSearch size={19} />
                   </span>
                   <div>
-                    <div className="fw-semibold text-white">Precision SKU Search</div>
+                    <div className="fw-semibold text-white">{t("home.panelF1Title")}</div>
                     <div className="small" style={{ color: "rgba(203,213,225,0.72)" }}>
-                      Filter by category, price range, and part code
+                      {t("home.panelF1Sub")}
                     </div>
                   </div>
                 </div>
@@ -185,9 +171,9 @@ export default function Home() {
                     <BsTruck size={19} />
                   </span>
                   <div>
-                    <div className="fw-semibold text-white">Express Courier Options</div>
+                    <div className="fw-semibold text-white">{t("home.panelF2Title")}</div>
                     <div className="small" style={{ color: "rgba(203,213,225,0.72)" }}>
-                      Standard (3–5 days) or Express (1–2 days)
+                      {t("home.panelF2Sub")}
                     </div>
                   </div>
                 </div>
@@ -197,15 +183,35 @@ export default function Home() {
                     <BsArrowRepeat size={19} />
                   </span>
                   <div>
-                    <div className="fw-semibold text-white">14-Day Easy Returns</div>
+                    <div className="fw-semibold text-white">{t("home.panelF3Title")}</div>
                     <div className="small" style={{ color: "rgba(203,213,225,0.72)" }}>
-                      Hassle-free returns on unused parts
+                      {t("home.panelF3Sub")}
                     </div>
                   </div>
                 </div>
               </div>
             </Col>
           </Row>
+        </Container>
+      </section>
+
+      {/* Vehicle Fitment Selector Bar */}
+      <section className="vehicle-bar-section">
+        <Container fluid="xl" className="px-3 px-md-4">
+          <VehicleSelectorBar
+            make={make}
+            model={model}
+            year={year}
+            onChangeMake={setMake}
+            onChangeModel={setModel}
+            onChangeYear={setYear}
+            onApply={handleVehicleApply}
+            onReset={() => {
+              setMake("");
+              setModel("");
+              setYear("");
+            }}
+          />
         </Container>
       </section>
 
@@ -237,16 +243,16 @@ export default function Home() {
         <Container fluid="xl" className="px-3 px-md-4">
           <div className="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
             <div>
-              <div className="section-eyebrow">Shop by system</div>
-              <h2 className="h3 fw-bold mb-0">Popular categories</h2>
+              <div className="section-eyebrow">{t("home.catsEyebrow")}</div>
+              <h2 className="h3 fw-bold mb-0">{t("home.catsTitle")}</h2>
             </div>
             <Link to="/products" className="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
-              Explore all <BsArrowRight className="ms-1" />
+              {t("home.exploreAll")} <BsArrowRight className="ms-1" />
             </Link>
           </div>
 
           <Row className="g-3 flex-nowrap flex-lg-wrap overflow-auto scroll-x pb-2 pb-lg-0">
-            {CATEGORIES.map(({ key, label, Icon, color, bg }) => (
+            {categories.map(({ key, label, Icon, color, bg }) => (
               <Col key={key} xs={7} sm={4} md={3} lg={2} style={{ minWidth: 165 }}>
                 <Link
                   to={`/products?category=${encodeURIComponent(key)}`}
@@ -258,7 +264,7 @@ export default function Home() {
                     </div>
                     <div className="fw-bold small text-dark mb-1 text-truncate-2">{label}</div>
                     <div className="small text-muted mt-auto cat-tile-arrow">
-                      Shop now <BsArrowRight size={13} />
+                      {t("home.shopNow")} <BsArrowRight size={13} />
                     </div>
                   </div>
                 </Link>
@@ -273,19 +279,19 @@ export default function Home() {
         <Container fluid="xl" className="px-3 px-md-4">
           <div className="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
             <div>
-              <div className="section-eyebrow">Fresh from inventory</div>
-              <h2 className="h3 fw-bold mb-0">Featured parts</h2>
+              <div className="section-eyebrow">{t("home.featuredEyebrow")}</div>
+              <h2 className="h3 fw-bold mb-0">{t("home.featuredTitle")}</h2>
             </div>
             <Link to="/products" className="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
-              View full catalog <BsArrowRight className="ms-1" />
+              {t("home.viewFullCatalog")} <BsArrowRight className="ms-1" />
             </Link>
           </div>
 
-          {err && (
+          {isError && (
             <div className="alert alert-warning d-flex align-items-center justify-content-between">
-              <span>{err}</span>
+              <span>{t("home.featuredError")}</span>
               <Link to="/products" className="btn btn-sm btn-outline-dark">
-                Open Catalog
+                {t("home.openCatalog")}
               </Link>
             </div>
           )}
@@ -324,22 +330,19 @@ export default function Home() {
               <Col lg={8}>
                 <div className="hero-eyebrow mb-3">
                   <span className="hero-eyebrow-dot" aria-hidden="true" />
-                  Dedicated support
+                  {t("home.ctaEyebrow")}
                 </div>
-                <h3 className="h2 fw-bold text-white mb-2">
-                  Not sure which part fits your vehicle?
-                </h3>
+                <h3 className="h2 fw-bold text-white mb-2">{t("home.ctaTitle")}</h3>
                 <p className="mb-0" style={{ color: "rgba(226, 232, 240, 0.82)", maxWidth: 560 }}>
-                  Explore the full catalog by SKU or reach out to our team—we’ll help you double-check
-                  compatibility before you order.
+                  {t("home.ctaText")}
                 </p>
               </Col>
               <Col lg={4} className="d-flex flex-wrap gap-2 justify-content-lg-end">
                 <Button as={Link} to="/products" size="lg" className="btn-accent px-4">
-                  Start Shopping
+                  {t("home.startShopping")}
                 </Button>
                 <Button as={Link} to="/contact" size="lg" variant="outline-light" className="px-4">
-                  Contact Us
+                  {t("home.contactUs")}
                 </Button>
               </Col>
             </Row>

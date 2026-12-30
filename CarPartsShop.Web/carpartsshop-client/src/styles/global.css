@@ -1932,3 +1932,218 @@ a:hover {
     scroll-behavior: auto !important;
   }
 }
+
+/* ==========================================================================
+   BG | EN Language Switcher
+   ========================================================================== */
+.lang-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.2rem 0.35rem;
+  border-radius: var(--ssp-radius-pill);
+  background: var(--ssp-surface-muted);
+  border: 1px solid var(--ssp-border);
+  line-height: 1;
+}
+.lang-switcher.compact {
+  padding: 0.16rem 0.28rem;
+}
+.lang-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ssp-text-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 0.26rem 0.45rem;
+  border-radius: var(--ssp-radius-pill);
+  cursor: pointer;
+  transition: background var(--ssp-duration-fast) ease, color var(--ssp-duration-fast) ease;
+}
+.lang-btn:hover {
+  color: var(--ssp-text);
+}
+.lang-btn.active {
+  background: var(--ssp-primary);
+  color: #fff;
+}
+.lang-sep {
+  font-size: 0.7rem;
+  color: var(--ssp-border-strong);
+  user-select: none;
+}
+
+/* ==========================================================================
+   Vehicle Fitment Selector Bar & Compatibility Badges
+   ========================================================================== */
+.vehicle-bar-section {
+  position: relative;
+  z-index: 2;
+  margin-top: -1.6rem;
+  margin-bottom: 0.5rem;
+}
+.vehicle-bar-card {
+  background: var(--ssp-surface);
+  border: 1px solid var(--ssp-border);
+  border-radius: var(--ssp-radius-lg);
+  padding: 1.25rem 1.4rem;
+  box-shadow: var(--ssp-shadow-md);
+}
+.vehicle-bar-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--ssp-primary-soft);
+  color: var(--ssp-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.vehicle-fit-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  max-width: 100%;
+  padding: 0.18rem 0.55rem;
+  border-radius: var(--ssp-radius-pill);
+  font-size: 0.71rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.vehicle-fit-badge.is-specific {
+  background: rgba(29, 78, 216, 0.08);
+  color: var(--ssp-primary);
+  border: 1px solid rgba(29, 78, 216, 0.18);
+}
+.vehicle-fit-badge.is-universal {
+  background: var(--ssp-surface-muted);
+  color: var(--ssp-text-secondary);
+  border: 1px solid var(--ssp-border);
+}
+
+.pd-compat-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: var(--ssp-radius-md);
+  border: 1px solid var(--ssp-border);
+  background: var(--ssp-surface-soft);
+  color: var(--ssp-text-secondary);
+}
+.pd-compat-row.is-specific {
+  border-color: rgba(29, 78, 216, 0.24);
+  background: rgba(29, 78, 216, 0.05);
+  color: var(--ssp-primary);
+}
+
+@media (max-width: 767.98px) {
+  .vehicle-bar-section {
+    margin-top: 0;
+    padding-top: 1rem;
+  }
+}
+
+/* ==========================================================================
+   Printable / PDF Order Invoice
+   ========================================================================== */
+.print-only {
+  display: none !important;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm 12mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 11pt !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  header,
+  nav,
+  footer,
+  .navbar,
+  .footer-modern,
+  .cart-fab,
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .account-shell {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .print-full-col {
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  .print-clean-card {
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .invoice-root {
+    color: #000000 !important;
+  }
+
+  .invoice-body-row {
+    display: block !important;
+  }
+
+  .invoice-items-col,
+  .invoice-summary-col {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: none !important;
+  }
+
+  .invoice-summary-col {
+    margin-top: 1rem !important;
+    max-width: 280px !important;
+    margin-left: auto !important;
+  }
+
+  .invoice-table-wrap,
+  .invoice-totals-box {
+    border: 1px solid #cbd5e1 !important;
+    background: #ffffff !important;
+  }
+
+  .invoice-table th,
+  .invoice-table td {
+    color: #000000 !important;
+    border-color: #cbd5e1 !important;
+    background: #ffffff !important;
+  }
+
+  .invoice-link {
+    color: #000000 !important;
+    text-decoration: none !important;
+  }
+
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+}

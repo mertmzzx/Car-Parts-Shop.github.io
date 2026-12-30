@@ -13,6 +13,7 @@ import {
 } from "react-icons/bs";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
+import { useI18n } from "../context/I18nContext";
 
 function getInitials(user) {
   const f = (user?.firstName || "").trim();
@@ -23,15 +24,44 @@ function getInitials(user) {
   return email ? email.slice(0, 2).toUpperCase() : "SS";
 }
 
-function getDisplayName(user) {
+function getDisplayName(user, fallback) {
   if (user?.firstName) return user.firstName;
   if (user?.email) return user.email.split("@")[0];
-  return "Account";
+  return fallback;
+}
+
+function LangSwitcher({ lang, setLang, ariaLabel, compact = false }) {
+  return (
+    <div
+      className={`lang-switcher${compact ? " compact" : ""}`}
+      role="group"
+      aria-label={ariaLabel}
+    >
+      <button
+        type="button"
+        className={`lang-btn${lang === "bg" ? " active" : ""}`}
+        onClick={() => setLang("bg")}
+        aria-pressed={lang === "bg"}
+      >
+        BG
+      </button>
+      <span className="lang-sep" aria-hidden="true">|</span>
+      <button
+        type="button"
+        className={`lang-btn${lang === "en" ? " active" : ""}`}
+        onClick={() => setLang("en")}
+        aria-pressed={lang === "en"}
+      >
+        EN
+      </button>
+    </div>
+  );
 }
 
 export default function Header() {
   const { isAuthenticated, user, logout } = useAuth();
   const { count } = useCart();
+  const { lang, setLang, t } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -46,7 +76,6 @@ export default function Header() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Close mobile menu on route change
   useEffect(() => {
     setExpanded(false);
   }, [location.pathname, location.search]);
@@ -69,7 +98,7 @@ export default function Header() {
   }
 
   const initials = getInitials(user);
-  const displayName = getDisplayName(user);
+  const displayName = getDisplayName(user, t("common.account"));
 
   return (
     <Navbar
@@ -86,14 +115,20 @@ export default function Header() {
             <BsStarFill size={16} className="brand-mark-star" />
           </span>
           <span className="brand-text-wrap">
-            <span className="brand-text">Silver Star</span>
-            <span className="brand-subtext">Auto Parts</span>
+            <span className="brand-text">{t("common.brandName")}</span>
+            <span className="brand-subtext">{t("common.brandSub")}</span>
           </span>
         </Navbar.Brand>
 
         {/* Mobile right controls */}
         <div className="d-flex align-items-center gap-2 d-lg-none">
-          <Link to="/cart" className="header-cart-link" aria-label={`Cart (${count} items)`}>
+          <LangSwitcher
+            lang={lang}
+            setLang={setLang}
+            ariaLabel={t("nav.languageToggle")}
+            compact
+          />
+          <Link to="/cart" className="header-cart-link" aria-label={t("nav.cartLabel", { count })}>
             <BsCart3 size={18} />
             {count > 0 && (
               <span key={count} className="header-cart-badge">
@@ -113,28 +148,28 @@ export default function Header() {
               end
               className={({ isActive }) => `nav-pill${isActive ? " active" : ""}`}
             >
-              Home
+              {t("nav.home")}
             </Nav.Link>
             <Nav.Link
               as={NavLink}
               to="/products"
               className={({ isActive }) => `nav-pill${isActive ? " active" : ""}`}
             >
-              Catalog
+              {t("nav.catalog")}
             </Nav.Link>
             <Nav.Link
               as={NavLink}
               to="/about"
               className={({ isActive }) => `nav-pill${isActive ? " active" : ""}`}
             >
-              About
+              {t("nav.about")}
             </Nav.Link>
             <Nav.Link
               as={NavLink}
               to="/contact"
               className={({ isActive }) => `nav-pill${isActive ? " active" : ""}`}
             >
-              Contact
+              {t("nav.contact")}
             </Nav.Link>
           </Nav>
 
@@ -145,19 +180,28 @@ export default function Header() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search part or SKU…"
-              aria-label="Search parts"
+              placeholder={t("nav.searchPlaceholder")}
+              aria-label={t("nav.searchLabel")}
               className="header-search-input"
             />
           </Form>
 
           {/* Right controls */}
           <Nav className="align-items-lg-center gap-2 mt-2 mt-lg-0">
+            {/* Desktop Language Switcher */}
+            <div className="d-none d-lg-inline-flex">
+              <LangSwitcher
+                lang={lang}
+                setLang={setLang}
+                ariaLabel={t("nav.languageToggle")}
+              />
+            </div>
+
             {/* Desktop Cart */}
             <Link
               to="/cart"
               className="header-cart-link d-none d-lg-inline-flex"
-              aria-label={`Cart (${count} items)`}
+              aria-label={t("nav.cartLabel", { count })}
             >
               <BsCart3 size={18} />
               {count > 0 && (
@@ -176,14 +220,14 @@ export default function Header() {
                     `btn-ghost text-center${isActive ? " active" : ""}`
                   }
                 >
-                  Sign In
+                  {t("nav.signIn")}
                 </Nav.Link>
                 <Nav.Link
                   as={NavLink}
                   to="/register"
                   className="btn-cta text-center"
                 >
-                  Create Account
+                  {t("nav.createAccount")}
                 </Nav.Link>
               </div>
             ) : (
@@ -207,24 +251,24 @@ export default function Header() {
                         : displayName}
                     </div>
                     <div className="text-muted text-truncate" style={{ fontSize: "0.76rem" }}>
-                      {user?.email || "Customer"}
+                      {user?.email || t("common.customer")}
                     </div>
                   </div>
                   <Dropdown.Item as={Link} to="/account">
-                    <BsGrid size={15} /> Overview
+                    <BsGrid size={15} /> {t("nav.overview")}
                   </Dropdown.Item>
                   <Dropdown.Item as={Link} to="/account/orders">
-                    <BsBoxSeam size={15} /> My Orders
+                    <BsBoxSeam size={15} /> {t("nav.myOrders")}
                   </Dropdown.Item>
                   <Dropdown.Item as={Link} to="/account/addresses">
-                    <BsGeoAlt size={15} /> Addresses
+                    <BsGeoAlt size={15} /> {t("nav.addresses")}
                   </Dropdown.Item>
                   <Dropdown.Item as={Link} to="/account/profile">
-                    <BsPerson size={15} /> Profile & Password
+                    <BsPerson size={15} /> {t("nav.profilePassword")}
                   </Dropdown.Item>
                   <Dropdown.Divider className="my-1" />
                   <Dropdown.Item onClick={handleLogout} className="text-danger">
-                    <BsBoxArrowRight size={15} /> Sign Out
+                    <BsBoxArrowRight size={15} /> {t("nav.signOut")}
                   </Dropdown.Item>
                 </Dropdown.Menu>
               </Dropdown>

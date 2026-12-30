@@ -3,9 +3,11 @@ import { Alert, Badge, Button, Col, Form, Row } from "react-bootstrap";
 import { Link, useLocation } from "react-router-dom";
 import { BsArrowClockwise, BsBoxSeam, BsCheckCircleFill, BsArrowRight } from "react-icons/bs";
 import { getMyOrders } from "../../services/orderService";
+import { useI18n } from "../../context/I18nContext";
 import { formatMoney, formatDate, getStatusMeta } from "../../utilities/format";
 
 export default function Orders() {
+  const { t, lang } = useI18n();
   const location = useLocation();
   const placedOrderId = location.state?.placedOrderId;
   const flashMsg = location.state?.msg;
@@ -25,11 +27,11 @@ export default function Orders() {
       setOrders(data);
     } catch (e) {
       console.error("Orders load error:", e);
-      setErr("Failed to load orders.");
+      setErr(t("account.ordersLoadError"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     load();
@@ -69,8 +71,8 @@ export default function Orders() {
     <div className="vstack gap-4">
       <div className="d-flex flex-wrap justify-content-between align-items-end gap-2">
         <div>
-          <div className="section-eyebrow">Purchase History</div>
-          <h1 className="h3 fw-bold mb-0">My Orders</h1>
+          <div className="section-eyebrow">{t("account.ordersEyebrow")}</div>
+          <h1 className="h3 fw-bold mb-0">{t("account.ordersTitle")}</h1>
         </div>
         <Button
           variant="outline-secondary"
@@ -79,46 +81,41 @@ export default function Orders() {
           onClick={load}
           disabled={loading}
         >
-          <BsArrowClockwise size={15} /> Refresh
+          <BsArrowClockwise size={15} /> {t("account.refresh")}
         </Button>
       </div>
 
       {placedOrderId && (
         <Alert variant="success" className="d-flex align-items-center gap-2 mb-0">
           <BsCheckCircleFill size={18} className="flex-shrink-0" />
-          <span>
-            Order <strong>#{placedOrderId}</strong> has been placed successfully! We’ll keep you
-            updated as it progresses.
-          </span>
+          <span>{t("account.orderPlacedAlert", { id: placedOrderId })}</span>
         </Alert>
       )}
 
       {flashMsg && <Alert variant="info" className="mb-0">{flashMsg}</Alert>}
 
-      {/* Filters */}
       <Row className="g-2 align-items-end">
         <Col xs={12} sm={6} md={4}>
-          <Form.Label className="small">Status</Form.Label>
+          <Form.Label className="small">{t("account.status")}</Form.Label>
           <Form.Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             {availableStatuses.map((s) => (
               <option key={s} value={s}>
-                {s === "all" ? "All statuses" : s}
+                {s === "all" ? t("account.allStatuses") : getStatusMeta(s, t).label}
               </option>
             ))}
           </Form.Select>
         </Col>
         <Col xs={12} sm={6} md={4}>
-          <Form.Label className="small">Sort by</Form.Label>
+          <Form.Label className="small">{t("account.sortBy")}</Form.Label>
           <Form.Select value={sort} onChange={(e) => setSort(e.target.value)}>
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-            <option value="total-desc">Highest total</option>
-            <option value="total-asc">Lowest total</option>
+            <option value="newest">{t("account.sortNewest")}</option>
+            <option value="oldest">{t("account.sortOldest")}</option>
+            <option value="total-desc">{t("account.sortTotalDesc")}</option>
+            <option value="total-asc">{t("account.sortTotalAsc")}</option>
           </Form.Select>
         </Col>
       </Row>
 
-      {/* Loading skeletons */}
       {loading && (
         <div className="vstack gap-3">
           {[0, 1, 2].map((i) => (
@@ -135,30 +132,27 @@ export default function Orders() {
             <BsBoxSeam size={26} />
           </div>
           <h2 className="h5 fw-bold mb-1">
-            {orders.length === 0 ? "No orders yet" : "No orders match this filter"}
+            {orders.length === 0 ? t("account.noOrdersYet") : t("account.noOrdersMatch")}
           </h2>
           <p className="text-muted small mb-3">
-            {orders.length === 0
-              ? "Once you place an order, you can track its status and details here."
-              : "Try selecting a different status filter."}
+            {orders.length === 0 ? t("account.noOrdersHint") : t("account.noOrdersFilterHint")}
           </p>
           {orders.length === 0 ? (
             <Button as={Link} to="/products" className="btn-brand px-4">
-              Browse Catalog
+              {t("home.browseCatalog")}
             </Button>
           ) : (
             <Button variant="outline-primary" size="sm" onClick={() => setStatusFilter("all")}>
-              Show all orders
+              {t("account.showAllOrders")}
             </Button>
           )}
         </div>
       )}
 
-      {/* Orders list */}
       {!loading && !err && view.length > 0 && (
         <div className="vstack gap-3">
           {view.map((o) => {
-            const meta = getStatusMeta(o.status);
+            const meta = getStatusMeta(o.status, t);
             const itemCount = (o.items || []).reduce((s, it) => s + (it.quantity || 0), 0);
 
             return (
@@ -168,22 +162,22 @@ export default function Orders() {
               >
                 <div>
                   <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
-                    <span className="fw-bold fs-6">Order #{o.id}</span>
+                    <span className="fw-bold fs-6">{t("account.orderNumber", { id: o.id })}</span>
                     <Badge bg={meta.tone} pill className="fw-semibold">
                       {meta.label}
                     </Badge>
                   </div>
                   <div className="text-muted small">
-                    Placed {formatDate(o.createdAt)}
+                    {t("account.placedOn", { date: formatDate(o.createdAt, lang) })}
                   </div>
                   <div className="text-muted small">
-                    {itemCount} {itemCount === 1 ? "item" : "items"}
+                    {itemCount} {itemCount === 1 ? t("common.item") : t("common.items")}
                   </div>
                 </div>
 
                 <div className="d-flex d-sm-block align-items-center justify-content-between text-sm-end">
                   <div className="h5 fw-bold mb-0 mb-sm-2 tabular-nums">
-                    {formatMoney(o.total)}
+                    {formatMoney(o.total, lang)}
                   </div>
                   <Button
                     as={Link}
@@ -192,7 +186,7 @@ export default function Orders() {
                     size="sm"
                     className="btn-brand rounded-pill px-3"
                   >
-                    View details <BsArrowRight className="ms-1" />
+                    {t("account.viewDetails")} <BsArrowRight className="ms-1" />
                   </Button>
                 </div>
               </div>

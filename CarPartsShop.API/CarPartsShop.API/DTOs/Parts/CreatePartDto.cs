@@ -26,5 +26,17 @@ namespace CarPartsShop.API.DTOs.Parts
 
         [Range(1, int.MaxValue)]
         public int CategoryId { get; set; }
+
+        [MaxLength(80)]
+        public string? VehicleMake { get; set; }
+
+        [MaxLength(100)]
+        public string? VehicleModel { get; set; }
+
+        [Range(1900, 2100)]
+        public int? VehicleYearFrom { get; set; }
+
+        [Range(1900, 2100)]
+        public int? VehicleYearTo { get; set; }
     }
 }

@@ -11,12 +11,14 @@ import {
   BsCheckCircleFill,
 } from "react-icons/bs";
 import { useAuth } from "../../context/AuthContext";
+import { useI18n } from "../../context/I18nContext";
 import { getMyOrders } from "../../services/orderService";
 import { getMyAddress } from "../../services/addressService";
 import { formatMoney, formatDateShort, getStatusMeta } from "../../utilities/format";
 
 export default function AccountOverview() {
   const { user } = useAuth();
+  const { t, lang } = useI18n();
   const [orders, setOrders] = useState([]);
   const [address, setAddress] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -45,11 +47,11 @@ export default function AccountOverview() {
     const totalOrders = orders.length;
     const totalSpent = orders.reduce((s, o) => s + (Number(o.total) || 0), 0);
     const activeOrders = orders.filter((o) => {
-      const m = getStatusMeta(o.status);
+      const m = getStatusMeta(o.status, t);
       return !m.cancelled && m.stepIndex < 3;
     }).length;
     return { totalOrders, totalSpent, activeOrders };
-  }, [orders]);
+  }, [orders, t]);
 
   const recentOrders = useMemo(
     () =>
@@ -62,21 +64,18 @@ export default function AccountOverview() {
   const fullName =
     user?.firstName && user?.lastName
       ? `${user.firstName} ${user.lastName}`
-      : user?.firstName || user?.email?.split("@")[0] || "Customer";
+      : user?.firstName || user?.email?.split("@")[0] || t("common.customer");
 
   return (
     <div className="vstack gap-4">
-      {/* Greeting */}
       <div className="d-flex flex-wrap justify-content-between align-items-end gap-2">
         <div>
-          <div className="section-eyebrow">Customer Dashboard</div>
-          <h1 className="h3 fw-bold mb-1">Welcome back, {fullName}</h1>
-          <p className="text-muted small mb-0">
-            Track your recent orders, manage shipping details, and update your profile.
-          </p>
+          <div className="section-eyebrow">{t("account.dashboardEyebrow")}</div>
+          <h1 className="h3 fw-bold mb-1">{t("account.welcomeBack", { name: fullName })}</h1>
+          <p className="text-muted small mb-0">{t("account.dashboardSub")}</p>
         </div>
         <Button as={Link} to="/products" size="sm" className="btn-brand rounded-pill px-3">
-          Shop Parts <BsArrowRight className="ms-1" />
+          {t("account.shopParts")} <BsArrowRight className="ms-1" />
         </Button>
       </div>
 
@@ -92,7 +91,7 @@ export default function AccountOverview() {
             ) : (
               <div className="kpi-value">{stats.totalOrders}</div>
             )}
-            <div className="kpi-label">Total Orders</div>
+            <div className="kpi-label">{t("account.totalOrders")}</div>
           </div>
         </Col>
 
@@ -104,9 +103,9 @@ export default function AccountOverview() {
             {loading ? (
               <div className="skeleton skeleton-text lg mb-1" style={{ width: "70%" }} />
             ) : (
-              <div className="kpi-value">{formatMoney(stats.totalSpent)}</div>
+              <div className="kpi-value">{formatMoney(stats.totalSpent, lang)}</div>
             )}
-            <div className="kpi-label">Total Spent</div>
+            <div className="kpi-label">{t("account.totalSpent")}</div>
           </div>
         </Col>
 
@@ -120,7 +119,7 @@ export default function AccountOverview() {
             ) : (
               <div className="kpi-value">{stats.activeOrders}</div>
             )}
-            <div className="kpi-label">In Progress</div>
+            <div className="kpi-label">{t("account.inProgress")}</div>
           </div>
         </Col>
 
@@ -135,14 +134,14 @@ export default function AccountOverview() {
               <div className="kpi-value fs-5 d-flex align-items-center gap-1" style={{ paddingTop: 4 }}>
                 {address ? (
                   <>
-                    <BsCheckCircleFill className="text-success" size={16} /> Saved
+                    <BsCheckCircleFill className="text-success" size={16} /> {t("account.saved")}
                   </>
                 ) : (
-                  <span className="text-muted">Not set</span>
+                  <span className="text-muted">{t("account.notSet")}</span>
                 )}
               </div>
             )}
-            <div className="kpi-label">Delivery Address</div>
+            <div className="kpi-label">{t("account.deliveryAddress")}</div>
           </div>
         </Col>
       </Row>
@@ -150,10 +149,10 @@ export default function AccountOverview() {
       {/* Recent Orders */}
       <div>
         <div className="d-flex justify-content-between align-items-center mb-3">
-          <h2 className="h5 fw-bold mb-0">Recent Orders</h2>
+          <h2 className="h5 fw-bold mb-0">{t("account.recentOrders")}</h2>
           {orders.length > 0 && (
             <Link to="/account/orders" className="small fw-semibold">
-              View all →
+              {t("common.viewAll")} →
             </Link>
           )}
         </div>
@@ -168,18 +167,16 @@ export default function AccountOverview() {
             <div className="empty-state-icon" style={{ width: 48, height: 48 }}>
               <BsBoxSeam size={22} />
             </div>
-            <div className="fw-bold mb-1">No orders placed yet</div>
-            <p className="text-muted small mb-3">
-              When you place your first order, it will appear right here.
-            </p>
+            <div className="fw-bold mb-1">{t("account.noOrdersYet")}</div>
+            <p className="text-muted small mb-3">{t("account.noOrdersHint")}</p>
             <Button as={Link} to="/products" size="sm" className="btn-brand px-3">
-              Explore Catalog
+              {t("account.exploreCatalog")}
             </Button>
           </div>
         ) : (
           <div className="vstack gap-2">
             {recentOrders.map((o) => {
-              const meta = getStatusMeta(o.status);
+              const meta = getStatusMeta(o.status, t);
               const itemCount = (o.items || []).reduce((s, it) => s + (it.quantity || 0), 0);
               return (
                 <div
@@ -188,17 +185,18 @@ export default function AccountOverview() {
                 >
                   <div>
                     <div className="d-flex align-items-center gap-2 mb-1">
-                      <span className="fw-bold">Order #{o.id}</span>
+                      <span className="fw-bold">{t("account.orderNumber", { id: o.id })}</span>
                       <Badge bg={meta.tone} pill className="fw-semibold">
                         {meta.label}
                       </Badge>
                     </div>
                     <div className="text-muted small">
-                      {formatDateShort(o.createdAt)} · {itemCount} {itemCount === 1 ? "item" : "items"}
+                      {formatDateShort(o.createdAt, lang)} · {itemCount}{" "}
+                      {itemCount === 1 ? t("common.item") : t("common.items")}
                     </div>
                   </div>
                   <div className="d-flex align-items-center gap-3 ms-auto">
-                    <span className="fw-bold tabular-nums">{formatMoney(o.total)}</span>
+                    <span className="fw-bold tabular-nums">{formatMoney(o.total, lang)}</span>
                     <Button
                       as={Link}
                       to={`/account/orders/${o.id}`}
@@ -207,7 +205,7 @@ export default function AccountOverview() {
                       variant="outline-primary"
                       className="rounded-pill px-3"
                     >
-                      Details
+                      {t("common.details")}
                     </Button>
                   </div>
                 </div>
@@ -224,9 +222,9 @@ export default function AccountOverview() {
             <div className="kpi-card d-flex align-items-center gap-3 h-100">
               <span className="kpi-icon blue"><BsGeoAlt size={18} /></span>
               <div className="min-w-0">
-                <div className="fw-bold text-dark">Manage Address</div>
+                <div className="fw-bold text-dark">{t("account.manageAddress")}</div>
                 <div className="text-muted small text-truncate">
-                  {address ? `${address.addressLine1}, ${address.city}` : "Add a default delivery address"}
+                  {address ? `${address.addressLine1}, ${address.city}` : t("account.addDefaultAddr")}
                 </div>
               </div>
               <BsArrowRight className="ms-auto text-muted flex-shrink-0" />
@@ -238,10 +236,8 @@ export default function AccountOverview() {
             <div className="kpi-card d-flex align-items-center gap-3 h-100">
               <span className="kpi-icon emerald"><BsPerson size={18} /></span>
               <div className="min-w-0">
-                <div className="fw-bold text-dark">Profile & Security</div>
-                <div className="text-muted small text-truncate">
-                  Update your name or change your password
-                </div>
+                <div className="fw-bold text-dark">{t("account.profileSecurity")}</div>
+                <div className="text-muted small text-truncate">{t("account.profileSecurityHint")}</div>
               </div>
               <BsArrowRight className="ms-auto text-muted flex-shrink-0" />
             </div>

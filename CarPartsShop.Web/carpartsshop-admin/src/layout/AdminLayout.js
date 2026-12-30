@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { Outlet, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { useI18n } from "../i18n/I18nContext";
 import RoleBadge from "../components/RoleBadge";
+import LanguageSwitcher from "../components/LanguageSwitcher";
 import {
   FiGrid,
   FiShoppingBag,
@@ -15,13 +17,6 @@ import {
   FiStar,
 } from "react-icons/fi";
 
-const PAGE_META = {
-  "/dashboard": { title: "Dashboard", section: "Overview" },
-  "/orders": { title: "Orders", section: "Operations" },
-  "/products": { title: "Products", section: "Catalog" },
-  "/users": { title: "Users", section: "Administration" },
-};
-
 function getInitials(email = "") {
   const local = String(email).split("@")[0] || "A";
   const parts = local.split(/[._-]+/).filter(Boolean);
@@ -31,6 +26,7 @@ function getInitials(email = "") {
 
 export default function AdminLayout() {
   const { user, logout } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -46,18 +42,30 @@ export default function AdminLayout() {
 
   const navItems = useMemo(
     () => [
-      { to: "/dashboard", label: "Dashboard", icon: <FiGrid /> },
-      { to: "/orders", label: "Orders", icon: <FiShoppingBag /> },
-      { to: "/products", label: "Products", icon: <FiPackage /> },
-      ...(isAdmin ? [{ to: "/users", label: "Users", icon: <FiUsers /> }] : []),
+      { to: "/dashboard", label: t("nav.dashboard"), icon: <FiGrid /> },
+      { to: "/orders", label: t("nav.orders"), icon: <FiShoppingBag /> },
+      { to: "/products", label: t("nav.products"), icon: <FiPackage /> },
+      ...(isAdmin ? [{ to: "/users", label: t("nav.users"), icon: <FiUsers /> }] : []),
     ],
-    [isAdmin]
+    [isAdmin, t]
   );
 
   const pageMeta = useMemo(() => {
-    const match = Object.keys(PAGE_META).find((path) => location.pathname.startsWith(path));
-    return match ? PAGE_META[match] : { title: "Admin Panel", section: "Workspace" };
-  }, [location.pathname]);
+    const p = location.pathname;
+    if (p.startsWith("/dashboard")) {
+      return { title: t("nav.dashboard"), section: t("nav.sections.dashboard") };
+    }
+    if (p.startsWith("/orders")) {
+      return { title: t("nav.orders"), section: t("nav.sections.orders") };
+    }
+    if (p.startsWith("/products")) {
+      return { title: t("nav.products"), section: t("nav.sections.products") };
+    }
+    if (p.startsWith("/users")) {
+      return { title: t("nav.users"), section: t("nav.sections.users") };
+    }
+    return { title: t("nav.adminPanel"), section: t("nav.workspace") };
+  }, [location.pathname, t]);
 
   const initials = useMemo(() => getInitials(user?.email), [user?.email]);
 
@@ -80,22 +88,22 @@ export default function AdminLayout() {
               <FiStar />
             </div>
             <div className="adm-brand-text">
-              <span className="adm-brand-name">Silver Star Parts</span>
-              <span className="adm-brand-sub">Admin Console</span>
+              <span className="adm-brand-name">{t("brand.name")}</span>
+              <span className="adm-brand-sub">{t("brand.console")}</span>
             </div>
           </NavLink>
 
           <button
             type="button"
             className="adm-icon-btn d-lg-none"
-            aria-label="Close navigation menu"
+            aria-label={t("nav.closeMenu")}
             onClick={() => setMobileOpen(false)}
           >
             <FiX size={18} />
           </button>
         </div>
 
-        <div className="adm-nav-section-label">Menu</div>
+        <div className="adm-nav-section-label">{t("nav.menu")}</div>
         <nav className="adm-nav">
           {navItems.map((it) => (
             <NavLink
@@ -117,11 +125,11 @@ export default function AdminLayout() {
           type="button"
           className="adm-collapse-toggle d-none d-lg-inline-flex"
           onClick={() => setCollapsed((c) => !c)}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={collapsed ? t("nav.expandSidebar") : t("nav.collapseSidebar")}
+          title={collapsed ? t("nav.expandSidebar") : t("nav.collapseSidebar")}
         >
           {collapsed ? <FiChevronRight size={16} /> : <FiChevronLeft size={16} />}
-          {!collapsed && <span>Collapse</span>}
+          {!collapsed && <span>{t("nav.collapse")}</span>}
         </button>
 
         {user && (
@@ -144,10 +152,10 @@ export default function AdminLayout() {
               type="button"
               className="adm-logout"
               onClick={handleLogout}
-              title="Sign out"
+              title={t("nav.signOut")}
             >
               <FiLogOut size={16} aria-hidden="true" />
-              <span>Sign out</span>
+              <span>{t("nav.signOut")}</span>
             </button>
           </div>
         )}
@@ -160,14 +168,14 @@ export default function AdminLayout() {
             <button
               type="button"
               className="adm-mobile-menu-btn d-lg-none"
-              aria-label="Open navigation menu"
+              aria-label={t("nav.openMenu")}
               onClick={() => setMobileOpen(true)}
             >
               <FiMenu />
             </button>
             <div className="adm-breadcrumb">
               <div className="adm-breadcrumb-trail">
-                <span>Silver Star</span>
+                <span>{t("brand.short")}</span>
                 <span aria-hidden="true">/</span>
                 <span>{pageMeta.section}</span>
               </div>
@@ -176,6 +184,7 @@ export default function AdminLayout() {
           </div>
 
           <div className="adm-topbar-right">
+            <LanguageSwitcher />
             {user && (
               <div className="adm-topbar-user">
                 <div className="adm-topbar-avatar" aria-hidden="true">
@@ -193,10 +202,10 @@ export default function AdminLayout() {
               type="button"
               className="adm-topbar-logout"
               onClick={handleLogout}
-              title="Sign out"
+              title={t("nav.signOut")}
             >
               <FiLogOut size={15} aria-hidden="true" />
-              <span className="d-none d-sm-inline">Logout</span>
+              <span className="d-none d-sm-inline">{t("nav.logout")}</span>
             </button>
           </div>
         </header>

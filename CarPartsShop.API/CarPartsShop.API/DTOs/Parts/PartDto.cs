@@ -13,5 +13,10 @@
         public int QuantityInStock { get; set; }
         public int CategoryId { get; set; }
         public string CategoryName { get; set; } = default!;
+
+        public string? VehicleMake { get; set; }
+        public string? VehicleModel { get; set; }
+        public int? VehicleYearFrom { get; set; }
+        public int? VehicleYearTo { get; set; }
     }
 }

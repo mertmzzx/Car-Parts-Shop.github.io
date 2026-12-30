@@ -12,6 +12,7 @@ import Checkout from "../pages/Checkout/Checkout";
 import Login from "../pages/Auth/Login";
 import Register from "../pages/Auth/Register";
 import ForgotPassword from "../pages/Auth/ForgotPassword";
+import ResetPassword from "../pages/Auth/ResetPassword";
 import StatusPage from "../pages/Status/StatusPage";
 
 import AccountLayout from "../pages/Account/AccountLayout";
@@ -54,6 +55,7 @@ export default function RoutesConfig() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/forbidden" element={<StatusPage code="403" variant="forbidden" />} />
 
         {/* Account pages (protected) */}

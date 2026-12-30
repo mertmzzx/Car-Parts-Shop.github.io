@@ -18,6 +18,7 @@ import {
 } from "react-icons/fi";
 import http from "../api/http";
 import { useAuth } from "../auth/AuthContext";
+import { useI18n } from "../i18n/I18nContext";
 import RoleBadge from "../components/RoleBadge";
 import ConfirmModal from "../components/ConfirmModal";
 import ToastBar, { useToasts } from "../components/ToastBar";
@@ -64,6 +65,7 @@ function readApiError(err) {
 
 export default function Users() {
   const { user: authUser } = useAuth();
+  const { t } = useI18n();
   const { toasts, notify, dismiss } = useToasts();
   const currentEmail = (authUser?.email || "").toLowerCase();
 
@@ -85,11 +87,11 @@ export default function Users() {
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       setDebouncedSearch(search.trim());
       setPage(1);
     }, 350);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [search]);
 
   const loadUsers = useCallback(async () => {
@@ -126,11 +128,11 @@ export default function Users() {
         headerTotal ? Number(headerTotal) : Number(res.data?.total ?? mapped.length)
       );
     } catch (err) {
-      setError(`Failed to load users: ${readApiError(err)}`);
+      setError(t("users.loadError", { error: readApiError(err) }));
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, page, pageSize]);
+  }, [debouncedSearch, page, pageSize, t]);
 
   useEffect(() => {
     loadUsers();
@@ -149,17 +151,20 @@ export default function Users() {
         )
       );
       notify(
-        `Updated ${roleTarget.user.email} to ${roleTarget.newRole}. They must sign out and back in to receive new permissions.`,
+        t("users.roleUpdated", {
+          email: roleTarget.user.email,
+          role: t(`roles.${roleTarget.newRole}`),
+        }),
         "success",
         6000
       );
       setRoleTarget(null);
     } catch (err) {
       const status = err?.response?.status;
-      if (status === 400) notify(readApiError(err) || "Invalid role.", "error");
-      else if (status === 403) notify("You are not allowed to change this user's role.", "error");
-      else if (status === 404) notify("User not found.", "error");
-      else notify(`Failed to change role: ${readApiError(err)}`, "error");
+      if (status === 400) notify(readApiError(err) || t("users.roleInvalid"), "error");
+      else if (status === 403) notify(t("users.roleForbidden"), "error");
+      else if (status === 404) notify(t("users.userNotFound"), "error");
+      else notify(t("users.roleFailed", { error: readApiError(err) }), "error");
     } finally {
       setChangingRole(false);
     }
@@ -176,12 +181,16 @@ export default function Users() {
         )
       );
       notify(
-        `${target.email} has been ${nextLocked ? "blocked" : "unblocked"}.`,
+        nextLocked
+          ? t("users.blockedToast", { email: target.email })
+          : t("users.unblockedToast", { email: target.email }),
         nextLocked ? "warning" : "success"
       );
     } catch (err) {
       notify(
-        `Failed to ${nextLocked ? "block" : "unblock"} user: ${readApiError(err)}`,
+        nextLocked
+          ? t("users.blockFailed", { error: readApiError(err) })
+          : t("users.unblockFailed", { error: readApiError(err) }),
         "error"
       );
     } finally {
@@ -195,20 +204,19 @@ export default function Users() {
     try {
       await http.delete(`/api/admin/users/${deleteTarget.id}`);
       setUsers((prev) => prev.filter((u) => u.id !== deleteTarget.id));
-      setTotal((t) => Math.max(0, t - 1));
-      notify(`Deleted user ${deleteTarget.email}.`, "success");
+      setTotal((prev) => Math.max(0, prev - 1));
+      notify(t("users.deletedSuccess", { email: deleteTarget.email }), "success");
       setDeleteTarget(null);
     } catch (err) {
       const status = err?.response?.status;
       if (status === 409) {
         notify(
-          err?.response?.data?.detail ||
-            "This user has existing orders and cannot be deleted. Consider blocking instead.",
+          err?.response?.data?.detail || t("users.deleteHasOrders"),
           "warning",
           6500
         );
       } else {
-        notify(`Failed to delete user: ${readApiError(err)}`, "error");
+        notify(t("users.deleteFailed", { error: readApiError(err) }), "error");
       }
       setDeleteTarget(null);
     } finally {
@@ -226,10 +234,8 @@ export default function Users() {
 
       <div className="adm-page-header">
         <div>
-          <h1 className="adm-page-title">User Directory</h1>
-          <p className="adm-page-subtitle">
-            Manage team roles, account status, and access permissions.
-          </p>
+          <h1 className="adm-page-title">{t("users.title")}</h1>
+          <p className="adm-page-subtitle">{t("users.subtitle")}</p>
         </div>
 
         <Button
@@ -239,8 +245,8 @@ export default function Users() {
           onClick={loadUsers}
           disabled={loading}
         >
-          <FiRefreshCw size={14} aria-hidden="true" />
-          <span>Refresh</span>
+          <FiRefreshCw size={14} className={loading ? "spin-slow" : ""} aria-hidden="true" />
+          <span>{t("common.refresh")}</span>
         </Button>
       </div>
 
@@ -258,16 +264,16 @@ export default function Users() {
               <FiSearch size={15} aria-hidden="true" />
             </InputGroup.Text>
             <Form.Control
-              placeholder="Search by name or email…"
+              placeholder={t("users.searchPlaceholder")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              aria-label="Search users"
+              aria-label={t("users.searchAria")}
             />
             {search && (
               <Button
                 variant="outline-secondary"
                 onClick={() => setSearch("")}
-                aria-label="Clear search"
+                aria-label={t("common.clearSearch")}
               >
                 <FiX size={15} />
               </Button>
@@ -275,7 +281,7 @@ export default function Users() {
           </InputGroup>
 
           <div className="d-flex align-items-center gap-2">
-            <span className="small text-muted">Rows:</span>
+            <span className="small text-muted">{t("common.rows")}</span>
             <Form.Select
               size="sm"
               value={pageSize}
@@ -284,7 +290,7 @@ export default function Users() {
                 setPage(1);
               }}
               style={{ width: 92 }}
-              aria-label="Users per page"
+              aria-label={t("users.perPageAria")}
             >
               {[10, 20, 50, 100].map((n) => (
                 <option key={n} value={n}>
@@ -300,11 +306,11 @@ export default function Users() {
           <table className="adm-table">
             <thead>
               <tr>
-                <th>User</th>
-                <th>ID</th>
-                <th style={{ minWidth: 165 }}>Role</th>
-                <th>Status</th>
-                <th className="text-end" style={{ minWidth: 170 }}>Actions</th>
+                <th>{t("users.colUser")}</th>
+                <th>{t("users.colId")}</th>
+                <th style={{ minWidth: 175 }}>{t("users.colRole")}</th>
+                <th>{t("users.colStatus")}</th>
+                <th className="text-end" style={{ minWidth: 185 }}>{t("users.colActions")}</th>
               </tr>
             </thead>
             <tbody>
@@ -331,11 +337,11 @@ export default function Users() {
                   <td colSpan={5}>
                     <div className="adm-empty">
                       <div className="adm-empty-icon"><FiUsers /></div>
-                      <div className="adm-empty-title">No users found</div>
+                      <div className="adm-empty-title">{t("users.noUsersTitle")}</div>
                       <div className="adm-empty-desc">
                         {debouncedSearch
-                          ? `No accounts matched "${debouncedSearch}".`
-                          : "Registered users will appear in this directory."}
+                          ? t("users.noUsersSearchDesc", { query: debouncedSearch })
+                          : t("users.noUsersEmptyDesc")}
                       </div>
                     </div>
                   </td>
@@ -367,8 +373,11 @@ export default function Users() {
                                 {u.name}
                               </span>
                               {isSelf && (
-                                <span className="adm-pill adm-pill-primary" style={{ padding: "1px 7px", fontSize: "0.68rem" }}>
-                                  You
+                                <span
+                                  className="adm-pill adm-pill-primary"
+                                  style={{ padding: "1px 7px", fontSize: "0.68rem" }}
+                                >
+                                  {t("common.you")}
                                 </span>
                               )}
                             </div>
@@ -392,8 +401,8 @@ export default function Users() {
                           <Form.Select
                             size="sm"
                             value={u.role}
-                            aria-label={`Change role for ${u.email}`}
-                            style={{ maxWidth: 160 }}
+                            aria-label={t("users.changeRoleAria", { email: u.email })}
+                            style={{ maxWidth: 175 }}
                             onChange={(e) => {
                               const nextRole = e.target.value;
                               if (nextRole !== u.role) {
@@ -403,7 +412,7 @@ export default function Users() {
                           >
                             {roleOptions.map((role) => (
                               <option key={role} value={role}>
-                                {role === "SalesAssistant" ? "Sales Assistant" : role}
+                                {t(`roles.${role}`)}
                               </option>
                             ))}
                           </Form.Select>
@@ -417,7 +426,7 @@ export default function Users() {
                           }`}
                         >
                           <span className="adm-pill-dot" />
-                          {u.isBlocked ? "Blocked" : "Active"}
+                          {u.isBlocked ? t("users.blocked") : t("users.active")}
                         </span>
                       </td>
 
@@ -430,7 +439,7 @@ export default function Users() {
                               disabled={isBusy}
                               className="d-inline-flex align-items-center gap-1"
                               onClick={() => toggleBlock(u)}
-                              title={u.isBlocked ? "Unblock user" : "Block user"}
+                              title={u.isBlocked ? t("users.unblockTitle") : t("users.blockTitle")}
                             >
                               {isBusy ? (
                                 <Spinner size="sm" animation="border" />
@@ -439,14 +448,14 @@ export default function Users() {
                               ) : (
                                 <FiLock size={13} />
                               )}
-                              <span>{u.isBlocked ? "Unblock" : "Block"}</span>
+                              <span>{u.isBlocked ? t("users.unblock") : t("users.block")}</span>
                             </Button>
 
                             <Button
                               size="sm"
                               variant="outline-danger"
-                              aria-label={`Delete ${u.email}`}
-                              title="Delete user"
+                              aria-label={`${t("users.deleteTitle")} ${u.email}`}
+                              title={t("users.deleteTitle")}
                               onClick={() => setDeleteTarget(u)}
                             >
                               <FiTrash2 size={14} />
@@ -465,8 +474,8 @@ export default function Users() {
         {/* Footer Pagination */}
         <div className="adm-card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
           <small className="text-muted">
-            Showing <strong>{firstItem}</strong>–<strong>{lastItem}</strong> of{" "}
-            <strong>{total}</strong> users
+            {t("common.showing")} <strong>{firstItem}</strong>–<strong>{lastItem}</strong>{" "}
+            {t("common.of")} <strong>{total}</strong> {t("users.showingSummary")}
           </small>
 
           <Pagination className="mb-0" size="sm">
@@ -491,13 +500,17 @@ export default function Users() {
       {/* Confirm Role Change */}
       <ConfirmModal
         show={!!roleTarget}
-        title="Change user role"
+        title={t("users.roleModalTitle")}
         message={
           roleTarget
-            ? `Change ${roleTarget.user.email}'s role from ${roleTarget.user.role} to ${roleTarget.newRole}? They will need to sign out and back in for the new permissions to take effect.`
+            ? t("users.roleModalMessage", {
+                email: roleTarget.user.email,
+                from: t(`roles.${roleTarget.user.role}`),
+                to: t(`roles.${roleTarget.newRole}`),
+              })
             : ""
         }
-        confirmLabel="Update Role"
+        confirmLabel={t("users.roleModalConfirm")}
         variant="primary"
         busy={changingRole}
         onCancel={() => setRoleTarget(null)}
@@ -507,13 +520,13 @@ export default function Users() {
       {/* Confirm Delete */}
       <ConfirmModal
         show={!!deleteTarget}
-        title="Delete user"
+        title={t("users.deleteModalTitle")}
         message={
           deleteTarget
-            ? `Permanently delete ${deleteTarget.email}? This action cannot be undone. Users with existing orders cannot be deleted.`
+            ? t("users.deleteModalMessage", { email: deleteTarget.email })
             : ""
         }
-        confirmLabel="Delete User"
+        confirmLabel={t("users.deleteModalConfirm")}
         variant="danger"
         busy={deleting}
         onCancel={() => setDeleteTarget(null)}

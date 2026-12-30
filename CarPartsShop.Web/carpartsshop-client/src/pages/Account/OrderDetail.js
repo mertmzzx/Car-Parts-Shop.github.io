@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
-import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
+import { Link, useNavigate, useParams, useLocation, useSearchParams } from "react-router-dom";
 import { Alert, Badge, Table, Button, Row, Col } from "react-bootstrap";
 import {
   BsArrowLeft,
@@ -7,11 +7,17 @@ import {
   BsXCircleFill,
   BsGeoAlt,
   BsPerson,
+  BsPrinter,
+  BsStarFill,
+  BsCreditCard2Front,
+  BsCheckCircleFill,
 } from "react-icons/bs";
 import { getOrderById } from "../../services/orderService";
+import { useI18n } from "../../context/I18nContext";
 import {
   formatMoney,
   formatDate,
+  formatDateShort,
   getStatusMeta,
   ORDER_STEPS,
 } from "../../utilities/format";
@@ -20,6 +26,11 @@ export default function OrderDetail() {
   const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { t, lang } = useI18n();
+
+  const paymentQuery = searchParams.get("payment");
+  const paymentWarning = location.state?.paymentWarning;
 
   const initialOrder =
     location.state?.order && String(location.state.order.id) === String(id)
@@ -37,7 +48,7 @@ export default function OrderDetail() {
         ? location.state.order
         : null;
 
-    if (stateOrder) {
+    if (stateOrder && !paymentQuery) {
       setOrder(stateOrder);
       setLoading(false);
       setErr("");
@@ -60,7 +71,7 @@ export default function OrderDetail() {
           navigate("/account/orders", { replace: true, state: { msg: "Order not found." } });
           return;
         }
-        if (!ignore) setErr("Failed to load order details.");
+        if (!ignore) setErr(t("account.ordersLoadError"));
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -69,10 +80,10 @@ export default function OrderDetail() {
     return () => {
       ignore = true;
     };
-  }, [id, location.state, navigate]);
+  }, [id, location.state, navigate, paymentQuery, t]);
 
   const items = useMemo(() => order?.items ?? [], [order]);
-  const statusMeta = useMemo(() => getStatusMeta(order?.status), [order?.status]);
+  const statusMeta = useMemo(() => getStatusMeta(order?.status, t), [order?.status, t]);
 
   const totals = useMemo(() => {
     const subtotal = Number(order?.subtotal ?? 0);
@@ -101,37 +112,89 @@ export default function OrderDetail() {
       : 0;
 
   return (
-    <div className="vstack gap-4">
-      {/* Header */}
-      <div className="d-flex flex-wrap align-items-start justify-content-between gap-2">
+    <div className="vstack gap-4 invoice-root">
+      {/* Branded Invoice Header (print only) */}
+      <div className="print-only invoice-print-header pb-3 mb-2 border-bottom">
+        <div className="d-flex justify-content-between align-items-start">
+          <div>
+            <div className="d-inline-flex align-items-center gap-2 mb-1">
+              <BsStarFill size={18} />
+              <span className="fs-4 fw-bold">Silver Star Parts</span>
+            </div>
+            <div className="small">Technical University of Sofia, Sofia, Bulgaria</div>
+            <div className="small">support@silverstarparts.com · +359 7777</div>
+          </div>
+          <div className="text-end">
+            <div className="fs-3 fw-bold" style={{ letterSpacing: "0.08em" }}>
+              {t("account.invoiceTitle")}
+            </div>
+            <div className="fw-semibold">{t("account.orderNumber", { id: order.id })}</div>
+            <div className="small">
+              {t("account.invoiceDate")}: {formatDateShort(order.createdAt, lang)}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Payment alerts (screen only) */}
+      {paymentQuery === "success" && (
+        <Alert variant="success" className="d-flex align-items-center gap-2 mb-0 no-print">
+          <BsCheckCircleFill className="flex-shrink-0" />
+          <span>{t("account.paymentSuccessAlert")}</span>
+        </Alert>
+      )}
+      {paymentQuery === "cancelled" && (
+        <Alert variant="warning" className="mb-0 no-print">
+          {t("account.paymentCancelledAlert")}
+        </Alert>
+      )}
+      {paymentWarning && (
+        <Alert variant="warning" className="mb-0 no-print">
+          {paymentWarning}
+        </Alert>
+      )}
+
+      {/* Screen Header */}
+      <div className="d-flex flex-wrap align-items-start justify-content-between gap-2 no-print">
         <div>
-          <div className="section-eyebrow">Order details</div>
+          <div className="section-eyebrow">{t("account.orderDetailsEyebrow")}</div>
           <div className="d-flex flex-wrap align-items-center gap-2">
-            <h1 className="h3 fw-bold mb-0">Order #{order.id}</h1>
+            <h1 className="h3 fw-bold mb-0">{t("account.orderNumber", { id: order.id })}</h1>
             <Badge bg={statusMeta.tone} pill className="fw-semibold">
               {statusMeta.label}
             </Badge>
           </div>
           <div className="text-muted small mt-1">
-            Placed on {formatDate(order.createdAt)}
+            {t("account.placedOn", { date: formatDate(order.createdAt, lang) })}
           </div>
         </div>
-        <Button
-          variant="outline-secondary"
-          size="sm"
-          className="rounded-pill px-3 d-inline-flex align-items-center gap-1"
-          onClick={() => navigate("/account/orders")}
-        >
-          <BsArrowLeft size={14} /> All Orders
-        </Button>
+
+        <div className="d-flex flex-wrap gap-2">
+          <Button
+            variant="primary"
+            size="sm"
+            className="btn-brand rounded-pill px-3 d-inline-flex align-items-center gap-2"
+            onClick={() => window.print()}
+          >
+            <BsPrinter size={14} /> {t("account.printInvoice")}
+          </Button>
+          <Button
+            variant="outline-secondary"
+            size="sm"
+            className="rounded-pill px-3 d-inline-flex align-items-center gap-1"
+            onClick={() => navigate("/account/orders")}
+          >
+            <BsArrowLeft size={14} /> {t("account.allOrders")}
+          </Button>
+        </div>
       </div>
 
-      {/* Status Timeline */}
-      <div className="p-3 p-md-4 rounded-3 border bg-light">
+      {/* Status Timeline (screen only) */}
+      <div className="p-3 p-md-4 rounded-3 border bg-light no-print">
         {statusMeta.cancelled ? (
           <div className="d-flex align-items-center gap-2 text-danger fw-semibold">
             <BsXCircleFill size={18} />
-            <span>This order has been cancelled.</span>
+            <span>{t("account.orderCancelled")}</span>
           </div>
         ) : (
           <div className="order-timeline" aria-label="Order progress timeline">
@@ -152,7 +215,7 @@ export default function OrderDetail() {
                   <span className="order-timeline-dot">
                     {isDone || (isCurrent && i === 3) ? <BsCheck2 size={15} /> : i + 1}
                   </span>
-                  <span className="order-timeline-label">{step.label}</span>
+                  <span className="order-timeline-label">{t(step.i18nKey)}</span>
                 </div>
               );
             })}
@@ -160,20 +223,48 @@ export default function OrderDetail() {
         )}
       </div>
 
-      <Row className="g-4">
-        {/* Items */}
-        <Col lg={8}>
-          <div className="border rounded-3 overflow-hidden">
-            <div className="px-3 py-2 bg-light border-bottom fw-bold small text-uppercase" style={{ letterSpacing: "0.05em" }}>
-              Items ({items.length})
+      {/* Print Meta Grid */}
+      <div className="print-only mb-2">
+        <Row className="g-3">
+          <Col xs={6}>
+            <div className="small text-uppercase fw-bold mb-1">{t("account.billTo")}</div>
+            {order.customerName && <div className="fw-semibold">{order.customerName}</div>}
+            {order.customerEmail && <div className="small">{order.customerEmail}</div>}
+            {order.customerPhone && <div className="small">{order.customerPhone}</div>}
+            {order.deliveryAddress && <div className="small mt-1">{order.deliveryAddress}</div>}
+          </Col>
+          <Col xs={6} className="text-end">
+            <div className="small">
+              <strong>{t("account.status")}:</strong> {statusMeta.label}
             </div>
-            <Table responsive hover className="align-middle mb-0">
+            {order.paymentMethod && (
+              <div className="small">
+                <strong>{t("account.paymentMethod")}:</strong> {order.paymentMethod}
+              </div>
+            )}
+            {order.shippingMethod && (
+              <div className="small">
+                <strong>{t("account.shippingMethod")}:</strong> {order.shippingMethod}
+              </div>
+            )}
+          </Col>
+        </Row>
+      </div>
+
+      <Row className="g-4 invoice-body-row">
+        {/* Items */}
+        <Col lg={8} className="invoice-items-col">
+          <div className="border rounded-3 overflow-hidden invoice-table-wrap">
+            <div className="px-3 py-2 bg-light border-bottom fw-bold small text-uppercase" style={{ letterSpacing: "0.05em" }}>
+              {t("account.itemsHeading", { count: items.length })}
+            </div>
+            <Table responsive hover className="align-middle mb-0 invoice-table">
               <thead className="small text-muted">
                 <tr>
-                  <th className="ps-3">Product</th>
-                  <th className="text-end" style={{ width: 110 }}>Unit</th>
-                  <th className="text-end" style={{ width: 70 }}>Qty</th>
-                  <th className="text-end pe-3" style={{ width: 120 }}>Total</th>
+                  <th className="ps-3">{t("account.colProduct")}</th>
+                  <th className="text-end" style={{ width: 110 }}>{t("account.colUnit")}</th>
+                  <th className="text-end" style={{ width: 70 }}>{t("account.colQty")}</th>
+                  <th className="text-end pe-3" style={{ width: 120 }}>{t("account.colTotal")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -187,18 +278,22 @@ export default function OrderDetail() {
                     <tr key={pid ?? i}>
                       <td className="ps-3">
                         {pid ? (
-                          <Link to={`/products/${pid}`} className="fw-semibold text-dark">
+                          <Link to={`/products/${pid}`} className="fw-semibold text-dark invoice-link">
                             {name}
                           </Link>
                         ) : (
                           <span className="fw-semibold">{name}</span>
                         )}
-                        {it.sku && <div className="text-muted small">SKU: {it.sku}</div>}
+                        {it.sku && (
+                          <div className="text-muted small">
+                            {t("common.sku")}: {it.sku}
+                          </div>
+                        )}
                       </td>
-                      <td className="text-end tabular-nums">{formatMoney(price)}</td>
+                      <td className="text-end tabular-nums">{formatMoney(price, lang)}</td>
                       <td className="text-end tabular-nums">{qty}</td>
                       <td className="text-end pe-3 fw-semibold tabular-nums">
-                        {formatMoney(line)}
+                        {formatMoney(line, lang)}
                       </td>
                     </tr>
                   );
@@ -209,34 +304,43 @@ export default function OrderDetail() {
         </Col>
 
         {/* Summary & Delivery Info */}
-        <Col lg={4} className="vstack gap-3">
-          <div className="p-3 rounded-3 border bg-light">
-            <h2 className="h6 fw-bold mb-3">Order Summary</h2>
+        <Col lg={4} className="vstack gap-3 invoice-summary-col">
+          <div className="p-3 rounded-3 border bg-light invoice-totals-box">
+            <h2 className="h6 fw-bold mb-3">{t("checkout.summaryTitle")}</h2>
             <div className="vstack gap-2 small">
               <div className="d-flex justify-content-between">
-                <span className="text-muted">Subtotal</span>
-                <span className="tabular-nums">{formatMoney(totals.subtotal)}</span>
+                <span className="text-muted">{t("account.subtotal")}</span>
+                <span className="tabular-nums">{formatMoney(totals.subtotal, lang)}</span>
               </div>
               {totals.tax > 0 && (
                 <div className="d-flex justify-content-between">
-                  <span className="text-muted">Tax</span>
-                  <span className="tabular-nums">{formatMoney(totals.tax)}</span>
+                  <span className="text-muted">{t("account.tax")}</span>
+                  <span className="tabular-nums">{formatMoney(totals.tax, lang)}</span>
                 </div>
               )}
               <div className="d-flex justify-content-between">
-                <span className="text-muted">Shipping</span>
-                <span className="tabular-nums">{formatMoney(totals.shipping)}</span>
+                <span className="text-muted">{t("account.shipping")}</span>
+                <span className="tabular-nums">{formatMoney(totals.shipping, lang)}</span>
               </div>
             </div>
             <hr className="my-2" />
             <div className="d-flex justify-content-between align-items-baseline fw-bold">
-              <span>Total</span>
-              <span className="h5 mb-0 tabular-nums">{formatMoney(totals.total)}</span>
+              <span>{t("account.total")}</span>
+              <span className="h5 mb-0 tabular-nums">{formatMoney(totals.total, lang)}</span>
             </div>
           </div>
 
-          {(order.deliveryAddress || order.customerName) && (
-            <div className="p-3 rounded-3 border bg-white small vstack gap-2">
+          {(order.deliveryAddress || order.customerName || order.paymentMethod) && (
+            <div className="p-3 rounded-3 border bg-white small vstack gap-2 no-print">
+              {order.paymentMethod && (
+                <div className="d-flex align-items-start gap-2">
+                  <BsCreditCard2Front className="text-primary mt-1 flex-shrink-0" />
+                  <div>
+                    <div className="fw-semibold text-dark">{t("account.paymentMethod")}</div>
+                    <div className="text-muted">{order.paymentMethod}</div>
+                  </div>
+                </div>
+              )}
               {order.customerName && (
                 <div className="d-flex align-items-start gap-2">
                   <BsPerson className="text-primary mt-1 flex-shrink-0" />
@@ -251,7 +355,7 @@ export default function OrderDetail() {
                 <div className="d-flex align-items-start gap-2">
                   <BsGeoAlt className="text-primary mt-1 flex-shrink-0" />
                   <div>
-                    <div className="fw-semibold text-dark">Delivery Address</div>
+                    <div className="fw-semibold text-dark">{t("account.deliveryAddress")}</div>
                     <div className="text-muted">{order.deliveryAddress}</div>
                   </div>
                 </div>
@@ -260,6 +364,11 @@ export default function OrderDetail() {
           )}
         </Col>
       </Row>
+
+      {/* Branded Invoice Footer (print only) */}
+      <div className="print-only pt-4 mt-4 border-top text-center small text-muted">
+        {t("account.invoiceFooter")}
+      </div>
     </div>
   );
 }

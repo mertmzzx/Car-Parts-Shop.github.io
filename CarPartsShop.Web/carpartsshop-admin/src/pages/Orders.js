@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Button,
   Dropdown,
@@ -19,8 +20,11 @@ import {
   FiPhone,
   FiUser,
   FiX,
+  FiPrinter,
+  FiStar,
 } from "react-icons/fi";
 import http from "../api/http";
+import { useI18n } from "../i18n/I18nContext";
 import ConfirmModal from "../components/ConfirmModal";
 import ToastBar, { useToasts } from "../components/ToastBar";
 
@@ -49,14 +53,128 @@ function getStatusPillClass(status) {
   return "adm-pill adm-pill-neutral";
 }
 
-function formatMoney(n) {
-  return Number(n || 0).toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+function PrintableInvoice({ order, formatCurrency, locale, t }) {
+  if (!order || typeof document === "undefined") return null;
+
+  const orderDateText = order.createdAt
+    ? new Date(order.createdAt).toLocaleString(locale, {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "—";
+
+  const printedAtText = new Date().toLocaleString(locale, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
   });
+
+  return createPortal(
+    <div className="adm-print-invoice" aria-hidden="true">
+      <div className="inv-header">
+        <div className="inv-brand">
+          <div className="inv-brand-mark">
+            <FiStar />
+          </div>
+          <div>
+            <div className="inv-brand-name">{t("brand.name")}</div>
+            <div className="inv-brand-sub">{t("brand.console")}</div>
+          </div>
+        </div>
+
+        <div className="inv-meta-right">
+          <div className="inv-doc-title">{t("orders.invoice.title")}</div>
+          <div className="inv-meta-line">
+            <span>{t("orders.invoice.invoiceNumber")}:</span>{" "}
+            <strong>#{order.id}</strong>
+          </div>
+          <div className="inv-meta-line">
+            <span>{t("orders.invoice.orderDate")}:</span>{" "}
+            <strong>{orderDateText}</strong>
+          </div>
+          <div className="inv-meta-line">
+            <span>{t("orders.invoice.status")}:</span>{" "}
+            <strong>{t(`status.${order.status}`) || order.status}</strong>
+          </div>
+        </div>
+      </div>
+
+      <div className="inv-addresses">
+        <div className="inv-box">
+          <div className="inv-box-label">{t("orders.invoice.billTo")}</div>
+          <div className="inv-box-strong">{order.customerName}</div>
+          <div>{order.customerEmail}</div>
+          <div>{order.customerPhone}</div>
+          <div className="inv-box-muted">
+            {t("orders.customerIdLabel")} #{order.customerId}
+          </div>
+        </div>
+        <div className="inv-box">
+          <div className="inv-box-label">{t("orders.invoice.shipTo")}</div>
+          <div>{order.deliveryAddress}</div>
+        </div>
+      </div>
+
+      <table className="inv-table">
+        <thead>
+          <tr>
+            <th>{t("orders.colPart")}</th>
+            <th>{t("orders.colSku")}</th>
+            <th className="text-center">{t("orders.colQty")}</th>
+            <th className="text-end">{t("orders.colUnitPrice")}</th>
+            <th className="text-end">{t("orders.colLineTotal")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {order.items.map((item, idx) => (
+            <tr key={`${item.partId ?? item.sku}-${idx}`}>
+              <td>{item.partName}</td>
+              <td className="inv-mono">{item.sku}</td>
+              <td className="text-center">{item.quantity}</td>
+              <td className="text-end">{formatCurrency(item.unitPrice)}</td>
+              <td className="text-end inv-bold">{formatCurrency(item.lineTotal)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <div className="inv-totals-wrap">
+        <div className="inv-totals">
+          {order.subtotal > 0 && (
+            <div className="inv-total-row">
+              <span>{t("common.subtotal")}</span>
+              <span>{formatCurrency(order.subtotal)}</span>
+            </div>
+          )}
+          {order.tax > 0 && (
+            <div className="inv-total-row">
+              <span>{t("common.tax")}</span>
+              <span>{formatCurrency(order.tax)}</span>
+            </div>
+          )}
+          <div className="inv-total-row inv-grand-total">
+            <span>{t("common.total")}</span>
+            <span>{formatCurrency(order.total)}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="inv-footer">
+        <div>{t("orders.invoice.footerNote")}</div>
+        <div>{t("orders.invoice.generatedOn", { date: printedAtText })}</div>
+      </div>
+    </div>,
+    document.body
+  );
 }
 
 export default function Orders() {
+  const { t, locale, formatCurrency } = useI18n();
   const { toasts, notify, dismiss } = useToasts();
 
   const [orders, setOrders] = useState([]);
@@ -76,11 +194,11 @@ export default function Orders() {
   const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       setDebouncedSearch(search.trim());
       setPage(1);
     }, 350);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [search]);
 
   const loadOrders = useCallback(async () => {
@@ -146,11 +264,11 @@ export default function Orders() {
 
       setOrders(mapped);
     } catch (err) {
-      setError(`Failed to load orders: ${readApiError(err)}`);
+      setError(t("orders.loadError", { error: readApiError(err) }));
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, debouncedSearch]);
+  }, [page, pageSize, debouncedSearch, t]);
 
   useEffect(() => {
     loadOrders();
@@ -189,14 +307,17 @@ export default function Orders() {
 
     try {
       await http.patch(`/api/orders/${orderId}/status`, { status: newStatus });
-      notify(`Order #${orderId} updated to ${newStatus}.`, "success");
+      notify(
+        t("orders.statusUpdated", { id: orderId, status: t(`status.${newStatus}`) }),
+        "success"
+      );
     } catch (err) {
       setOrders(prevOrders);
       const original = prevOrders.find((o) => o.id === orderId);
       if (selectedOrder?.id === orderId && original) {
         setSelectedOrder(original);
       }
-      notify(`Failed to update status: ${readApiError(err)}`, "error");
+      notify(t("orders.statusUpdateFailed", { error: readApiError(err) }), "error");
     }
   };
 
@@ -211,13 +332,17 @@ export default function Orders() {
       if (selectedOrder?.id === cancelTarget.id) {
         setSelectedOrder((o) => (o ? { ...o, status: "Cancelled" } : null));
       }
-      notify(`Order #${cancelTarget.id} has been cancelled.`, "success");
+      notify(t("orders.cancelledSuccess", { id: cancelTarget.id }), "success");
       setCancelTarget(null);
     } catch (err) {
-      notify(`Failed to cancel order: ${readApiError(err)}`, "error");
+      notify(t("orders.cancelFailed", { error: readApiError(err) }), "error");
     } finally {
       setCancelling(false);
     }
+  };
+
+  const handlePrint = () => {
+    window.print();
   };
 
   return (
@@ -226,10 +351,8 @@ export default function Orders() {
 
       <div className="adm-page-header">
         <div>
-          <h1 className="adm-page-title">Orders</h1>
-          <p className="adm-page-subtitle">
-            Track customer orders, inspect line items, and manage fulfillment status.
-          </p>
+          <h1 className="adm-page-title">{t("orders.title")}</h1>
+          <p className="adm-page-subtitle">{t("orders.subtitle")}</p>
         </div>
         <Button
           variant="outline-secondary"
@@ -238,8 +361,8 @@ export default function Orders() {
           onClick={loadOrders}
           disabled={loading}
         >
-          <FiRefreshCw size={14} aria-hidden="true" />
-          <span>Refresh</span>
+          <FiRefreshCw size={14} className={loading ? "spin-slow" : ""} aria-hidden="true" />
+          <span>{t("common.refresh")}</span>
         </Button>
       </div>
 
@@ -252,7 +375,7 @@ export default function Orders() {
       <div className="adm-card">
         {/* Toolbar */}
         <div className="adm-toolbar">
-          <div className="adm-filter-chips" role="group" aria-label="Filter orders by status">
+          <div className="adm-filter-chips" role="group" aria-label={t("orders.filterAria")}>
             {["All", ...STATUS_OPTIONS].map((s) => (
               <button
                 key={s}
@@ -260,7 +383,7 @@ export default function Orders() {
                 className={`adm-filter-chip${statusFilter === s ? " is-active" : ""}`}
                 onClick={() => setStatusFilter(s)}
               >
-                {s}
+                {t(`status.${s}`)}
               </button>
             ))}
           </div>
@@ -270,16 +393,16 @@ export default function Orders() {
               <FiSearch size={15} aria-hidden="true" />
             </InputGroup.Text>
             <Form.Control
-              placeholder="Search customer name…"
+              placeholder={t("orders.searchPlaceholder")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              aria-label="Search orders by customer name"
+              aria-label={t("orders.searchAria")}
             />
             {search && (
               <Button
                 variant="outline-secondary"
                 onClick={() => setSearch("")}
-                aria-label="Clear search"
+                aria-label={t("common.clearSearch")}
               >
                 <FiX size={15} />
               </Button>
@@ -292,13 +415,13 @@ export default function Orders() {
           <table className="adm-table">
             <thead>
               <tr>
-                <th>Order ID</th>
-                <th>Customer</th>
-                <th>Status</th>
-                <th className="text-center">Items</th>
-                <th className="text-end">Total</th>
-                <th>Placed</th>
-                <th className="text-end" style={{ minWidth: 210 }}>Actions</th>
+                <th>{t("orders.colOrderId")}</th>
+                <th>{t("orders.colCustomer")}</th>
+                <th>{t("orders.colStatus")}</th>
+                <th className="text-center">{t("orders.colItems")}</th>
+                <th className="text-end">{t("orders.colTotal")}</th>
+                <th>{t("orders.colPlaced")}</th>
+                <th className="text-end" style={{ minWidth: 215 }}>{t("orders.colActions")}</th>
               </tr>
             </thead>
             <tbody>
@@ -322,13 +445,13 @@ export default function Orders() {
                   <td colSpan={7}>
                     <div className="adm-empty">
                       <div className="adm-empty-icon"><FiShoppingBag /></div>
-                      <div className="adm-empty-title">No orders found</div>
+                      <div className="adm-empty-title">{t("orders.noOrdersTitle")}</div>
                       <div className="adm-empty-desc">
                         {statusFilter !== "All"
-                          ? `No ${statusFilter.toLowerCase()} orders on this page. Try switching the filter or page.`
+                          ? t("orders.noOrdersFilterDesc", { status: t(`status.${statusFilter}`).toLowerCase() })
                           : debouncedSearch
-                          ? `No orders matched "${debouncedSearch}".`
-                          : "Orders placed in the storefront will appear here."}
+                          ? t("orders.noOrdersSearchDesc", { query: debouncedSearch })
+                          : t("orders.noOrdersEmptyDesc")}
                       </div>
                     </div>
                   </td>
@@ -355,18 +478,18 @@ export default function Orders() {
                       <td>
                         <span className={getStatusPillClass(order.status)}>
                           <span className="adm-pill-dot" />
-                          {order.status}
+                          {t(`status.${order.status}`) || order.status}
                         </span>
                       </td>
                       <td className="text-center tabular-nums">
                         <span className="adm-pill adm-pill-neutral">{itemCount}</span>
                       </td>
                       <td className="text-end fw-bold tabular-nums">
-                        ${formatMoney(order.total)}
+                        {formatCurrency(order.total)}
                       </td>
                       <td className="text-muted small text-nowrap">
                         {order.createdAt
-                          ? new Date(order.createdAt).toLocaleString(undefined, {
+                          ? new Date(order.createdAt).toLocaleString(locale, {
                               month: "short",
                               day: "numeric",
                               year: "numeric",
@@ -380,8 +503,8 @@ export default function Orders() {
                           <Button
                             size="sm"
                             variant="outline-secondary"
-                            title="View details"
-                            aria-label={`View order ${order.id} details`}
+                            title={t("orders.viewDetails")}
+                            aria-label={`${t("orders.viewDetails")} #${order.id}`}
                             onClick={() => setSelectedOrder(order)}
                           >
                             <FiEye size={14} />
@@ -398,11 +521,11 @@ export default function Orders() {
                               disabled={!editable}
                               title={
                                 editable
-                                  ? "Update order status"
-                                  : `${order.status} orders cannot change status`
+                                  ? t("orders.updateStatus")
+                                  : t("orders.cannotChangeStatus", { status: t(`status.${order.status}`) })
                               }
                             >
-                              Status
+                              {t("orders.statusBtn")}
                             </Dropdown.Toggle>
                             <Dropdown.Menu>
                               {STATUS_OPTIONS.map((s) => (
@@ -412,7 +535,7 @@ export default function Orders() {
                                   active={order.status === s}
                                   disabled={s === "Cancelled" && !cancellable}
                                 >
-                                  {s}
+                                  {t(`status.${s}`)}
                                 </Dropdown.Item>
                               ))}
                             </Dropdown.Menu>
@@ -424,10 +547,10 @@ export default function Orders() {
                             disabled={!cancellable}
                             title={
                               cancellable
-                                ? "Cancel order & restock items"
-                                : "Shipped, delivered, or cancelled orders cannot be cancelled"
+                                ? t("orders.cancelOrderTitle")
+                                : t("orders.cannotCancelTitle")
                             }
-                            aria-label={`Cancel order ${order.id}`}
+                            aria-label={`${t("orders.cancelOrder")} #${order.id}`}
                             onClick={() => setCancelTarget(order)}
                           >
                             <FiXCircle size={14} />
@@ -445,10 +568,15 @@ export default function Orders() {
         {/* Footer Pagination */}
         <div className="adm-card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
           <small className="text-muted">
-            Showing <strong>{firstItem}</strong>–<strong>{lastItem}</strong> of{" "}
-            <strong>{total}</strong> orders
+            {t("common.showing")} <strong>{firstItem}</strong>–<strong>{lastItem}</strong>{" "}
+            {t("common.of")} <strong>{total}</strong> {t("orders.showingSummary")}
             {statusFilter !== "All" && (
-              <span className="ms-1">({filteredOrders.length} {statusFilter.toLowerCase()} on this page)</span>
+              <span className="ms-1">
+                {t("orders.onThisPage", {
+                  count: filteredOrders.length,
+                  status: t(`status.${statusFilter}`).toLowerCase(),
+                })}
+              </span>
             )}
           </small>
 
@@ -482,10 +610,10 @@ export default function Orders() {
           <>
             <Modal.Header closeButton>
               <div className="d-flex align-items-center gap-3 flex-wrap">
-                <Modal.Title>Order #{selectedOrder.id}</Modal.Title>
+                <Modal.Title>{t("orders.detailOrderTitle", { id: selectedOrder.id })}</Modal.Title>
                 <span className={getStatusPillClass(selectedOrder.status)}>
                   <span className="adm-pill-dot" />
-                  {selectedOrder.status}
+                  {t(`status.${selectedOrder.status}`) || selectedOrder.status}
                 </span>
               </div>
             </Modal.Header>
@@ -494,7 +622,7 @@ export default function Orders() {
               <div className="adm-detail-grid mb-4">
                 <div className="adm-detail-box">
                   <div className="adm-detail-label d-flex align-items-center gap-1">
-                    <FiUser size={12} /> Customer
+                    <FiUser size={12} /> {t("orders.customerLabel")}
                   </div>
                   <div className="adm-detail-value fw-semibold">
                     {selectedOrder.customerName}
@@ -509,11 +637,12 @@ export default function Orders() {
 
                 <div className="adm-detail-box">
                   <div className="adm-detail-label d-flex align-items-center gap-1">
-                    <FiMapPin size={12} /> Delivery Address
+                    <FiMapPin size={12} /> {t("orders.deliveryAddressLabel")}
                   </div>
                   <div className="adm-detail-value">{selectedOrder.deliveryAddress}</div>
                   <div className="small text-muted mt-2">
-                    Customer ID: <span className="adm-code-chip">#{selectedOrder.customerId}</span>
+                    {t("orders.customerIdLabel")}{" "}
+                    <span className="adm-code-chip">#{selectedOrder.customerId}</span>
                   </div>
                 </div>
               </div>
@@ -521,18 +650,18 @@ export default function Orders() {
               <div className="adm-card">
                 <div className="adm-card-header py-2">
                   <span className="fw-semibold small text-uppercase text-muted">
-                    Order Items ({selectedOrder.items.length})
+                    {t("orders.orderItemsTitle", { count: selectedOrder.items.length })}
                   </span>
                 </div>
                 <div className="table-responsive">
                   <table className="adm-table">
                     <thead>
                       <tr>
-                        <th>Part</th>
-                        <th>SKU</th>
-                        <th className="text-center">Qty</th>
-                        <th className="text-end">Unit Price</th>
-                        <th className="text-end">Line Total</th>
+                        <th>{t("orders.colPart")}</th>
+                        <th>{t("orders.colSku")}</th>
+                        <th className="text-center">{t("orders.colQty")}</th>
+                        <th className="text-end">{t("orders.colUnitPrice")}</th>
+                        <th className="text-end">{t("orders.colLineTotal")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -544,10 +673,10 @@ export default function Orders() {
                           </td>
                           <td className="text-center tabular-nums">{item.quantity}</td>
                           <td className="text-end tabular-nums">
-                            ${formatMoney(item.unitPrice)}
+                            {formatCurrency(item.unitPrice)}
                           </td>
                           <td className="text-end fw-semibold tabular-nums">
-                            ${formatMoney(item.lineTotal)}
+                            {formatCurrency(item.lineTotal)}
                           </td>
                         </tr>
                       ))}
@@ -556,22 +685,24 @@ export default function Orders() {
                 </div>
 
                 <div className="adm-card-footer d-flex justify-content-end">
-                  <div style={{ minWidth: 230 }} className="d-flex flex-column gap-1 small">
+                  <div style={{ minWidth: 240 }} className="d-flex flex-column gap-1 small">
                     {selectedOrder.subtotal > 0 && (
                       <div className="d-flex justify-content-between text-muted">
-                        <span>Subtotal</span>
-                        <span className="tabular-nums">${formatMoney(selectedOrder.subtotal)}</span>
+                        <span>{t("common.subtotal")}</span>
+                        <span className="tabular-nums">
+                          {formatCurrency(selectedOrder.subtotal)}
+                        </span>
                       </div>
                     )}
                     {selectedOrder.tax > 0 && (
                       <div className="d-flex justify-content-between text-muted">
-                        <span>Tax</span>
-                        <span className="tabular-nums">${formatMoney(selectedOrder.tax)}</span>
+                        <span>{t("common.tax")}</span>
+                        <span className="tabular-nums">{formatCurrency(selectedOrder.tax)}</span>
                       </div>
                     )}
                     <div className="d-flex justify-content-between fw-bold fs-6 pt-1 border-top">
-                      <span>Total</span>
-                      <span className="tabular-nums">${formatMoney(selectedOrder.total)}</span>
+                      <span>{t("common.total")}</span>
+                      <span className="tabular-nums">{formatCurrency(selectedOrder.total)}</span>
                     </div>
                   </div>
                 </div>
@@ -579,13 +710,13 @@ export default function Orders() {
             </Modal.Body>
 
             <Modal.Footer className="d-flex justify-content-between flex-wrap gap-2">
-              <div className="d-flex align-items-center gap-2">
+              <div className="d-flex align-items-center gap-2 flex-wrap">
                 {canChangeStatus(selectedOrder.status) && (
                   <Dropdown
                     onSelect={(status) => handleStatusChange(selectedOrder.id, status)}
                   >
                     <Dropdown.Toggle size="sm" variant="outline-primary">
-                      Update Status
+                      {t("orders.updateStatus")}
                     </Dropdown.Toggle>
                     <Dropdown.Menu>
                       {STATUS_OPTIONS.map((s) => (
@@ -595,7 +726,7 @@ export default function Orders() {
                           active={selectedOrder.status === s}
                           disabled={s === "Cancelled" && !canCancel(selectedOrder.status)}
                         >
-                          {s}
+                          {t(`status.${s}`)}
                         </Dropdown.Item>
                       ))}
                     </Dropdown.Menu>
@@ -608,29 +739,47 @@ export default function Orders() {
                     variant="outline-danger"
                     onClick={() => setCancelTarget(selectedOrder)}
                   >
-                    Cancel Order
+                    {t("orders.cancelOrder")}
                   </Button>
                 )}
+
+                <Button
+                  size="sm"
+                  variant="outline-secondary"
+                  className="d-inline-flex align-items-center gap-2"
+                  onClick={handlePrint}
+                >
+                  <FiPrinter size={14} aria-hidden="true" />
+                  <span>{t("orders.printInvoice")}</span>
+                </Button>
               </div>
 
               <Button variant="secondary" size="sm" onClick={() => setSelectedOrder(null)}>
-                Close
+                {t("common.close")}
               </Button>
             </Modal.Footer>
           </>
         )}
       </Modal>
 
+      {/* Dedicated Printable Invoice rendered via portal into document.body */}
+      <PrintableInvoice
+        order={selectedOrder}
+        formatCurrency={formatCurrency}
+        locale={locale}
+        t={t}
+      />
+
       {/* Confirm Cancel Modal */}
       <ConfirmModal
         show={!!cancelTarget}
-        title="Cancel order"
+        title={t("orders.cancelModalTitle")}
         message={
           cancelTarget
-            ? `Are you sure you want to cancel Order #${cancelTarget.id}? Items will be restocked automatically and this cannot be undone.`
+            ? t("orders.cancelModalMessage", { id: cancelTarget.id })
             : ""
         }
-        confirmLabel="Yes, Cancel Order"
+        confirmLabel={t("orders.cancelModalConfirm")}
         variant="danger"
         busy={cancelling}
         onCancel={() => setCancelTarget(null)}

@@ -1,17 +1,20 @@
 import { Modal, Button, Spinner } from "react-bootstrap";
 import { FiAlertTriangle } from "react-icons/fi";
+import { useI18n } from "../i18n/I18nContext";
 
 export default function ConfirmModal({
   show,
-  title = "Confirm action",
+  title,
   message,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel,
+  cancelLabel,
   variant = "danger",
   busy = false,
   onConfirm,
   onCancel,
 }) {
+  const { t } = useI18n();
+
   return (
     <Modal show={show} onHide={busy ? undefined : onCancel} centered backdrop="static">
       <Modal.Header closeButton={!busy}>
@@ -29,7 +32,7 @@ export default function ConfirmModal({
           >
             <FiAlertTriangle size={16} aria-hidden="true" />
           </span>
-          <span>{title}</span>
+          <span>{title || t("common.confirm")}</span>
         </Modal.Title>
       </Modal.Header>
       <Modal.Body className="text-secondary" style={{ fontSize: "0.92rem", lineHeight: 1.55 }}>
@@ -37,16 +40,16 @@ export default function ConfirmModal({
       </Modal.Body>
       <Modal.Footer>
         <Button variant="outline-secondary" onClick={onCancel} disabled={busy}>
-          {cancelLabel}
+          {cancelLabel || t("common.cancel")}
         </Button>
         <Button variant={variant} onClick={onConfirm} disabled={busy}>
           {busy ? (
             <>
               <Spinner size="sm" animation="border" className="me-2" />
-              Working…
+              {t("common.working")}
             </>
           ) : (
-            confirmLabel
+            confirmLabel || t("common.confirm")
           )}
         </Button>
       </Modal.Footer>

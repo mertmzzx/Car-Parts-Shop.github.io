@@ -1,15 +1,14 @@
 import { createContext, useContext, useEffect, useMemo, useState, useCallback } from "react";
-import api from "../services/http";
-import { login as apiLogin, register as apiRegister } from "../services/authService";
-
-const STORAGE_KEY = "cps_auth_client_v1";
+import api, { AUTH_STORAGE_KEY } from "../services/http";
+import {
+  login as apiLogin,
+  register as apiRegister,
+  logoutSession,
+} from "../services/authService";
 
 const AuthCtx = createContext(null);
 export const useAuth = () => useContext(AuthCtx);
 
-// --- helpers ---------------------------------------------------------------
-
-// safe base64url decode -> JSON
 function decodeJwt(token) {
   try {
     const [, payload] = token.split(".");
@@ -20,9 +19,9 @@ function decodeJwt(token) {
     return null;
   }
 }
+
 function getJwtExpMillis(token) {
   const payload = decodeJwt(token);
-  // exp is in seconds since epoch
   const expSec = payload?.exp;
   return typeof expSec === "number" ? expSec * 1000 : null;
 }
@@ -34,26 +33,29 @@ function normalizeAuth(payload) {
   const userName = payload.UserName ?? payload.userName;
   const firstName = payload.FirstName ?? payload.firstName;
   const lastName = payload.LastName ?? payload.lastName;
+  const refreshToken = payload.RefreshToken ?? payload.refreshToken ?? null;
+  const refreshTokenExpiresAt =
+    payload.RefreshTokenExpiresAt ?? payload.refreshTokenExpiresAt ?? null;
 
   if (!token || !userName) return null;
 
   return {
     token,
+    refreshToken,
+    refreshTokenExpiresAt,
     user: {
       email: userName,
       roles: role ? [role] : [],
-      firstName: firstName,
-      lastName: lastName,
+      firstName,
+      lastName,
     },
   };
 }
 
-// --------------------------------------------------------------------------
-
 export function AuthProvider({ children }) {
   const [auth, setAuth] = useState(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(AUTH_STORAGE_KEY);
       const parsed = raw ? JSON.parse(raw) : null;
       return parsed?.token ? parsed : null;
     } catch {
@@ -72,11 +74,26 @@ export function AuthProvider({ children }) {
 
   // Persist to storage
   useEffect(() => {
-    if (auth) localStorage.setItem(STORAGE_KEY, JSON.stringify(auth));
-    else localStorage.removeItem(STORAGE_KEY);
+    if (auth) localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(auth));
+    else localStorage.removeItem(AUTH_STORAGE_KEY);
   }, [auth]);
 
-  // ---- Stable callbacks ----
+  // Stay in sync when http.js refreshes or clears tokens
+  useEffect(() => {
+    const onUpdated = (e) => {
+      if (e?.detail?.token) setAuth(e.detail);
+    };
+    const onCleared = () => {
+      setAuth(null);
+    };
+    window.addEventListener("ssp:auth-updated", onUpdated);
+    window.addEventListener("ssp:auth-cleared", onCleared);
+    return () => {
+      window.removeEventListener("ssp:auth-updated", onUpdated);
+      window.removeEventListener("ssp:auth-cleared", onCleared);
+    };
+  }, []);
+
   const login = useCallback(async ({ email, password }) => {
     const res = await apiLogin({ email, password });
     const normalized = normalizeAuth(res);
@@ -94,8 +111,12 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(() => {
+    const currentRefresh = auth?.refreshToken ?? null;
+    // Best-effort server logout
+    logoutSession(currentRefresh).catch(() => {});
+    delete api.defaults.headers.common.Authorization;
     setAuth(null);
-  }, []);
+  }, [auth?.refreshToken]);
 
   const isInRole = useCallback(
     (role) => !!auth?.user?.roles?.includes(role),
@@ -111,63 +132,31 @@ export function AuthProvider({ children }) {
     [auth]
   );
 
-  // allow updating just parts of the user object
   const updateUser = useCallback((patch) => {
     setAuth((a) => (a ? { ...a, user: { ...a.user, ...patch } } : a));
   }, []);
 
-  // auto-logout when token expires (timer-based) 
+  // Only timer-logout if there is no refreshToken to transparently renew the session
   useEffect(() => {
-    if (!auth?.token) return;
+    if (!auth?.token || auth?.refreshToken) return;
 
     const expMs = getJwtExpMillis(auth.token);
-    if (!expMs) return; // token has no exp, skip
+    if (!expMs) return;
 
-    // logout 5s before expiration
-    const now = Date.now();
-    const delay = Math.max(0, expMs - now - 5000);
-
+    const delay = Math.max(0, expMs - Date.now() - 5000);
     const timer = setTimeout(() => {
-      logout();
+      setAuth(null);
     }, delay);
 
     return () => clearTimeout(timer);
-  }, [auth?.token, logout]);
-
-  // auto-logout on 401 invalid/expired token (response interceptor)
-  useEffect(() => {
-    const id = api.interceptors.response.use(
-      (resp) => resp,
-      (error) => {
-        const status = error?.response?.status;
-        if (status === 401) {
-          // Try to pick hints from body or WWW-Authenticate header
-          const body = error?.response?.data;
-          const hdr = error?.response?.headers?.["www-authenticate"] || "";
-          const message =
-            (typeof body === "string" ? body : "") +
-            " " +
-            (typeof body?.error_description === "string" ? body.error_description : "") +
-            " " +
-            hdr;
-
-          // Look for common indicators
-          if (/invalid[_\s-]?token|expired|token expired|jwt/i.test(message)) {
-            logout();
-          }
-        }
-        return Promise.reject(error);
-      }
-    );
-
-    return () => api.interceptors.response.eject(id);
-  }, [logout]);
+  }, [auth?.token, auth?.refreshToken]);
 
   const value = useMemo(
     () => ({
       auth,
       user: auth?.user ?? null,
       token: auth?.token ?? null,
+      refreshToken: auth?.refreshToken ?? null,
       isAuthenticated: !!auth?.token,
       login,
       register,

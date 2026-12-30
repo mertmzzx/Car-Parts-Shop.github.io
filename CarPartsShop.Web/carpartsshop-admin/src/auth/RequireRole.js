@@ -3,9 +3,11 @@ import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Modal, Button } from "react-bootstrap";
 import { FiShieldOff } from "react-icons/fi";
 import { useAuth } from "./AuthContext";
+import { useI18n } from "../i18n/I18nContext";
 
 export default function RequireRole({ allowed, children }) {
   const { user, logout } = useAuth();
+  const { t } = useI18n();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -56,12 +58,11 @@ export default function RequireRole({ allowed, children }) {
               >
                 <FiShieldOff size={18} aria-hidden="true" />
               </span>
-              <span>Access Denied</span>
+              <span>{t("auth.accessDeniedTitle")}</span>
             </Modal.Title>
           </Modal.Header>
           <Modal.Body className="text-secondary" style={{ lineHeight: 1.55 }}>
-            Your account does not have permission to access this area. You will be signed out and
-            redirected to the login screen shortly.
+            {t("auth.accessDeniedBody")}
           </Modal.Body>
           <Modal.Footer>
             <Button
@@ -72,7 +73,7 @@ export default function RequireRole({ allowed, children }) {
                 navigate("/login", { replace: true });
               }}
             >
-              Back to Login
+              {t("auth.backToLogin")}
             </Button>
           </Modal.Footer>
         </Modal>

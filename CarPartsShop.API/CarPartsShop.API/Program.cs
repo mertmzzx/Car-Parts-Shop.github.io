@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+using System.Threading.RateLimiting;
 using CarPartsShop.API.Auth;
 using CarPartsShop.API.Data;
 using CarPartsShop.API.Models.Identity;
@@ -8,6 +9,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -67,7 +69,8 @@ builder.Services
     })
     .AddRoles<AppRole>()
     .AddEntityFrameworkStores<AppDbContext>()
-    .AddSignInManager<SignInManager<AppUser>>();
+    .AddSignInManager<SignInManager<AppUser>>()
+    .AddDefaultTokenProviders();
 
 var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey));
 
@@ -145,6 +148,52 @@ builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = Compre
 
 builder.Services.AddProblemDetails();
 
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        context.HttpContext.Response.ContentType = "application/problem+json";
+
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter =
+                Math.Ceiling(retryAfter.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        var problem = new ProblemDetails
+        {
+            Status = StatusCodes.Status429TooManyRequests,
+            Title = "Too many requests.",
+            Detail = "Rate limit exceeded. Please wait before trying again.",
+            Instance = context.HttpContext.Request.Path
+        };
+        problem.Extensions["traceId"] = context.HttpContext.TraceIdentifier;
+
+        await context.HttpContext.Response.WriteAsJsonAsync(problem, cancellationToken);
+    };
+
+    options.AddPolicy("auth", httpContext =>
+    {
+        var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        var path = httpContext.Request.Path.Value?.ToLowerInvariant() ?? string.Empty;
+        var isForgotPassword = path.EndsWith("/forgot-password", StringComparison.Ordinal);
+        var permitLimit = isForgotPassword ? 5 : 10;
+        var partitionKey = isForgotPassword ? $"{ip}:forgot-password" : $"{ip}:auth";
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey,
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = permitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
+});
+
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database", tags: new[] { "ready" });
 
@@ -183,6 +232,10 @@ builder.Services.AddSwaggerGen(c =>
 });
 
 builder.Services.AddScoped<JwtTokenService>();
+builder.Services.AddScoped<RefreshTokenService>();
+builder.Services.AddHttpClient<IEmailService, ResendEmailService>(c => c.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddHttpClient<IFileStorageService, S3CompatibleStorageService>(c => c.Timeout = TimeSpan.FromSeconds(30));
+builder.Services.AddHttpClient("Stripe", c => c.Timeout = TimeSpan.FromSeconds(15));
 
 var app = builder.Build();
 
@@ -268,6 +321,7 @@ else
     app.UseCors("Pages");
 }
 
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
